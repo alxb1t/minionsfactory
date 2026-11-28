@@ -8,7 +8,7 @@ The phases that build `mf-mutate`: the operators, the port of the runner, the ru
 - [x] 2 — The port · hard
 - [x] 3 — The runner · hard
 - [x] 4 — The settings and the turns · moderate
-- [ ] 5 — The record · moderate
+- [x] 5 — The record · moderate
 
 ## 1 — The operators
 
@@ -114,11 +114,11 @@ The phases that build `mf-mutate`: the operators, the port of the runner, the ru
 
 ## 5 — The record
 
-- [ ] 5.1 Create `skills/mf-mutate/SKILL.md` in the shape of `skills/mf-ui/SKILL.md`, as [D18](design.md#d18) says: a `name`, a one-line `description` ending `an operator tool, never part of a run`, the role line, `## Parameters`, `## Run` with the exits, the edits file and `mutants.jsonl` by [D20](design.md#d20)'s words, and `## Report`, which says which operators were off, that a thinned run shows one survivor a line, and that the origin is isekai's runner, naming no path of isekai's.
+- [x] 5.1 Create `skills/mf-mutate/SKILL.md` in the shape of `skills/mf-ui/SKILL.md`, as [D18](design.md#d18) says: a `name`, a one-line `description` ending `an operator tool, never part of a run`, the role line, `## Parameters`, `## Run` with the exits, the edits file and `mutants.jsonl` by [D20](design.md#d20)'s words, and `## Report`, which says which operators were off, that a thinned run shows one survivor a line, and that the origin is isekai's runner, naming no path of isekai's.
   Verify: `grep -n 'an operator tool, never part of a run' skills/mf-mutate/SKILL.md` prints a line; `uv run pytest tests/test_skills.py -n auto -q` exits `0`.
-- [ ] 5.2 Add a row for `mf-mutate` to the skills table of `README.md`, ending `an operator tool`, and name `mf-mutate` beside the viewer in the `skills/` entry of `AGENTS.md` and in the `skills/` row of `docs/README.md`.
+- [x] 5.2 Add a row for `mf-mutate` to the skills table of `README.md`, ending `an operator tool`, and name `mf-mutate` beside the viewer in the `skills/` entry of `AGENTS.md` and in the `skills/` row of `docs/README.md`.
   Verify: `git grep -n -F 'mf-mutate' -- README.md AGENTS.md docs/README.md` prints a line of each file.
-- [ ] 5.3 Add to `THREAT_MODEL.md`, after the viewer's paragraph, the paragraph of [D18](design.md#d18) on `mf-mutate`: the tool runs outside the sandbox, writes each mutant only in a scratch copy and its results only in its out folder, no worker starts it, and no station and no gate calls it ([D19](design.md#d19)).
+- [x] 5.3 Add to `THREAT_MODEL.md`, after the viewer's paragraph, the paragraph of [D18](design.md#d18) on `mf-mutate`: the tool runs outside the sandbox, writes each mutant only in a scratch copy and its results only in its out folder, no worker starts it, and no station and no gate calls it ([D19](design.md#d19)).
   Verify: `git grep -n -F 'mf-mutate' -- THREAT_MODEL.md` prints a line.
-- [ ] 5.4 Add to `docs/decisions.md` the decision after D90, `D91 · mf-mutate is an operator tool that makes mutants by fixed operators`, with its Why, Rejected and Accepts lines as the decisions above it have, and the words that no station and no gate calls it.
+- [x] 5.4 Add to `docs/decisions.md` the decision after D90, `D91 · mf-mutate is an operator tool that makes mutants by fixed operators`, with its Why, Rejected and Accepts lines as the decisions above it have, and the words that no station and no gate calls it.
   Verify: `git grep -n -F 'D91' -- docs/decisions.md` prints a line; `uv run pytest tests/test_skills.py tests/test_structure.py -n auto -q` exits `0`.

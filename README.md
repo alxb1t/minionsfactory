@@ -35,6 +35,7 @@ Each skill is the authority on what it does; this table is a map, not a summary.
 | [`mf-supervise`](skills/mf-supervise/SKILL.md) | answer, under a version's switch, a halt its rescue diagnosed or was spent on, with one checked amend of its plan, or a settle of an integrate note for integrate to commit |
 | [`mf-review-metrics`](skills/mf-review-metrics/SKILL.md) | draw one page of review metrics across repos — per role, executor and model — from past findings; an operator tool |
 | [`mf-ui`](skills/mf-ui/SKILL.md) | show every project's versions, stages, workers and what needs you as one live page on loopback; an operator tool |
+| [`mf-mutate`](skills/mf-mutate/SKILL.md) | make the mutants of a Python region by fixed operators, run each in a scratch copy against the tests named, and list the survivors; an operator tool |
 
 ## Install
 

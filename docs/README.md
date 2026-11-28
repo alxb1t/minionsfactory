@@ -30,7 +30,7 @@ What holds, and what was chosen.
 
 | where | holds |
 |---|---|
-| [`skills/`](../skills/) | station instructions, bundled generic role references and the bundled scripts, and `mf-ui`, the operator's viewer |
+| [`skills/`](../skills/) | station instructions, bundled generic role references and the bundled scripts, `mf-ui`, the operator's viewer, and `mf-mutate`, the operator's mutation runs |
 | [`metrics/`](../metrics/) | MF's metrics catalogue and the data file each release records |
 | [`scripts/metrics/`](../scripts/metrics/) | the metric scripts the catalogue names |
 | [`openspec/specs/`](../openspec/specs/) | the living spec |

@@ -74,6 +74,10 @@ What a security review weighs MF's changes against. Read by the cut, build and c
   string as text. It reads the status log, the run log, a findings file, the queue and `repos` through `skills/mflib/`
   modules, each bound kept, and a `repos` that cannot be read (`kept.repos` raises `Broken`) shows one row and stops
   nothing. Any local process of the operator can open its stream, and no worker can bind loopback.
+- **`mf-mutate` runs outside the sandbox** ([D91](docs/decisions.md#d91--mf-mutate-is-an-operator-tool-that-makes-mutants-by-fixed-operators)):
+  it runs the target's own tests on the operator's machine, writes each mutant only in a scratch copy under the temporary
+  folder, writes its results only in its out folder and nothing in the target. The edits file, the patch and the settings are
+  the operator's own, and no worker starts the tool; no station and no gate calls it.
 - **A person's yes, or `merge=yes` from a run the person started or a cut the person queued**, precedes every merge and
   push.
 
