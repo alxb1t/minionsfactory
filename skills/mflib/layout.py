@@ -425,9 +425,17 @@ def data_dir() -> Path:
 
 
 def state_dir() -> Path:
-    """Return the viewer's state folder, under `XDG_STATE_HOME` or `~/.local/state`."""
+    """Return the state folder, under `XDG_STATE_HOME` or `~/.local/state`."""
     base = os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state"
     return Path(base) / "minionsfactory"
+
+
+def mutate_dir() -> Path:
+    """Return the folder `mf-mutate` makes a run's out folder in.
+
+    Why: 0163-mutate design D14.
+    """
+    return state_dir() / "mutate"
 
 
 def skills_dir(executor: str) -> Path:

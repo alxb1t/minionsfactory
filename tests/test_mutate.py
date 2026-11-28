@@ -6,6 +6,7 @@ Why: 0163-mutate design D3, D5, D6, D17.
 
 import ast
 import contextlib
+import errno
 import json
 import os
 import runpy
@@ -91,6 +92,14 @@ def build_repo(path: Path, *, failing: bool = False) -> Path:
     return path
 
 
+@pytest.fixture(autouse=True)
+def state_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Return the state folder a test's runs write, under its own temporary folder."""
+    state = tmp_path / "state"
+    monkeypatch.setenv("XDG_STATE_HOME", str(state))
+    return state
+
+
 @pytest.fixture(scope="module")
 def small_repo(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return build_repo(tmp_path_factory.mktemp("small") / "repo")
@@ -156,7 +165,8 @@ def test_a_red_baseline_refuses_before_any_mutant(
     on_add = f"calc.py:{ADD_LINE}"
 
     status, printed, refusal = run(capsys, red, on_add, "--tests", "tests/test_calc.py")
-    assert (status, printed) == (2, [])
+    assert (status, printed[1:]) == (2, [])
+    assert printed[0].startswith("mutate: working tree, ")
     assert "do not pass unmutated" in refusal
     assert "test_failing" in refusal
 
@@ -187,7 +197,7 @@ def test_a_surviving_mutant_is_reported_with_its_operator_and_exits_one(
     )
 
     assert status == 1
-    assert printed[:3] == [
+    assert printed[1:4] == [
         'killed calc.py:6 ret/none: return "big" if n >= 100 else "small"'
         " -> return None",
         'killed calc.py:6 cmp/>=: return "big" if n >= 100 else "small"'
@@ -195,8 +205,8 @@ def test_a_surviving_mutant_is_reported_with_its_operator_and_exits_one(
         'survived calc.py:6 const/plus1: return "big" if n >= 100 else "small"'
         ' -> return "big" if n >= (100 + 1) else "small"',
     ]
-    assert printed[3:] == [
-        "mutate: 2 killed, 1 survived, 0 invalid, 0 timeout",
+    assert printed[4:] == [
+        "mutate: 2 killed, 1 survived, 0 invalid, 0 timeout, 0 skipped",
         "survivor calc.py:6 const/plus1",
     ]
     assert (small_repo / "calc.py").read_text() == CALC
@@ -211,7 +221,9 @@ def test_a_run_with_no_survivor_exits_zero(
     )
 
     assert status == 0
-    assert printed[-1] == "mutate: 4 killed, 0 survived, 0 invalid, 0 timeout"
+    assert (
+        printed[-1] == "mutate: 4 killed, 0 survived, 0 invalid, 0 timeout, 0 skipped"
+    )
     assert not any(line.startswith("survivor") for line in printed)
 
 
@@ -234,7 +246,7 @@ def test_a_mutant_that_hangs_is_timed_out(
     assert status == 0
     assert "timeout calc.py:11 arith/-: n = n - 1 -> n = n + 1" in printed
     assert printed[-2:] == [
-        "mutate: 1 killed, 0 survived, 0 invalid, 1 timeout",
+        "mutate: 1 killed, 0 survived, 0 invalid, 1 timeout, 0 skipped",
         "timeout calc.py:11 arith/-",
     ]
     assert not any(line.startswith("survivor") for line in printed)
@@ -424,7 +436,7 @@ def test_an_edit_replays_in_any_file_and_a_survivor_exits_one(
     assert printed == [
         "killed notes.txt:1 ED-1: limit = 10 -> limit = 11",
         "survived notes.txt:2 ED-2: remark: none -> remark: some",
-        "mutate: 1 killed, 1 survived, 0 invalid, 0 timeout",
+        "mutate: 1 killed, 1 survived, 0 invalid, 0 timeout, 0 skipped",
         "survivor notes.txt:2 ED-2",
     ]
     assert (repo / "notes.txt").read_text() == "limit = 10\nremark: none\n"
@@ -534,7 +546,9 @@ def test_an_equivalent_entry_is_printed_and_not_run(
 
     assert status == 0
     assert printed[0] == "equivalent calc.py:6 ED-E: no input tells 100 from 101"
-    assert printed[-1] == "mutate: 0 killed, 0 survived, 0 invalid, 0 timeout"
+    assert (
+        printed[-1] == "mutate: 0 killed, 0 survived, 0 invalid, 0 timeout, 0 skipped"
+    )
     assert not any(line.startswith("survivor") for line in printed)
 
 
@@ -550,7 +564,7 @@ def test_an_edit_that_breaks_python_is_invalid(
     assert status == 0
     assert printed == [
         "invalid calc.py:2 ED-I: return a + b -> return a +",
-        "mutate: 0 killed, 0 survived, 1 invalid, 0 timeout",
+        "mutate: 0 killed, 0 survived, 1 invalid, 0 timeout, 0 skipped",
     ]
 
 
@@ -619,7 +633,7 @@ def test_a_vitest_entry_replays_with_the_modules_linked_for_it_alone(
         "survived ui/limit.txt:2 ED-2: remark: none -> remark: some",
         "survived notes.txt:1 ED-3: limit = 10 -> limit = 11",
         "invalid ui/limit.txt:1 ED-4: limit = 10 -> limit = ((",
-        "mutate: 1 killed, 2 survived, 1 invalid, 0 timeout",
+        "mutate: 1 killed, 2 survived, 1 invalid, 0 timeout, 0 skipped",
         "survivor ui/limit.txt:2 ED-2",
         "survivor notes.txt:1 ED-3",
     ]
@@ -743,7 +757,9 @@ def test_a_target_range_picks_the_mutants_its_spans_start_in(tmp_path: Path) -> 
     second = collect(repo, ["lines.py:2"], every)
 
     assert {m.line for m in middle} == {3}
-    assert any(m.end > LINES.index("b)") for m in middle)
+    runs_on = [m for m in middle if m.end > LINES.index("b)")]
+    assert runs_on
+    assert MUTATE["shown"](LINES, runs_on[0])[0] == "y = (a + ..."
     assert spans(both) == spans(second) + spans(middle)
     with pytest.raises(MUTATE["Refused"], match=r"lines\.py:4 holds no mutant"):
         collect(repo, ["lines.py:4"], every)
@@ -802,11 +818,18 @@ def test_a_span_is_applied_to_decoded_bytes_and_no_newline_changes(
     _git(repo, "add", "tests")
 
     status, printed, _ = run(
-        capsys, repo, "calc.py:3", "--tests", "tests", "--operators", "arith"
+        capsys,
+        repo,
+        "calc.py:3",
+        "--tests",
+        "tests",
+        "--operators",
+        "arith",
+        "--no-canary",
     )
 
     assert status == 1
-    assert printed[0] == "survived calc.py:3 arith/+: return a + b -> return a - b"
+    assert printed[1] == "survived calc.py:3 arith/+: return a + b -> return a - b"
     assert (repo / "calc.py").read_bytes() == CRLF.encode()
 
 
@@ -816,8 +839,12 @@ def test_a_mutant_that_does_not_parse_is_invalid(tmp_path: Path) -> None:
     broken = MUTATE["Mutant"]("lines.py", 2, "cmp", "<", start, start + 5, "a <")
 
     found = try_mutant(repo, broken, ["no-such-command-runs"], 1)
+    results = MUTATE["Results"](None)
+    batch = MUTATE["Run"]([broken], ["no-such-command-runs"], 1, {}, False, 1, results)
+    MUTATE["run_group"](batch, [1], repo)
 
-    assert found == "invalid"
+    assert found == ("invalid", "")
+    assert (batch.started, batch.reached) == (0, {1})
     assert (repo / "lines.py").read_text() == LINES
 
 
@@ -868,9 +895,12 @@ def test_a_run_from_another_folder_takes_repo(
     assert outside == 2
     assert refusal == "mutate: refused: . is in no git repository\n"
     assert given == inside == 0
-    assert printed[-1] == "mutate: 4 killed, 0 survived, 0 invalid, 0 timeout"
+    assert (
+        printed[-1] == "mutate: 4 killed, 0 survived, 0 invalid, 0 timeout, 0 skipped"
+    )
 
 
+@pytest.mark.slow
 def test_a_child_run_of_the_script_exits_as_a_run_does(small_repo: Path) -> None:
     done = subprocess.run(
         [PY, str(_SCRIPT), f"calc.py:{ADD_LINE}", "--tests", "tests/test_calc.py"]
@@ -882,7 +912,7 @@ def test_a_child_run_of_the_script_exits_as_a_run_does(small_repo: Path) -> None
 
     assert done.returncode == 0
     assert done.stdout.splitlines()[-1] == (
-        "mutate: 4 killed, 0 survived, 0 invalid, 0 timeout"
+        "mutate: 4 killed, 0 survived, 0 invalid, 0 timeout, 0 skipped"
     )
 
 
@@ -893,3 +923,595 @@ def test_no_script_names_the_origins_module_path() -> None:
         text = path.read_text()
         assert not any(spelling in text for spelling in spellings), path
         assert prefix not in text, path
+
+
+def rows(out: Path) -> list[list[str]]:
+    """Return the fields of each line of the run folder's `results.tsv`."""
+    return [line.split("\t") for line in (out / "results.tsv").read_text().splitlines()]
+
+
+def verdicts(printed: list[str]) -> list[str]:
+    """Return the verdict and the place of each mutant's printed line, in order."""
+    return [
+        " ".join(line.split(" ", 2)[:2])
+        for line in printed
+        if line.split(" ", 1)[0] in MUTATE["VERDICTS"] and " -> " in line
+    ]
+
+
+def test_a_commit_runs_in_a_clone_and_a_ref_that_names_none_refuses(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = build_repo(tmp_path / "repo")
+    head = _git(repo, "rev-parse", "HEAD")
+    (repo / "calc.py").write_text(CALC.replace("a + b", "b + a"))
+    out = tmp_path / "out"
+    on_add = [f"calc.py:{ADD_LINE}", "--tests", "tests/test_calc.py"]
+
+    status, printed, _ = run(
+        capsys,
+        repo,
+        *on_add,
+        "--operators",
+        "arith",
+        "--commit",
+        "HEAD",
+        "--out",
+        str(out),
+    )
+    refused, nothing, refusal = run(capsys, repo, *on_add, "--commit", "nope")
+
+    assert status == 0
+    assert printed[0].startswith(f"mutate: commit {head}, python ")
+    assert printed[1] == "killed calc.py:2 arith/+: return a + b -> return a - b"
+    assert json.loads((out / "run.json").read_text())["commit"] == head
+    assert (refused, nothing) == (2, [])
+    assert refusal.startswith("mutate: refused: --commit nope names no commit in ")
+
+
+MARKS_TESTS = """\
+import os
+from pathlib import Path
+
+from calc import add, drain, label
+
+
+def test_calc():
+    root = Path(__file__).resolve().parent.parent
+    (Path(os.environ["MUTATE_MARKS"]) / str(os.getpid())).write_text(str(root))
+    assert add(2, 3) == 5
+    assert label(5) == "small"
+    assert label(500) == "big"
+    assert drain(3) == 0
+"""
+
+
+def test_workers_run_in_a_copy_each(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = build_repo(tmp_path / "repo")
+    (repo / "tests" / "test_calc.py").write_text(MARKS_TESTS)
+    _git(repo, "commit", "-q", "-am", "marks")
+    marks = tmp_path / "marks"
+    marks.mkdir()
+    monkeypatch.setenv("MUTATE_MARKS", str(marks))
+    every = ["calc.py", "--tests", "tests/test_calc.py", "--operators", "ret"]
+
+    status, printed, _ = run(capsys, repo, *every, "--workers", "2")
+    refused, _, refusal = run(capsys, repo, *every, "--workers", "0")
+
+    assert status == 0
+    assert sorted(verdicts(printed)) == [
+        "killed calc.py:12",
+        "killed calc.py:2",
+        "killed calc.py:6",
+    ]
+    assert (
+        printed[-1] == "mutate: 3 killed, 0 survived, 0 invalid, 0 timeout, 0 skipped"
+    )
+    assert len({mark.read_text() for mark in marks.iterdir()}) == 2
+    assert refused == 2
+    assert "argument --workers: 0 is under 1" in refusal
+
+
+HANG_TESTS = """\
+import os
+import time
+from pathlib import Path
+
+from calc import add
+
+
+def test_add():
+    if add(2, 3) != 5:
+        root = Path(__file__).resolve().parent.parent
+        Path(os.environ["MUTATE_MARK"]).write_text(f"{root}\\n{os.getpid()}\\n")
+        time.sleep(60)
+    assert add(2, 3) == 5
+"""
+
+
+def gone(pid: int) -> bool:
+    """Return whether the process `pid` has ended, waiting up to five seconds."""
+    for _ in range(50):
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return True
+        time.sleep(0.1)
+    return False
+
+
+def test_a_signal_clears_the_copies(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pid_file = tmp_path / "pid"
+    sleeper = [
+        PY,
+        "-c",
+        "import os, time; open('pid', 'w').write(str(os.getpid())); time.sleep(60)",
+    ]
+
+    def interrupted(self: subprocess.Popen[str], timeout: float | None = None) -> None:
+        for _ in range(100):
+            if pid_file.exists() and pid_file.read_text():
+                break
+            time.sleep(0.05)
+        raise MUTATE["Refused"]("stopped by SIGTERM")
+
+    monkeypatch.setattr(subprocess.Popen, "communicate", interrupted)
+    with pytest.raises(MUTATE["Refused"]):
+        run_tests(tmp_path, sleeper, 60)
+    monkeypatch.undo()
+    assert gone(int(pid_file.read_text()))
+    assert MUTATE["LIVE"].groups == set()
+
+    repo = build_repo(tmp_path / "repo")
+    (repo / "tests" / "test_calc.py").write_text(HANG_TESTS)
+    _git(repo, "commit", "-q", "-am", "hang")
+    mark, out = tmp_path / "mark", tmp_path / "out"
+    child = subprocess.Popen(
+        [PY, str(_SCRIPT), f"calc.py:{ADD_LINE}", "--tests", "tests/test_calc.py"]
+        + ["--operators", "arith", "--repo", str(repo), "--python", PY]
+        + ["--out", str(out)],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        env={**os.environ, "MUTATE_MARK": str(mark)},
+    )
+    for _ in range(600):
+        if mark.exists() and mark.read_text().endswith("\n"):
+            break
+        time.sleep(0.05)
+    copy, test_pid = mark.read_text().splitlines()
+
+    child.send_signal(signal.SIGTERM)
+    _, refusal = child.communicate(timeout=60)
+
+    assert child.returncode == 2
+    assert refusal == "mutate: refused: stopped by SIGTERM\n"
+    assert gone(int(test_pid))
+    assert not Path(copy).exists()
+    assert rows(out) == []
+
+
+def test_a_run_with_a_survivor_leaves_the_target_status_empty(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = build_repo(tmp_path / "repo")
+    shutil.rmtree(repo / "models")
+    on_label = [f"calc.py:{LABEL_LINE}", "--tests", "tests/test_calc.py"]
+
+    status, _, _ = run(capsys, repo, *on_label, "--operators", "const")
+
+    assert status == 1
+    assert _git(repo, "status", "--short", "--ignored") == ""
+
+
+def test_the_out_folder_holds_run_json_mutants_and_results(
+    tmp_path: Path, small_repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "out"
+    on_label = [f"calc.py:{LABEL_LINE}", "--tests", "tests/test_calc.py"]
+
+    status, _, _ = run(
+        capsys, small_repo, *on_label, "--operators", "ret,cmp,const", "--out", str(out)
+    )
+
+    assert status == 1
+    assert json.loads((out / "run.json").read_text()) == {
+        "commit": "working tree",
+        "python": PY,
+        "tests": ["tests/test_calc.py"],
+        "timeout": 300,
+        "operators": ["ret", "cmp", "const"],
+    }
+    listed = [
+        json.loads(line) for line in (out / "mutants.jsonl").read_text().splitlines()
+    ]
+    assert [(m["id"], m["line"], m["operator"], m["variant"]) for m in listed] == [
+        (1, 6, "ret", "none"),
+        (2, 6, "cmp", ">="),
+        (3, 6, "const", "plus1"),
+    ]
+    assert [row[:2] for row in rows(out)] == [
+        ["1", "killed"],
+        ["2", "killed"],
+        ["3", "survived"],
+    ]
+    assert rows(out)[0][3] == "tests/test_calc.py::test_label"
+    assert rows(out)[2][3] == ""
+
+
+def test_the_first_line_printed_says_what_run_json_says(
+    tmp_path: Path, small_repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "out"
+
+    status, printed, _ = run(
+        capsys,
+        small_repo,
+        f"calc.py:{ADD_LINE}",
+        "--tests",
+        "tests/test_calc.py",
+        "--operators",
+        "arith",
+        "--timeout",
+        "30",
+        "--out",
+        str(out),
+    )
+
+    held = json.loads((out / "run.json").read_text())
+    assert status == 0
+    assert (held["commit"], held["timeout"], held["operators"]) == (
+        "working tree",
+        30,
+        ["arith"],
+    )
+    assert printed[0] == (
+        f"mutate: working tree, python {PY}, tests tests/test_calc.py, "
+        f"limit 30 s, operators arith, out {out}"
+    )
+
+
+@pytest.mark.slow
+def test_a_resume_runs_only_the_ids_with_no_line(
+    tmp_path: Path, small_repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "out"
+    on_add = [f"calc.py:{ADD_LINE}", "--tests", "tests/test_calc.py", "--out", str(out)]
+    run(capsys, small_repo, *on_add)
+    kept = (out / "results.tsv").read_text().splitlines()[:2]
+    (out / "results.tsv").write_text("".join(f"{line}\n" for line in kept))
+
+    status, printed, _ = run(capsys, small_repo, *on_add)
+
+    assert status == 0
+    assert verdicts(printed) == ["killed calc.py:2", "killed calc.py:2"]
+    assert [row[0] for row in rows(out)] == ["1", "2", "3", "4"]
+    assert (
+        printed[-1] == "mutate: 4 killed, 0 survived, 0 invalid, 0 timeout, 0 skipped"
+    )
+
+
+@pytest.mark.slow
+def test_a_resumed_tally_counts_the_lines_of_earlier_runs(
+    tmp_path: Path, small_repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "out"
+    both = [
+        f"calc.py:{LABEL_LINE}",
+        f"calc.py:{ADD_LINE}",
+        "--tests",
+        "tests/test_calc.py",
+    ]
+    both += ["--operators", "const,arith", "--out", str(out)]
+    run(capsys, small_repo, *both)
+    survivor = (out / "results.tsv").read_text().splitlines()[0]
+    (out / "results.tsv").write_text(f"{survivor}\n")
+
+    status, printed, _ = run(capsys, small_repo, *both)
+
+    assert survivor.split("\t")[:2] == ["1", "survived"]
+    assert status == 1
+    assert verdicts(printed) == ["killed calc.py:2"]
+    assert printed[-2:] == [
+        "mutate: 1 killed, 1 survived, 0 invalid, 0 timeout, 0 skipped",
+        "survivor calc.py:6 const/plus1",
+    ]
+
+
+@pytest.mark.slow
+def test_a_changed_list_or_value_refuses_and_names_the_folder(
+    tmp_path: Path, small_repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "out"
+    arith = ["--operators", "arith", "--out", str(out)]
+    on_add = [f"calc.py:{ADD_LINE}", "--tests", "tests/test_calc.py", *arith]
+    run(capsys, small_repo, *on_add)
+
+    tests = run(
+        capsys,
+        small_repo,
+        "calc.py:2",
+        "--tests",
+        "tests/test_calc.py::test_add",
+        *arith,
+    )
+    listed = run(
+        capsys, small_repo, "calc.py:11", "--tests", "tests/test_calc.py", *arith
+    )
+    allowed = run(capsys, small_repo, *on_add, "--full", "--workers", "2", "--cap", "5")
+
+    assert tests[:2] == listed[:2] == (2, [])
+    assert tests[2] == f"mutate: refused: {out} holds another run: tests differ\n"
+    assert (
+        listed[2] == f"mutate: refused: {out} holds another run: mutants.jsonl differ\n"
+    )
+    assert allowed[0] == 0
+    assert [row[0] for row in rows(out)] == ["1"]
+
+
+@pytest.mark.slow
+def test_a_torn_last_line_is_passed_by(
+    tmp_path: Path, small_repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "out"
+    on_add = [f"calc.py:{ADD_LINE}", "--tests", "tests/test_calc.py"]
+    on_add += ["--operators", "ret,arith", "--out", str(out)]
+    run(capsys, small_repo, *on_add)
+    first = (out / "results.tsv").read_text().splitlines()[0]
+    (out / "results.tsv").write_text(f"{first}\n2\tkil")
+
+    status, printed, _ = run(capsys, small_repo, *on_add)
+    results = (out / "results.tsv").read_text()
+    (out / "results.tsv").write_text("x\tkilled\t0.1\t\n")
+    garbled = run(capsys, small_repo, *on_add)
+    (out / "results.tsv").write_text("9\tkilled\t0.1\t\n")
+    stranger = run(capsys, small_repo, *on_add)
+
+    assert status == 0
+    assert verdicts(printed) == ["killed calc.py:2"]
+    assert [line.split("\t")[0] for line in results.splitlines()] == ["1", "2"]
+    assert results.count("\n") == 2
+    assert garbled[0] == stranger[0] == 2
+    assert "results.tsv line 1 is not a result" in garbled[2]
+    assert "results.tsv line 1 names no mutant" in stranger[2]
+
+
+def test_a_default_out_folder_is_under_the_state_folder(
+    small_repo: Path, state_home: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    on_add = [f"calc.py:{ADD_LINE}", "--tests", "tests/test_calc.py"]
+
+    status, printed, _ = run(capsys, small_repo, *on_add, "--operators", "arith")
+
+    folders = list(
+        (state_home / "minionsfactory" / "mutate" / small_repo.name).iterdir()
+    )
+    assert status == 0
+    assert len(folders) == 1
+    assert (folders[0] / "run.json").is_file()
+    assert printed[0].endswith(f", out {folders[0]}")
+
+
+def test_a_line_stops_at_its_first_survivor(
+    small_repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    on_label = [f"calc.py:{LABEL_LINE}", "--tests", "tests/test_calc.py"]
+
+    status, printed, _ = run(
+        capsys, small_repo, *on_label, "--operators", "cmp,const,number"
+    )
+
+    assert status == 1
+    assert verdicts(printed) == [
+        "killed calc.py:6",
+        "survived calc.py:6",
+        "skipped calc.py:6",
+        "skipped calc.py:6",
+    ]
+    assert printed[-3:] == [
+        "mutate: 1 killed, 1 survived, 0 invalid, 0 timeout, 2 skipped",
+        "survivor calc.py:6 const/plus1",
+        "mutate: a line shows one survivor; --full shows all",
+    ]
+
+
+@pytest.mark.slow
+def test_full_runs_the_skipped(
+    tmp_path: Path, small_repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "out"
+    on_label = [f"calc.py:{LABEL_LINE}", "--tests", "tests/test_calc.py"]
+    on_label += ["--operators", "cmp,const,number", "--out", str(out)]
+    run(capsys, small_repo, *on_label)
+
+    status, printed, _ = run(capsys, small_repo, *on_label, "--full")
+
+    assert status == 1
+    assert verdicts(printed) == ["survived calc.py:6", "survived calc.py:6"]
+    assert [row[:2] for row in rows(out)][-2:] == [["3", "survived"], ["4", "survived"]]
+    assert printed[-4:] == [
+        "mutate: 1 killed, 3 survived, 0 invalid, 0 timeout, 0 skipped",
+        "survivor calc.py:6 const/plus1",
+        "survivor calc.py:6 number/int+1",
+        "survivor calc.py:6 number/int-1",
+    ]
+
+
+@pytest.mark.slow
+def test_the_cap_stops_a_run_and_exits_three(
+    small_repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    tests = ["--tests", "tests/test_calc.py"]
+
+    clean = run(capsys, small_repo, f"calc.py:{ADD_LINE}", *tests, "--cap", "2")
+    found = run(
+        capsys,
+        small_repo,
+        f"calc.py:{LABEL_LINE}",
+        f"calc.py:{ADD_LINE}",
+        *tests,
+        "--operators",
+        "const,arith",
+        "--cap",
+        "1",
+    )
+
+    assert clean[0] == 3
+    assert clean[1][-2:] == [
+        "mutate: the cap of 2 is reached: 2 left out, first calc.py:2 not reached",
+        "mutate: 2 killed, 0 survived, 0 invalid, 0 timeout, 0 skipped",
+    ]
+    assert found[0] == 1
+    assert (
+        "mutate: the cap of 1 is reached: 1 left out, first calc.py:2 not reached"
+        in found[1]
+    )
+
+
+TEXT_TESTS = """\
+from pathlib import Path
+
+
+def test_add_is_written():
+    text = (Path(__file__).parent.parent / "calc.py").read_text()
+    assert "a + b" in text
+"""
+
+
+def build_text_repo(path: Path) -> Path:
+    """Return `build_repo(path)` whose tests read `calc.py` as text, never import it."""
+    build_repo(path)
+    (path / "tests" / "test_calc.py").write_text(TEXT_TESTS)
+    _git(path, "commit", "-q", "-am", "text")
+    return path
+
+
+def test_the_canary_refuses_tests_that_do_not_load_the_target(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = build_text_repo(tmp_path / "repo")
+    out = tmp_path / "out"
+
+    status, printed, refusal = run(
+        capsys,
+        repo,
+        "calc.py:2",
+        "--tests",
+        "tests",
+        "--operators",
+        "arith",
+        "--out",
+        str(out),
+    )
+
+    assert status == 2
+    assert len(printed) == 1
+    assert refusal.startswith("mutate: refused: the tests pass with calc.py raising ")
+    assert "--no-canary" in refusal
+    assert not (out / "run.json").exists()
+    assert (repo / "calc.py").read_text() == CALC
+
+
+def test_no_canary_leaves_the_check_out(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = build_text_repo(tmp_path / "repo")
+
+    status, printed, _ = run(
+        capsys,
+        repo,
+        "calc.py:2",
+        "--tests",
+        "tests",
+        "--operators",
+        "arith",
+        "--no-canary",
+    )
+
+    assert status == 0
+    assert verdicts(printed) == ["killed calc.py:2"]
+
+
+def test_a_full_disk_ends_as_a_refusal(
+    tmp_path: Path,
+    small_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    synced: list[int] = []
+    real = os.fsync
+
+    def full(descriptor: int) -> None:
+        synced.append(descriptor)
+        if len(synced) > 3:
+            raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+        real(descriptor)
+
+    monkeypatch.setattr(os, "fsync", full)
+    out = tmp_path / "out"
+
+    status, printed, refusal = run(
+        capsys,
+        small_repo,
+        "calc.py:2",
+        "--tests",
+        "tests/test_calc.py",
+        "--out",
+        str(out),
+    )
+
+    assert status == 2
+    assert verdicts(printed) == []
+    assert refusal == f"mutate: refused: [Errno 28] {os.strerror(errno.ENOSPC)}\n"
+    assert MUTATE["LIVE"].groups == set()
+
+
+def test_a_git_call_past_its_timeout_ends_as_a_refusal(
+    small_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def slow(command: list[str], *, timeout: float, **_: object) -> None:
+        raise subprocess.TimeoutExpired(command, timeout)
+
+    monkeypatch.setattr(subprocess, "run", slow)
+
+    status, printed, refusal = run(capsys, small_repo, "calc.py:2", "--all")
+
+    assert (status, printed) == (2, [])
+    assert refusal == f"mutate: refused: git ran past {MUTATE['CALL_SECONDS']} s\n"
+
+
+def test_the_replay_refuses_the_flags_of_the_lines_form(
+    small_repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    edits = edits_file(tmp_path, entry())
+
+    capped = run(capsys, small_repo, "--edits", edits, "--cap", "2")
+    spread = run(capsys, small_repo, "--edits", edits, "--workers", "2", "--full")
+
+    assert capped[:2] == spread[:2] == (2, [])
+    assert capped[2] == "mutate: refused: --edits takes no --cap\n"
+    assert spread[2] == "mutate: refused: --edits takes no --workers, --full\n"
+
+
+def test_the_replay_writes_no_results_without_out(
+    small_repo: Path,
+    tmp_path: Path,
+    state_home: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    edits = edits_file(tmp_path, entry(replace="n < 100"))
+    out = tmp_path / "out"
+
+    bare = run(capsys, small_repo, "--edits", edits)
+    kept = run(capsys, small_repo, "--edits", edits, "--out", str(out))
+
+    assert bare[:2] == kept[:2]
+    assert not state_home.exists()
+    assert [row[:2] for row in rows(out)] == [["ED-X", "killed"]]
+    assert rows(out)[0][3] == "tests/test_calc.py::test_label"

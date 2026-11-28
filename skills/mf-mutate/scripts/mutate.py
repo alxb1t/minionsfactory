@@ -5,11 +5,12 @@
 """Say which mutants of a region, or which edits of an edits file, the named tests kill.
 
 `mutate.py <path>[:<lo>[-<hi>]] … (--tests … | --all)` or `--edits <json>`, in a copy.
-Exit 0 no survivor · 1 a survivor · 2 refused. Why: 0163-mutate design D3.
+Exit 0 no survivor · 1 a survivor · 2 refused · 3 capped. Why: 0163-mutate design D3.
 """
 
 import argparse
 import ast
+import contextlib
 import json
 import os
 import re
@@ -19,12 +20,19 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from collections.abc import Callable, Iterator, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager, nullcontext
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, field
+from datetime import datetime
 from pathlib import Path
+from types import FrameType
 from typing import Any, NoReturn, cast
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import mflib.layout
 
 RULES = runpy.run_path(str(Path(__file__).resolve().parent / "operators.py"))
 
@@ -38,9 +46,11 @@ VENV_PYTHON = ".venv/bin/python"
 
 RUNNERS = ("pytest", "vitest")
 
-VERDICTS = ("killed", "survived", "invalid", "timeout")
+VERDICTS = ("killed", "survived", "invalid", "timeout", "skipped")
 
 DEFAULT_TIMEOUT = 300
+
+DEFAULT_CAP = 2000
 
 TIMEOUT_FACTOR = 3
 
@@ -50,7 +60,15 @@ CALL_SECONDS = 120
 
 TAIL_LINES = 20
 
+WORKING_TREE = "working tree"
+
+CANARY = b"raise RuntimeError('mutate: canary')\n"
+
+STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+
 TARGET = re.compile(r"(?P<path>.+):(?P<lo>\d+)(?:-(?P<hi>\d+))?")
+
+FAILED = re.compile(r"^FAILED (\S+)", re.MULTILINE)
 
 
 @dataclass(frozen=True)
@@ -86,6 +104,56 @@ class Edit:
 
 class Refused(Exception):
     """A run that stops before any verdict, with the reason as its message."""
+
+
+class Stopped(Exception):
+    """A test run a stopping run killed, which gives no verdict."""
+
+
+def kill_group(group: int) -> None:
+    """Kill the process group `group`, which may have ended already."""
+    with contextlib.suppress(ProcessLookupError, PermissionError):
+        os.killpg(group, signal.SIGKILL)
+
+
+class Live:
+    """The process groups of the tests in flight, and whether the run is stopping."""
+
+    def __init__(self) -> None:
+        """Hold no group, the run not stopping."""
+        self.lock = threading.Lock()
+        self.groups: set[int] = set()
+        self.stopping = False
+
+    def start(self, command: Sequence[str], where: Path) -> subprocess.Popen[str]:
+        """Return a started test run, the leader of its own session, held in flight."""
+        with self.lock:
+            process = subprocess.Popen(
+                command,
+                cwd=where,
+                env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                start_new_session=True,
+            )
+            self.groups.add(process.pid)
+        return process
+
+    def end(self, group: int) -> None:
+        """Let go of the ended group `group`."""
+        with self.lock:
+            self.groups.discard(group)
+
+    def stop(self) -> None:
+        """Mark the run stopping and kill every group in flight."""
+        with self.lock:
+            self.stopping = True
+            for group in self.groups:
+                kill_group(group)
+
+
+LIVE = Live()
 
 
 def parse_target(text: str) -> tuple[str, int, int | None]:
@@ -135,6 +203,20 @@ def repo_root(given: str | None) -> Path:
     except subprocess.CalledProcessError as failure:
         raise Refused(f"{where} is in no git repository") from failure
     return Path(os.fsdecode(top.strip()))
+
+
+def resolve_commit(root: Path, ref: str | None) -> str | None:
+    """Return the full id of the commit `ref` names in `root`, None for no `ref`."""
+    if ref is None:
+        return None
+    try:
+        found = git(
+            *("-C", str(root), "rev-parse", "--verify", "--quiet"),
+            *("--end-of-options", f"{ref}^{{commit}}"),
+        )
+    except subprocess.CalledProcessError as failure:
+        raise Refused(f"--commit {ref} names no commit in {root}") from failure
+    return found.stdout.decode().strip()
 
 
 def interpreter(root: Path, given: str | None) -> str:
@@ -223,6 +305,15 @@ def load_edits(root: Path, path: str) -> list[Edit]:
     ]
 
 
+def link_folders(root: Path, into: Path, linked: Sequence[str]) -> None:
+    """Link each folder of `linked` that `root` holds and `into` lacks into `into`."""
+    for name in linked:
+        source = root / name
+        if source.is_dir() and not (into / name).exists():
+            (into / name).parent.mkdir(parents=True, exist_ok=True)
+            (into / name).symlink_to(source)
+
+
 def copy_tree(root: Path, into: Path, linked: Sequence[str] = LINKED) -> None:
     """Copy each tracked file of `root` that exists into `into` as a git repository.
 
@@ -236,11 +327,22 @@ def copy_tree(root: Path, into: Path, linked: Sequence[str] = LINKED) -> None:
             shutil.copy2(source, into / name)
     git("-C", str(into), "init", "-q")
     git("-C", str(into), "add", "-A", "-f")
-    for name in linked:
-        source = root / name
-        if source.is_dir() and not (into / name).exists():
-            (into / name).parent.mkdir(parents=True, exist_ok=True)
-            (into / name).symlink_to(source)
+    link_folders(root, into, linked)
+
+
+def make_copy(
+    root: Path, into: Path, commit: str | None, linked: Sequence[str] = LINKED
+) -> None:
+    """Make `into` the tracked files of `root`, or a clone detached at `commit`.
+
+    Each folder of `linked` that `root` holds is linked in. Why: 0163-mutate design D8.
+    """
+    if commit is None:
+        copy_tree(root, into, linked)
+        return
+    git("clone", "-q", "--no-checkout", "--", str(root), str(into))
+    git("-C", str(into), "checkout", "-q", "--detach", commit)
+    link_folders(root, into, linked)
 
 
 @contextmanager
@@ -282,28 +384,27 @@ def run_tests(
 ) -> tuple[int | None, str]:
     """Return the runner's `(exit code, output)` in `copy`, the code None on a timeout.
 
-    The runner runs in its own session, and a timeout kills the whole group, so a
-    process a test started does not outlive the verdict.
+    The runner leads its own session, and a timeout or a fault kills the whole group,
+    so no process a test started outlives the verdict. Why: 0163-mutate design D12.
     """
     if runner == "vitest":
         command, where = ["npm", "run", "test", "--", *args], copy / VITEST
     else:
         command, where = list(args), copy
-    with subprocess.Popen(
-        command,
-        cwd=where,
-        env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-        start_new_session=True,
-    ) as process:
+    with LIVE.start(command, where) as process:
         try:
             output, _ = process.communicate(timeout=timeout)
         except subprocess.TimeoutExpired:
-            os.killpg(process.pid, signal.SIGKILL)
+            kill_group(process.pid)
             process.communicate()
             return None, ""
+        except BaseException:
+            kill_group(process.pid)
+            raise
+        finally:
+            LIVE.end(process.pid)
+    if LIVE.stopping:
+        raise Stopped
     return process.returncode, output
 
 
@@ -338,6 +439,26 @@ def vitest_verdict(code: int | None, output: str) -> str:
     return verdict(code)
 
 
+def first_failure(output: str) -> str:
+    """Return the first test a run's output names as failed, empty for none.
+
+    e.g. "FAILED tests/test_a.py::test_b - assert 1" -> "tests/test_a.py::test_b"
+    """
+    found = FAILED.search(output)
+    return found[1] if found else ""
+
+
+def breaks_python(name: str, data: bytes) -> bool:
+    """Return whether `name` is a `.py` file that `data` leaves unparsed."""
+    if Path(name).suffix != ".py":
+        return False
+    try:
+        ast.parse(data)
+    except (SyntaxError, ValueError):
+        return True
+    return False
+
+
 def try_bytes(
     copy: Path,
     name: str,
@@ -345,25 +466,23 @@ def try_bytes(
     args: Sequence[str],
     timeout: float,
     runner: str = "pytest",
-) -> str:
-    """Return the verdict of `name` holding `mutated` in `copy`, then restore it.
+) -> tuple[str, str]:
+    """Return the verdict of `name` holding `mutated` in `copy`, and the first failure.
 
     A `.py` file that does not parse is `invalid`, and no test runs. A vitest run
     that fails with no failed test, a file it could not transform, is `invalid` too.
     """
+    if breaks_python(name, mutated):
+        return "invalid", ""
     target = copy / name
     original = target.read_bytes()
-    if target.suffix == ".py":
-        try:
-            ast.parse(mutated)
-        except (SyntaxError, ValueError):
-            return "invalid"
     target.write_bytes(mutated)
     try:
         code, output = run_tests(copy, args, timeout, runner)
     finally:
         target.write_bytes(original)
-    return vitest_verdict(code, output) if runner == "vitest" else verdict(code)
+    judged = vitest_verdict(code, output) if runner == "vitest" else verdict(code)
+    return judged, first_failure(output)
 
 
 def mutated(text: str, mutant: Mutant) -> str:
@@ -371,8 +490,10 @@ def mutated(text: str, mutant: Mutant) -> str:
     return text[: mutant.start] + mutant.new + text[mutant.end :]
 
 
-def try_mutant(copy: Path, mutant: Mutant, args: Sequence[str], timeout: float) -> str:
-    """Return the verdict of `mutant` in `copy`, the file restored after the run.
+def try_mutant(
+    copy: Path, mutant: Mutant, args: Sequence[str], timeout: float
+) -> tuple[str, str]:
+    """Return the verdict of `mutant` in `copy` and its first failure, file restored.
 
     The span is applied to the decoded bytes, so no newline is translated.
     """
@@ -380,18 +501,24 @@ def try_mutant(copy: Path, mutant: Mutant, args: Sequence[str], timeout: float) 
     return try_bytes(copy, mutant.path, mutated(text, mutant).encode(), args, timeout)
 
 
-def try_edit(copy: Path, edit: Edit, args: Sequence[str], timeout: float) -> str:
-    """Return the verdict of `edit` in `copy`, the file restored after the run."""
+def try_edit(
+    copy: Path, edit: Edit, args: Sequence[str], timeout: float
+) -> tuple[str, str]:
+    """Return the verdict of `edit` in `copy` and its first failure, file restored."""
     original = (copy / edit.path).read_bytes()
     changed = original.replace(edit.find.encode(), edit.replace.encode(), 1)
     return try_bytes(copy, edit.path, changed, args, timeout, edit.runner)
 
 
 def shown(text: str, mutant: Mutant) -> tuple[str, str]:
-    """Return the line the span of `mutant` starts on, before and after its edit."""
+    """Return the line the span of `mutant` starts on, before and after its edit.
+
+    A span over several lines gets a mark that it runs on. Why: 0163-mutate design D9.
+    """
     index = mutant.line - 1
     after = mutated(text, mutant).split("\n")[index:] or [""]
-    return text.split("\n")[index].strip(), after[0].strip()
+    more = " ..." if "\n" in text[mutant.start : mutant.end] + mutant.new else ""
+    return text.split("\n")[index].strip() + more, after[0].strip() + more
 
 
 def verdict_line(where: str, before: str, after: str, result: str) -> str:
@@ -400,12 +527,12 @@ def verdict_line(where: str, before: str, after: str, result: str) -> str:
 
 
 def report(results: Sequence[tuple[str, str]]) -> None:
-    """Print the count of each verdict, then each survivor and each timeout."""
+    """Print the tally, each survivor and timeout, and a note if a line was thinned."""
     tally = [sum(result == name for _, result in results) for name in VERDICTS]
-    killed, survived, invalid, timeout = tally
+    killed, survived, invalid, timeout, skipped = tally
     print(
         f"mutate: {killed} killed, {survived} survived, "
-        f"{invalid} invalid, {timeout} timeout"
+        f"{invalid} invalid, {timeout} timeout, {skipped} skipped"
     )
     for where, result in results:
         if result == "survived":
@@ -413,6 +540,224 @@ def report(results: Sequence[tuple[str, str]]) -> None:
     for where, result in results:
         if result == "timeout":
             print(f"timeout {where}")
+    if skipped:
+        print("mutate: a line shows one survivor; --full shows all")
+
+
+def write_synced(path: Path, text: str, mode: str = "w") -> None:
+    """Write `text` to `path` whole, then sync it to the disk."""
+    with path.open(mode) as file:
+        file.write(text)
+        file.flush()
+        os.fsync(file.fileno())
+
+
+class Results:
+    """The one writer of a run's printed lines and its `results.tsv`, under a lock."""
+
+    def __init__(self, path: Path | None) -> None:
+        """Write `results.tsv` at `path`, or no file for None."""
+        self.path = path
+        self.lock = threading.Lock()
+
+    def add(
+        self, key: str, result: str, seconds: float, failed: str, line: str
+    ) -> None:
+        """Append the verdict's line to `results.tsv` and sync it, then print `line`."""
+        with self.lock:
+            if self.path is not None:
+                row = f"{key}\t{result}\t{seconds:.3f}\t{failed}\n"
+                write_synced(self.path, row, "a")
+            print(line, flush=True)
+
+
+def load_results(path: Path, count: int) -> dict[int, str]:
+    """Return each id's newest verdict in `results.tsv`, a torn last line cut off.
+
+    A whole line that is no result of an id up to `count` is a `Refused`.
+    """
+    data = path.read_bytes()
+    whole = data[: data.rfind(b"\n") + 1]
+    if len(whole) < len(data):
+        with path.open("r+b") as file:
+            file.truncate(len(whole))
+    newest: dict[int, str] = {}
+    for number, line in enumerate(whole.decode(errors="replace").splitlines(), 1):
+        fields = line.split("\t")
+        if len(fields) != 4 or fields[1] not in VERDICTS or not fields[0].isdigit():
+            raise Refused(f"{path} line {number} is not a result")
+        if not 1 <= int(fields[0]) <= count:
+            raise Refused(f"{path} line {number} names no mutant")
+        newest[int(fields[0])] = fields[1]
+    return newest
+
+
+def read_run(
+    out: Path, settings: dict[str, Any], records: list[dict[str, Any]]
+) -> dict[int, str] | None:
+    """Return each id's newest verdict in the run folder `out`, None for a new one.
+
+    A folder whose `run.json` or `mutants.jsonl` differs is a `Refused` naming it.
+    """
+    if not (out / "run.json").exists():
+        return None
+    held = json.loads((out / "run.json").read_text())
+    lines = (out / "mutants.jsonl").read_text().splitlines()
+    differ = [key for key in settings if held.get(key) != settings[key]]
+    if [json.loads(line) for line in lines] != records:
+        differ.append("mutants.jsonl")
+    if differ:
+        raise Refused(f"{out} holds another run: {', '.join(differ)} differ")
+    return load_results(out / "results.tsv", len(records))
+
+
+def write_run(
+    out: Path, settings: dict[str, Any], records: list[dict[str, Any]]
+) -> None:
+    """Write a new run folder: `mutants.jsonl`, an empty `results.tsv`, `run.json`."""
+    out.mkdir(parents=True, exist_ok=True)
+    write_synced(out / "mutants.jsonl", "".join(json.dumps(r) + "\n" for r in records))
+    write_synced(out / "results.tsv", "")
+    write_synced(out / "run.json", json.dumps(settings, indent=2) + "\n")
+
+
+def out_folder(root: Path, given: str | None) -> Path:
+    """Return `--out`, else a new folder by the moment under the state folder.
+
+    e.g. `~/.local/state/minionsfactory/mutate/<root's name>/20261128-101500-000001`
+    """
+    if given is not None:
+        return Path(given)
+    moment = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    return mflib.layout.mutate_dir() / root.name / moment
+
+
+@dataclass
+class Run:
+    """What the workers of one run of the lines form share."""
+
+    mutants: Sequence[Mutant]
+    command: Sequence[str]
+    limit: float
+    done: dict[int, str]
+    full: bool
+    cap: int
+    results: Results
+    started: int = 0
+    capped: bool = False
+    reached: set[int] = field(default_factory=set)
+    lock: threading.Lock = field(default_factory=threading.Lock)
+
+    def claim(self) -> bool:
+        """Return whether a test may start, counting it; at the cap, mark the run."""
+        with self.lock:
+            if self.capped or self.started >= self.cap:
+                self.capped = True
+                return False
+            self.started += 1
+            return True
+
+    def record(
+        self, number: int, text: str, result: str, seconds: float, failed: str
+    ) -> None:
+        """Print the mutant's line and write its verdict."""
+        mutant = self.mutants[number - 1]
+        line = verdict_line(mutant.where(), *shown(text, mutant), result)
+        self.results.add(str(number), result, seconds, failed, line)
+        with self.lock:
+            self.reached.add(number)
+
+
+def run_group(run: Run, group: Sequence[int], copy: Path) -> None:
+    """Try the ids of one file's line in order in `copy`, past a survivor `skipped`.
+
+    `--full` runs every id, and an id `skipped` before. Why: 0163-mutate design D10.
+    """
+    survived = any(run.done.get(number) == "survived" for number in group)
+    for number in group:
+        old = run.done.get(number)
+        if old is not None and not (run.full and old == "skipped"):
+            continue
+        mutant = run.mutants[number - 1]
+        text = (copy / mutant.path).read_bytes().decode()
+        failed, seconds = "", 0.0
+        if survived and not run.full:
+            result = "skipped"
+        elif breaks_python(mutant.path, mutated(text, mutant).encode()):
+            result = "invalid"
+        elif not run.claim():
+            return
+        else:
+            started = time.monotonic()
+            result, failed = try_mutant(copy, mutant, run.command, run.limit)
+            seconds = time.monotonic() - started
+        survived = survived or result == "survived"
+        run.record(number, text, result, seconds, failed)
+
+
+def run_groups(
+    run: Run, groups: Sequence[Sequence[int]], copies: Sequence[Path]
+) -> None:
+    """Give each group, whole, to a worker holding a copy of its own.
+
+    A fault or a signal stops the run: every test in flight is killed first.
+    """
+    free, held = list(copies), threading.Lock()
+
+    def work(group: Sequence[int]) -> None:
+        with held:
+            copy = free.pop()
+        try:
+            run_group(run, group, copy)
+        finally:
+            with held:
+                free.append(copy)
+
+    with ThreadPoolExecutor(len(copies)) as pool:
+        futures = [pool.submit(work, group) for group in groups]
+        try:
+            for future in futures:
+                future.result()
+        except BaseException:
+            LIVE.stop()
+            pool.shutdown(wait=False, cancel_futures=True)
+            raise
+
+
+def groups_of(mutants: Sequence[Mutant]) -> list[list[int]]:
+    """Return the ids of each file's line, in the order the lines first come."""
+    grouped: dict[tuple[str, int], list[int]] = {}
+    for number, mutant in enumerate(mutants, 1):
+        grouped.setdefault((mutant.path, mutant.line), []).append(number)
+    return list(grouped.values())
+
+
+def canary(copy: Path, paths: Sequence[str], args: Sequence[str], limit: float) -> None:
+    """Refuse a run whose tests pass with a `.py` target raising first thing.
+
+    Each target runs once, in the first copy. Why: 0163-mutate design D7.
+    """
+    for path in dict.fromkeys(p for p in paths if Path(p).suffix == ".py"):
+        target = copy / path
+        original = target.read_bytes()
+        target.write_bytes(CANARY + original)
+        try:
+            code, _ = run_tests(copy, args, limit)
+        finally:
+            target.write_bytes(original)
+        if code == 0:
+            raise Refused(
+                f"the tests pass with {path} raising first thing, so they do not "
+                "load it from the copy; --no-canary runs a target they read as text"
+            )
+
+
+def positive(text: str) -> int:
+    """Return the whole number `text` names, refusing one under 1."""
+    number = int(text)
+    if number < 1:
+        raise argparse.ArgumentTypeError(f"{text} is under 1")
+    return number
 
 
 class Parser(argparse.ArgumentParser):
@@ -434,6 +779,12 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     parser.add_argument("--repo", metavar="DIR")
     parser.add_argument("--python", metavar="PATH")
     parser.add_argument("--operators", metavar="NAMES")
+    parser.add_argument("--commit", metavar="REF")
+    parser.add_argument("--out", metavar="DIR")
+    parser.add_argument("--workers", type=positive, metavar="N")
+    parser.add_argument("--full", action="store_true")
+    parser.add_argument("--cap", type=positive, metavar="N")
+    parser.add_argument("--no-canary", action="store_true", dest="no_canary")
     return parser.parse_args(argv)
 
 
@@ -486,52 +837,101 @@ def baseline_limit(
     return timeout
 
 
-def run_mutants(
-    root: Path, mutants: Sequence[Mutant], args: Sequence[str], timeout: float
-) -> list[tuple[str, str]]:
-    """Return where each mutant is with its verdict, tried alone in a copy of `root`.
+def run_lines(root: Path, args: argparse.Namespace, python: str) -> int:
+    """Run the mutants of the targets in copies, write the run folder, return the exit.
 
-    The tests run unmutated first, and a baseline that is not green is a `Refused`.
-    A mutant's limit is `timeout`, or a multiple of that baseline's time if more.
+    Why: 0163-mutate design D8, D9, D10 and D11.
     """
+    if not args.targets:
+        raise Refused("give a target or --edits")
+    if bool(args.tests) == args.everything:
+        raise Refused("give one of --tests and --all")
+    operators = parse_operators(args.operators)
+    commit = resolve_commit(root, args.commit)
+    tests = list(ALL) if args.everything else list(args.tests)
+    command = pytest_args(python, tests, False)
+    out = out_folder(root, args.out)
+    settings: dict[str, Any] = {
+        "commit": commit or WORKING_TREE,
+        "python": python,
+        "tests": tests,
+        "timeout": args.timeout,
+        "operators": list(operators),
+    }
     with tempfile.TemporaryDirectory() as scratch:
-        copy = Path(scratch) / "repo"
-        copy_tree(root, copy)
-        timeout = baseline_limit(copy, args, timeout)
-        results: list[tuple[str, str]] = []
-        for mutant in mutants:
-            text = (copy / mutant.path).read_bytes().decode()
-            result = try_mutant(copy, mutant, args, timeout)
-            line = verdict_line(mutant.where(), *shown(text, mutant), result)
-            print(line, flush=True)
-            results.append((mutant.where(), result))
-    return results
+        copies = [Path(scratch) / f"copy-{n}" for n in range(args.workers or 1)]
+        for copy in copies:
+            make_copy(root, copy, commit)
+        mutants = collect(copies[0], args.targets, operators)
+        records: list[dict[str, Any]] = [
+            {"id": n, **asdict(m)} for n, m in enumerate(mutants, 1)
+        ]
+        done = read_run(out, settings, records)
+        where = WORKING_TREE if commit is None else f"commit {commit}"
+        print(
+            f"mutate: {where}, python {python}, tests {' '.join(tests)}, "
+            f"limit {args.timeout:g} s, operators {','.join(operators)}, out {out}",
+            flush=True,
+        )
+        held = done or {}
+        todo = [
+            n
+            for n in range(1, len(mutants) + 1)
+            if n not in held or (args.full and held[n] == "skipped")
+        ]
+        limit = baseline_limit(copies[0], command, args.timeout)
+        if not args.no_canary:
+            canary(copies[0], [mutants[n - 1].path for n in todo], command, limit)
+        if done is None:
+            write_run(out, settings, records)
+        cap = args.cap or DEFAULT_CAP
+        results = Results(out / "results.tsv")
+        run = Run(mutants, command, limit, held, args.full, cap, results)
+        run_groups(run, groups_of(mutants), copies)
+    if run.capped:
+        left = [n for n in todo if n not in run.reached]
+        first = mutants[left[0] - 1]
+        print(
+            f"mutate: the cap of {cap} is reached: {len(left)} left out, "
+            f"first {first.path}:{first.line} not reached"
+        )
+    newest = load_results(out / "results.tsv", len(mutants))
+    report([(mutants[n - 1].where(), newest[n]) for n in sorted(newest)])
+    if "survived" in newest.values():
+        return 1
+    return 3 if run.capped else 0
 
 
-def first_line(text: str) -> str:
-    """Return the first line of `text`, empty for empty text."""
-    return text.split("\n", 1)[0]
-
-
-def run_edits(
-    root: Path, edits: Sequence[Edit], timeout: float, python: str
-) -> list[tuple[str, str]]:
-    """Return where each edit that is run is with its verdict, tried alone in one copy.
+def run_edits(root: Path, args: argparse.Namespace, python: str) -> int:
+    """Replay each edit of the edits file alone in one copy; return the exit.
 
     Each distinct list of tests runs green unmutated first, else a `Refused`; an edit
-    with `equivalent` prints its reason and is not run. Why: 0163-mutate design D6.
+    with `equivalent` prints its reason and is not run. Why: 0163-mutate design D6, D9.
     """
-    if any(e.runner == "vitest" for e in edits):
-        if not (root / VITEST / "node_modules").is_dir():
-            raise Refused(
-                f"a vitest entry needs {VITEST}/node_modules: "
-                f"run npm ci --prefix {VITEST}"
-            )
-        if shutil.which("npm") is None:
-            raise Refused("a vitest entry needs npm on PATH")
+    if args.targets or args.tests or args.everything:
+        raise Refused("--edits takes no target, --tests or --all")
+    given = {"--workers": args.workers, "--cap": args.cap, "--full": args.full}
+    taken = [flag for flag, value in given.items() if value]
+    if taken:
+        raise Refused(f"--edits takes no {', '.join(taken)}")
+    commit = resolve_commit(root, args.commit)
+    results = Results(None)
+    if args.out is not None:
+        Path(args.out).mkdir(parents=True, exist_ok=True)
+        results = Results(Path(args.out) / "results.tsv")
+    found: list[tuple[str, str]] = []
     with tempfile.TemporaryDirectory() as scratch:
         copy = Path(scratch) / "repo"
-        copy_tree(root, copy)
+        make_copy(root, copy, commit)
+        edits = load_edits(copy, args.edits)
+        if any(e.runner == "vitest" for e in edits):
+            if not (root / VITEST / "node_modules").is_dir():
+                raise Refused(
+                    f"a vitest entry needs {VITEST}/node_modules: "
+                    f"run npm ci --prefix {VITEST}"
+                )
+            if shutil.which("npm") is None:
+                raise Refused("a vitest entry needs npm on PATH")
         limits: dict[tuple[str, tuple[str, ...]], float] = {}
         lists = dict.fromkeys(
             (e.runner, e.tests) for e in edits if e.equivalent is None
@@ -539,50 +939,70 @@ def run_edits(
         for runner, tests in lists:
             with linked_modules(copy, root) if runner == "vitest" else nullcontext():
                 limits[runner, tests] = baseline_limit(
-                    copy, runner_args(runner, tests, python), timeout, runner
+                    copy, runner_args(runner, tests, python), args.timeout, runner
                 )
-        results: list[tuple[str, str]] = []
         for edit in edits:
             where = f"{edit.path}:{edit.line} {edit.finding}"
             if edit.equivalent is not None:
                 print(f"equivalent {where}: {edit.equivalent}", flush=True)
                 continue
-            args = runner_args(edit.runner, edit.tests, python)
+            command = runner_args(edit.runner, edit.tests, python)
+            started = time.monotonic()
             with (
                 linked_modules(copy, root) if edit.runner == "vitest" else nullcontext()
             ):
-                result = try_edit(copy, edit, args, limits[edit.runner, edit.tests])
+                result, failed = try_edit(
+                    copy, edit, command, limits[edit.runner, edit.tests]
+                )
             before, after = first_line(edit.find), first_line(edit.replace)
-            print(verdict_line(where, before, after, result), flush=True)
-            results.append((where, result))
-    return results
+            line = verdict_line(where, before, after, result)
+            results.add(edit.finding, result, time.monotonic() - started, failed, line)
+            found.append((where, result))
+    report(found)
+    return 1 if any(result == "survived" for _, result in found) else 0
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    """Run the mutants named; return the exit status, 0, 1 or 2."""
+def first_line(text: str) -> str:
+    """Return the first line of `text`, empty for empty text."""
+    return text.split("\n", 1)[0]
+
+
+def dispatch(argv: Sequence[str]) -> int:
+    """Run the form the command line names; return its exit, or raise `Refused`.
+
+    A fault of the disk or a call past its limit is a `Refused`. Why: design D3.
+    """
     try:
-        args = parse_args(sys.argv[1:] if argv is None else argv)
+        args = parse_args(argv)
         root = repo_root(args.repo)
         python = interpreter(root, args.python)
         if args.edits is not None:
-            if args.targets or args.tests or args.everything:
-                raise Refused("--edits takes no target, --tests or --all")
-            edits = load_edits(root, args.edits)
-            results = run_edits(root, edits, args.timeout, python)
-        else:
-            if not args.targets:
-                raise Refused("give a target or --edits")
-            if bool(args.tests) == args.everything:
-                raise Refused("give one of --tests and --all")
-            operators = parse_operators(args.operators)
-            mutants = collect(root, args.targets, operators)
-            chosen = pytest_args(python, args.tests, args.everything)
-            results = run_mutants(root, mutants, chosen, args.timeout)
+            return run_edits(root, args, python)
+        return run_lines(root, args, python)
+    except OSError as failure:
+        raise Refused(str(failure)) from failure
+    except subprocess.TimeoutExpired as failure:
+        command = cast("list[str]", failure.cmd)
+        raise Refused(f"{command[0]} ran past {failure.timeout:g} s") from failure
+
+
+def on_signal(number: int, _frame: FrameType | None) -> NoReturn:
+    """Raise `Refused` naming the signal, so the run clears up as a refusal does."""
+    raise Refused(f"stopped by {signal.Signals(number).name}")
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Run the mutants or edits named; return the exit status, 0, 1, 2 or 3."""
+    LIVE.stopping = False
+    previous = {number: signal.signal(number, on_signal) for number in STOP_SIGNALS}
+    try:
+        return dispatch(sys.argv[1:] if argv is None else argv)
     except Refused as refusal:
         print(f"mutate: refused: {refusal}", file=sys.stderr)
         return 2
-    report(results)
-    return 1 if any(result == "survived" for _, result in results) else 0
+    finally:
+        for number, handler in previous.items():
+            signal.signal(number, handler or signal.SIG_DFL)
 
 
 if __name__ == "__main__":

@@ -6,7 +6,7 @@ The phases that build `mf-mutate`: the operators, the port of the runner, the ru
 
 - [x] 1 — The operators · hard
 - [x] 2 — The port · hard
-- [ ] 3 — The runner · hard
+- [x] 3 — The runner · hard
 - [ ] 4 — The settings and the turns · moderate
 - [ ] 5 — The record · moderate
 
@@ -64,31 +64,31 @@ The phases that build `mf-mutate`: the operators, the port of the runner, the ru
 
 ## 3 — The runner
 
-- [ ] 3.1 **HALT CHECK** `skills/mflib/layout.py` holds no `mutate_dir` yet.
+- [x] 3.1 **HALT CHECK** `skills/mflib/layout.py` holds no `mutate_dir` yet.
   Verify: `git grep -c mutate_dir -- skills/mflib/layout.py` exits `1`.
-- [ ] 3.2 In `skills/mflib/layout.py` add `mutate_dir()`, which returns `mutate` under `state_dir()`, and make the docstring of `state_dir()` stop calling the folder the viewer's ([D14](design.md#d14)). In `tests/test_layout.py` add the row of `mutate_dir`, and its id, to `test_a_root_follows_its_variable`.
+- [x] 3.2 In `skills/mflib/layout.py` add `mutate_dir()`, which returns `mutate` under `state_dir()`, and make the docstring of `state_dir()` stop calling the folder the viewer's ([D14](design.md#d14)). In `tests/test_layout.py` add the row of `mutate_dir`, and its id, to `test_a_root_follows_its_variable`.
   Verify: `git grep -n -F 'mutate_dir' -- tests/test_layout.py` prints a line; `uv run pytest tests/test_layout.py -n auto -q` exits `0`.
-- [ ] 3.3 In `skills/mf-mutate/scripts/mutate.py` add `--commit`: a ref is resolved to a commit in the target, and one that names none refuses; a clone made with no checkout is set to that commit by its full id, detached. With no `--commit` the copy is the tracked files as they stand, and the settings' `linked` folders are linked in ([D8](design.md#d8)).
+- [x] 3.3 In `skills/mf-mutate/scripts/mutate.py` add `--commit`: a ref is resolved to a commit in the target, and one that names none refuses; a clone made with no checkout is set to that commit by its full id, detached. With no `--commit` the copy is the tracked files as they stand, and the settings' `linked` folders are linked in ([D8](design.md#d8)).
   Verify: `grep -n -e '--commit' skills/mf-mutate/scripts/mutate.py` prints a line.
-- [ ] 3.4 In `skills/mf-mutate/scripts/mutate.py` add `--workers`, a copy for each worker, and have a signal end every test's process group and clear the copies ([D8](design.md#d8), [D12](design.md#d12)).
+- [x] 3.4 In `skills/mf-mutate/scripts/mutate.py` add `--workers`, a copy for each worker, and have a signal end every test's process group and clear the copies ([D8](design.md#d8), [D12](design.md#d12)).
   Verify: `grep -n -e '--workers' skills/mf-mutate/scripts/mutate.py` prints a line.
-- [ ] 3.5 In `skills/mf-mutate/scripts/mutate.py` add the seed line `sys.path.insert(0, str(Path(__file__).resolve().parents[2]))` before `import mflib.layout`, and add `--out`, by default a new folder by the moment under `layout.mutate_dir()` and the target's folder name. Write `run.json`, `mutants.jsonl` and `results.tsv`, each line of the last appended whole and synced by one writer under a lock, and print `run.json`'s words first ([D9](design.md#d9)).
+- [x] 3.5 In `skills/mf-mutate/scripts/mutate.py` add the seed line `sys.path.insert(0, str(Path(__file__).resolve().parents[2]))` before `import mflib.layout`, and add `--out`, by default a new folder by the moment under `layout.mutate_dir()` and the target's folder name. Write `run.json`, `mutants.jsonl` and `results.tsv`, each line of the last appended whole and synced by one writer under a lock, and print `run.json`'s words first ([D9](design.md#d9)).
   Verify: `grep -n -F 'parents[2]' skills/mf-mutate/scripts/mutate.py` prints a line.
-- [ ] 3.6 In `skills/mf-mutate/scripts/mutate.py` resume from a folder that holds `run.json`, `mutants.jsonl` and `results.tsv`: run only the ids with no line, take the newest line of an id, pass a torn last line, and refuse and name the folder where the list or a value of `run.json` differs, the flags [D9](design.md#d9) allows to differ excepted. The tally and the exit count every line the folder holds.
+- [x] 3.6 In `skills/mf-mutate/scripts/mutate.py` resume from a folder that holds `run.json`, `mutants.jsonl` and `results.tsv`: run only the ids with no line, take the newest line of an id, pass a torn last line, and refuse and name the folder where the list or a value of `run.json` differs, the flags [D9](design.md#d9) allows to differ excepted. The tally and the exit count every line the folder holds.
   Verify: `grep -n 'mutants.jsonl' skills/mf-mutate/scripts/mutate.py` prints a line.
-- [ ] 3.7 In `skills/mf-mutate/scripts/mutate.py` add the verdict `skipped` and `--full`: a line stops at its first survivor, a group goes whole and in order to one worker, and the tally counts `skipped` and says that a line shows one survivor ([D10](design.md#d10), [D12](design.md#d12)). Bring each assert of `tests/test_mutate.py` that names the tally or a survivor's line to those words.
+- [x] 3.7 In `skills/mf-mutate/scripts/mutate.py` add the verdict `skipped` and `--full`: a line stops at its first survivor, a group goes whole and in order to one worker, and the tally counts `skipped` and says that a line shows one survivor ([D10](design.md#d10), [D12](design.md#d12)). Bring each assert of `tests/test_mutate.py` that names the tally or a survivor's line to those words.
   Verify: `grep -n -e '--full' skills/mf-mutate/scripts/mutate.py` prints a line.
-- [ ] 3.8 In `skills/mf-mutate/scripts/mutate.py` add `--cap` and `DEFAULT_CAP`: the run waits for the tests in flight, starts no more, prints the count left out and the first file and line not reached, and exits `1` with a survivor, else `3` ([D11](design.md#d11)).
+- [x] 3.8 In `skills/mf-mutate/scripts/mutate.py` add `--cap` and `DEFAULT_CAP`: the run waits for the tests in flight, starts no more, prints the count left out and the first file and line not reached, and exits `1` with a survivor, else `3` ([D11](design.md#d11)).
   Verify: `grep -n 'DEFAULT_CAP' skills/mf-mutate/scripts/mutate.py` prints a line.
-- [ ] 3.9 In `skills/mf-mutate/scripts/mutate.py` add the canary and `--no-canary` as [D7](design.md#d7) says, and end an `OSError`, a git or npm call past `CALL_SECONDS` and a signal as `mutate: refused: <reason>` with exit `2`, in each form. The replay refuses `--workers`, `--cap` and `--full` and writes `results.tsv` only where `--out` is given ([D3](design.md#d3), [D9](design.md#d9)).
+- [x] 3.9 In `skills/mf-mutate/scripts/mutate.py` add the canary and `--no-canary` as [D7](design.md#d7) says, and end an `OSError`, a git or npm call past `CALL_SECONDS` and a signal as `mutate: refused: <reason>` with exit `2`, in each form. The replay refuses `--workers`, `--cap` and `--full` and writes `results.tsv` only where `--out` is given ([D3](design.md#d3), [D9](design.md#d9)).
   Verify: `grep -n -e '--no-canary' skills/mf-mutate/scripts/mutate.py` prints a line.
-- [ ] 3.10 Add to `tests/test_mutate.py` `test_a_commit_runs_in_a_clone_and_a_ref_that_names_none_refuses`, `test_workers_run_in_a_copy_each`, `test_a_signal_clears_the_copies`, and `test_a_run_with_a_survivor_leaves_the_target_status_empty`.
+- [x] 3.10 Add to `tests/test_mutate.py` `test_a_commit_runs_in_a_clone_and_a_ref_that_names_none_refuses`, `test_workers_run_in_a_copy_each`, `test_a_signal_clears_the_copies`, and `test_a_run_with_a_survivor_leaves_the_target_status_empty`.
   Verify: `uv run pytest tests/test_mutate.py -k "runs_in_a_clone or workers_run_in or signal_clears or leaves_the_target_status" -n auto -q` exits `0`.
-- [ ] 3.11 Add to `tests/test_mutate.py` an autouse fixture that sets `XDG_STATE_HOME` under the test's temporary folder, so that no test writes the operator's state folder ([D14](design.md#d14)), and `test_the_out_folder_holds_run_json_mutants_and_results`, `test_the_first_line_printed_says_what_run_json_says`, `test_a_resume_runs_only_the_ids_with_no_line`, `test_a_resumed_tally_counts_the_lines_of_earlier_runs`, `test_a_changed_list_or_value_refuses_and_names_the_folder`, `test_a_torn_last_line_is_passed_by` and `test_a_default_out_folder_is_under_the_state_folder`.
+- [x] 3.11 Add to `tests/test_mutate.py` an autouse fixture that sets `XDG_STATE_HOME` under the test's temporary folder, so that no test writes the operator's state folder ([D14](design.md#d14)), and `test_the_out_folder_holds_run_json_mutants_and_results`, `test_the_first_line_printed_says_what_run_json_says`, `test_a_resume_runs_only_the_ids_with_no_line`, `test_a_resumed_tally_counts_the_lines_of_earlier_runs`, `test_a_changed_list_or_value_refuses_and_names_the_folder`, `test_a_torn_last_line_is_passed_by` and `test_a_default_out_folder_is_under_the_state_folder`.
   Verify: `uv run pytest tests/test_mutate.py -k "out_folder_holds or first_line_printed or resume_runs_only or resumed_tally or changed_list or torn_last_line or default_out_folder" -n auto -q` exits `0`.
-- [ ] 3.12 Add to `tests/test_mutate.py` `test_a_line_stops_at_its_first_survivor`, `test_full_runs_the_skipped`, `test_the_cap_stops_a_run_and_exits_three`, `test_the_canary_refuses_tests_that_do_not_load_the_target`, `test_no_canary_leaves_the_check_out`, `test_a_full_disk_ends_as_a_refusal`, `test_a_git_call_past_its_timeout_ends_as_a_refusal`, `test_the_replay_refuses_the_flags_of_the_lines_form` and `test_the_replay_writes_no_results_without_out`.
+- [x] 3.12 Add to `tests/test_mutate.py` `test_a_line_stops_at_its_first_survivor`, `test_full_runs_the_skipped`, `test_the_cap_stops_a_run_and_exits_three`, `test_the_canary_refuses_tests_that_do_not_load_the_target`, `test_no_canary_leaves_the_check_out`, `test_a_full_disk_ends_as_a_refusal`, `test_a_git_call_past_its_timeout_ends_as_a_refusal`, `test_the_replay_refuses_the_flags_of_the_lines_form` and `test_the_replay_writes_no_results_without_out`.
   Verify: `uv run pytest tests/test_mutate.py -k "stops_at_its_first_survivor or full_runs_the_skipped or cap_stops_a_run or canary_refuses or no_canary_leaves or full_disk or git_call_past or replay_refuses or replay_writes_no_results" -n auto -q` exits `0`.
-- [ ] 3.13 Make the names cell of the row for `skills/mf-mutate/scripts/mutate.py` in `docs/modules.md` hold `layout.py, operators.py`.
+- [x] 3.13 Make the names cell of the row for `skills/mf-mutate/scripts/mutate.py` in `docs/modules.md` hold `layout.py, operators.py`.
   Verify: `uv run pytest tests/test_mutate.py tests/test_mutate_operators.py tests/test_layout.py tests/test_structure.py -n auto -q -m "not slow"` exits `0`.
 
 ## 4 — The settings and the turns

@@ -51,7 +51,7 @@ name `integrate.py`, `"run integrate.py"` names nothing. The `names` cell lists 
 | `skills/mf-cut-change/scripts/facts.py` | station | brief_check.py, statefile.py |
 | `skills/mf-cut-change/scripts/verify_check.py` | station | cut_pre.py, plan_check.py |
 | `skills/mf-integrate/scripts/integrate.py` | station | findings.py, layout.py, marks.py |
-| `skills/mf-mutate/scripts/mutate.py` | reader | operators.py |
+| `skills/mf-mutate/scripts/mutate.py` | reader | layout.py, operators.py |
 | `skills/mf-mutate/scripts/operators.py` | reader | — |
 | `skills/mf-plan/scripts/brief_check.py` | station | conduct.py, layout.py, modelsfile.py, verify_check.py |
 | `skills/mf-release/scripts/next_tag.py` | station | — |
