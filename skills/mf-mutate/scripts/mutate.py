@@ -70,11 +70,15 @@ WORKING_TREE = "working tree"
 
 CANARY = b"raise RuntimeError('mutate: canary')\n"
 
+DRAIN_LIMIT = 2.0
+
 STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
 
 TARGET = re.compile(r"(?P<path>.+):(?P<lo>\d+)(?:-(?P<hi>\d+))?")
 
 FAILED = re.compile(r"^FAILED (\S+)", re.MULTILINE)
+
+TURNED = re.compile(r"^(?:FAILED|ERROR) (\S+)", re.MULTILINE)
 
 LOCATED = re.compile(r"^(/.+?):(\d+): (.*)$", re.MULTILINE)
 
@@ -136,6 +140,8 @@ class Live:
     def start(self, command: Sequence[str], where: Path) -> subprocess.Popen[str]:
         """Return a started test run, the leader of its own session, held in flight."""
         with self.lock:
+            if self.stopping:
+                raise Stopped
             process = subprocess.Popen(
                 command,
                 cwd=where,
@@ -539,7 +545,12 @@ def run_tests(
             output, _ = process.communicate(timeout=timeout)
         except subprocess.TimeoutExpired:
             kill_group(process.pid)
-            process.communicate()
+            try:
+                process.communicate(timeout=DRAIN_LIMIT)
+            except subprocess.TimeoutExpired:
+                # A descendant outside the group holds the pipe: let go of it.
+                if process.stdout is not None:
+                    process.stdout.close()
             return None, ""
         except BaseException:
             kill_group(process.pid)
@@ -745,10 +756,14 @@ def read_run(
     """
     if not (out / "run.json").exists():
         return None
-    held = json.loads((out / "run.json").read_text())
-    lines = (out / "mutants.jsonl").read_text().splitlines()
+    try:
+        held = json.loads((out / "run.json").read_text())
+        lines = (out / "mutants.jsonl").read_text().splitlines()
+        held_records = [json.loads(line) for line in lines]
+    except ValueError as failure:
+        raise Refused(f"{out} holds a run file that does not parse") from failure
     differ = [key for key in settings if held.get(key) != settings[key]]
-    if [json.loads(line) for line in lines] != records:
+    if held_records != records:
         differ.append("mutants.jsonl")
     if differ:
         raise Refused(f"{out} holds another run: {', '.join(differ)} differ")
@@ -1137,7 +1152,7 @@ def turns_of(output: str, copy: Path) -> list[tuple[str, str, str, str]]:
     A place is its `--tb=line` line, in order, where the lines match the failures.
     e.g. "FAILED t.py::a - x" -> ("t.py::a", "t.py", "3", "AssertionError: x")
     """
-    failed = FAILED.findall(output)
+    failed = TURNED.findall(output)
     located = LOCATED.findall(output)
     if len(located) != len(failed):
         located = [("?", "?", "")] * len(failed)
@@ -1171,7 +1186,7 @@ def run_turns(root: Path, args: argparse.Namespace, python: str) -> int:
         except subprocess.CalledProcessError as failure:
             reason = failure.stderr.decode().strip()
             raise Refused(f"{patch} does not apply: {reason}") from failure
-        code, output = run_tests(copy, [*command, "--tb=line", "-rf"], limit)
+        code, output = run_tests(copy, [*command, "--tb=line", "-rfE"], limit)
         turned = turns_of(output, copy)
     if code not in (0, 1):
         raise Refused(f"the tests ended with no result (exit {code}) after the patch")
@@ -1219,6 +1234,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return dispatch(sys.argv[1:] if argv is None else argv)
     except Refused as refusal:
         print(f"mutate: refused: {refusal}", file=sys.stderr)
+        return 2
+    except (ValueError, LookupError, subprocess.CalledProcessError) as failure:
+        # Exit 1 is the survivor's alone, so a fault no one foresaw is a refusal.
+        print(f"mutate: refused: {type(failure).__name__}: {failure}", file=sys.stderr)
         return 2
     finally:
         for number, handler in previous.items():

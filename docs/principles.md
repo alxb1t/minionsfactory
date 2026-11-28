@@ -172,6 +172,9 @@ is done on a commit and a ticked box together; a round number lives in the findi
 - `conduct.py`'s read-only read of the operator's `ship.toml`, under `$XDG_CONFIG_HOME/minionsfactory/`, which
   `skills/mflib/kept.py` reads — named in no
   repo ([D84](decisions.md#d84--a-queued-cut-waits-while-the-line-is-at-its-cap));
+- `mutate.py`'s read of the operator's `mutate.toml`, under `$XDG_CONFIG_HOME/minionsfactory/`, its run folders in
+  the operator's state folder or the `--out` the operator gives, and the edits file and patch the operator names —
+  named in no repo ([D91](decisions.md#d91--mf-mutate-is-an-operator-tool-that-makes-mutants-by-fixed-operators));
 - `pin.py`'s pinned release: the data folder, `$XDG_DATA_HOME/minionsfactory/`, and `source`, `hold`, `pending`,
   `checkout` and `live/` beside the kept URLs, which `conduct.py` reads and writes too, the pin's files read and
   written by `skills/mflib/kept.py`, and the `mf-*` links on

@@ -1072,10 +1072,10 @@ def test_a_signal_clears_the_copies(
             time.sleep(0.05)
         raise MUTATE["Refused"]("stopped by SIGTERM")
 
-    monkeypatch.setattr(subprocess.Popen, "communicate", interrupted)
-    with pytest.raises(MUTATE["Refused"]):
-        run_tests(tmp_path, sleeper, 60)
-    monkeypatch.undo()
+    with monkeypatch.context() as patch:
+        patch.setattr(subprocess.Popen, "communicate", interrupted)
+        with pytest.raises(MUTATE["Refused"]):
+            run_tests(tmp_path, sleeper, 60)
     assert gone(int(pid_file.read_text()))
     assert MUTATE["LIVE"].groups == set()
 
@@ -1853,6 +1853,10 @@ def test_turns_lists_each_failure_by_id_and_marks_places_it_cannot_pair() -> Non
         ("t.py::b", "t.py", "3", "E: x"),
     ]
     assert turns_of(odd, Path("/c")) == [("t.py::b", "?", "?", "")]
+    erred = "ERROR t.py::c - boom\n/c/t.py:4: RuntimeError: boom\n"
+    assert turns_of(erred, Path("/c")) == [
+        ("t.py::c", "t.py", "4", "RuntimeError: boom")
+    ]
 
 
 def test_turns_lists_every_test_a_patch_turns(
@@ -1965,3 +1969,57 @@ def test_turns_writes_no_file_without_out(
     assert (status, len(printed)) == (0, 1)
     assert not state_home.exists()
     assert not list(tmp_path.glob("**/turns.tsv"))
+
+
+def test_a_run_file_that_does_not_parse_is_refused_not_a_crash(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "run.json").write_text('{"commit": ')
+    (tmp_path / "mutants.jsonl").write_text("")
+
+    with pytest.raises(MUTATE["Refused"], match="does not parse"):
+        MUTATE["read_run"](tmp_path, {}, [])
+
+
+def test_a_fault_no_one_foresaw_exits_two_never_one(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def broken(argv: list[str]) -> int:
+        raise IndexError("list index out of range")
+
+    monkeypatch.setitem(main.__globals__, "dispatch", broken)
+
+    status = main([])
+
+    assert status == 2
+    assert capsys.readouterr().err == (
+        "mutate: refused: IndexError: list index out of range\n"
+    )
+
+
+def test_a_stopped_run_starts_no_more_tests(tmp_path: Path) -> None:
+    live = MUTATE["Live"]()
+    live.stop()
+
+    with pytest.raises(MUTATE["Stopped"]):
+        live.start([PY, "-c", "pass"], tmp_path)
+
+    assert live.groups == set()
+
+
+def test_a_timeout_does_not_wait_on_a_process_that_left_the_group(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(run_tests.__globals__, "DRAIN_LIMIT", 0.2)
+    detached = (
+        "import subprocess, sys, time\n"
+        "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(5)'],"
+        " start_new_session=True)\n"
+        "time.sleep(60)\n"
+    )
+
+    started = time.monotonic()
+    code, output = run_tests(tmp_path, [PY, "-c", detached], 0.5)
+
+    assert (code, output) == (None, "")
+    assert time.monotonic() - started < 4

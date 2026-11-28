@@ -76,7 +76,8 @@ What a security review weighs MF's changes against. Read by the cut, build and c
   nothing. Any local process of the operator can open its stream, and no worker can bind loopback.
 - **`mf-mutate` runs outside the sandbox** ([D91](docs/decisions.md#d91--mf-mutate-is-an-operator-tool-that-makes-mutants-by-fixed-operators)):
   it runs the target's own tests on the operator's machine, writes each mutant only in a scratch copy under the temporary
-  folder, writes its results only in its out folder and nothing in the target. The edits file, the patch and the settings are
+  folder, writes its results only in its out folder and nothing of its own in the target; a folder the operator links
+  into a copy (`node_modules` of a vitest replay) is shared with the target, and the tests write through it. The edits file, the patch and the settings are
   the operator's own, and no worker starts the tool; no station and no gate calls it.
 - **A person's yes, or `merge=yes` from a run the person started or a cut the person queued**, precedes every merge and
   push.
