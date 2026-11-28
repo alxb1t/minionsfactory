@@ -12,7 +12,7 @@ An id in force is never reused or renumbered. A new decision takes the next numb
     └─ Planning ─┘       └─ The check loop and the release ─┘
      D5…D10, D38, D58, D59, D62, D81, D65, D69, D77, D80  D11…D17, D40, D43, D49, D50, D82, D63, D64, D66, D68, D71, D73, D74, D75, D78, D79
 
-  The shape D1…D4, D52, D83 · The target repo D18, D46, D48 · Repo conventions D19…D23, D36, D37, D39, D41, D42, D44, D45, D47, D51, D53, D55, D56, D57, D60, D61, D67, D70, D72, D76, D84, D85, D86, D87, D88, D89
+  The shape D1…D4, D52, D83 · The target repo D18, D46, D48 · Repo conventions D19…D23, D36, D37, D39, D41, D42, D44, D45, D47, D51, D53, D55, D56, D57, D60, D61, D67, D70, D72, D76, D84, D85, D86, D87, D88, D89, D91
 ```
 
 ## The shape
@@ -1036,6 +1036,22 @@ under its phase as `phases` rows; `scripts/metrics/run.py` reads the lines uncha
 - **Rejected:** a phase at the line's end · a new event name · a cause argument at each call site of `Run.halt` · a cause in
   the status log · `plan_check.py`'s `load_average`, which reads a failure as 0.0 · a start line from converge · a catalogue
   metric over causes or phases.
+
+### D91 · mf-mutate is an operator tool that makes mutants by fixed operators
+
+**`mf-mutate` is a skill with its own scripts, run by a person on any repository with git and a test command. Its operators are
+pure text-in, mutants-out rules, and the same text gives the same list. It runs each mutant in a scratch copy of the target
+against the tests named, tells `killed`, `survived`, `invalid`, `timeout` and `skipped` apart, and lists the survivors; it
+writes each result only in its out folder, resumes from that folder, and reads its settings from `mutate.toml` through the
+bounded shared read. No model works in it, and no station and no gate calls it.**
+
+- **Why:** a suite that passes says little about the lines it does not pin; fixed operators list them for the same text the
+  same way each time, at no model's cost, and a run of minutes to hours belongs to no gate.
+- **Accepts:** a line stops at its first survivor, so a thinned run shows one survivor a line, and `--full` shows all · the
+  operators that are off by default leave their mutants untried · a `timeout` that may hide a hole · a kill the run cannot
+  catch leaves its copies in the temporary folder · the tool runs the target's tests outside the sandbox.
+- **Rejected:** a rule in the gate or a `make` target · a station of the line · a model's mutants in this version · a
+  judgement of equivalence.
 
 ### D51 · A worker runs in an OS sandbox, and no worker pushes
 

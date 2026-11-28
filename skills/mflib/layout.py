@@ -418,6 +418,14 @@ def ui_file() -> Path:
     return config_dir() / "ui.toml"
 
 
+def mutate_file() -> Path:
+    """Return the settings of `mf-mutate`, `mutate.toml`.
+
+    Why: 0163-mutate design D14.
+    """
+    return config_dir() / "mutate.toml"
+
+
 def data_dir() -> Path:
     """Return the folder every release is exported into, under `XDG_DATA_HOME`."""
     base = os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share"
@@ -425,9 +433,17 @@ def data_dir() -> Path:
 
 
 def state_dir() -> Path:
-    """Return the viewer's state folder, under `XDG_STATE_HOME` or `~/.local/state`."""
+    """Return the state folder, under `XDG_STATE_HOME` or `~/.local/state`."""
     base = os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state"
     return Path(base) / "minionsfactory"
+
+
+def mutate_dir() -> Path:
+    """Return the folder `mf-mutate` makes a run's out folder in.
+
+    Why: 0163-mutate design D14.
+    """
+    return state_dir() / "mutate"
 
 
 def skills_dir(executor: str) -> Path:
