@@ -4,7 +4,7 @@ The phases that build `mf-mutate`: the operators, the port of the runner, the ru
 
 ## Progress
 
-- [ ] 1 — The operators · hard
+- [x] 1 — The operators · hard
 - [ ] 2 — The port · hard
 - [ ] 3 — The runner · hard
 - [ ] 4 — The settings and the turns · moderate
@@ -12,23 +12,23 @@ The phases that build `mf-mutate`: the operators, the port of the runner, the ru
 
 ## 1 — The operators
 
-- [ ] 1.1 **HALT CHECK** The skill folder is new: `skills/mf-mutate/scripts/operators.py` is no tracked file.
+- [x] 1.1 **HALT CHECK** The skill folder is new: `skills/mf-mutate/scripts/operators.py` is no tracked file.
   Verify: `git ls-files --error-unmatch skills/mf-mutate/scripts/operators.py` exits `1`.
-- [ ] 1.2 Copy the staged prototype to `skills/mf-mutate/scripts/operators.py` and the staged corpus to `tests/data/mutate/corpus.json` with `cp`, per [D2](design.md#d2). No later task touches the corpus.
+- [x] 1.2 Copy the staged prototype to `skills/mf-mutate/scripts/operators.py` and the staged corpus to `tests/data/mutate/corpus.json` with `cp`, per [D2](design.md#d2). No later task touches the corpus.
   Verify: `shasum -a 256 tests/data/mutate/corpus.json` prints `a78cb82432e06d3d8e600bd69f7e24c869eebf9ef9280382311b66e4a84cdefc` and the path.
-- [ ] 1.3 In `skills/mf-mutate/scripts/operators.py` write the module docstring afresh and bring the file to the gate: annotations, docstrings that pass the docstring check, `ruff` format, strict types. No operator makes another edit ([D4](design.md#d4)).
+- [x] 1.3 In `skills/mf-mutate/scripts/operators.py` write the module docstring afresh and bring the file to the gate: annotations, docstrings that pass the docstring check, `ruff` format, strict types. No operator makes another edit ([D4](design.md#d4)).
   Verify: `uv run ruff check skills/mf-mutate/scripts/operators.py` exits `0`; `uv run ruff format --check skills/mf-mutate/scripts/operators.py` exits `0`; `uv run ty check` exits `0`; `uv run --script scripts/docstrings.py` exits `0`.
-- [ ] 1.4 In `skills/mf-mutate/scripts/operators.py` add the field `line` to `Mut`, `OFF_BY_DEFAULT` and `DEFAULT_OPERATORS`. Make `generate` keep the first mutant of one span and one new text, sort the list, pass over a mutant whose span overlaps a docstring, and raise `ValueError` for a text that `ast.parse` or `tokenize` rejects ([D4](design.md#d4)).
+- [x] 1.4 In `skills/mf-mutate/scripts/operators.py` add the field `line` to `Mut`, `OFF_BY_DEFAULT` and `DEFAULT_OPERATORS`. Make `generate` keep the first mutant of one span and one new text, sort the list, pass over a mutant whose span overlaps a docstring, and raise `ValueError` for a text that `ast.parse` or `tokenize` rejects ([D4](design.md#d4)).
   Verify: `grep -n -e 'DEFAULT_OPERATORS' -e 'OFF_BY_DEFAULT' skills/mf-mutate/scripts/operators.py` prints a line of each.
-- [ ] 1.5 Create `tests/test_mutate_operators.py`, which loads `operators.py` by `runpy.run_path`, with `test_each_operator_makes_its_edits` (one small text of its own for each name of `operators.OPERATORS`), `test_the_list_is_sorted_and_one_span_holds_one_text`, `test_two_calls_give_the_same_list` and `test_a_text_that_does_not_tokenize_is_refused`, whose text is an unclosed bracket.
+- [x] 1.5 Create `tests/test_mutate_operators.py`, which loads `operators.py` by `runpy.run_path`, with `test_each_operator_makes_its_edits` (one small text of its own for each name of `operators.OPERATORS`), `test_the_list_is_sorted_and_one_span_holds_one_text`, `test_two_calls_give_the_same_list` and `test_a_text_that_does_not_tokenize_is_refused`, whose text is an unclosed bracket.
   Verify: `uv run pytest tests/test_mutate_operators.py -k "each_operator_makes or list_is_sorted or two_calls or does_not_tokenize" -n auto -q` exits `0`.
-- [ ] 1.6 Add to `tests/test_mutate_operators.py` `test_module_class_and_multiline_nodes_are_mutated`, `test_a_docstring_is_never_mutated`, which calls `generate` with every operator on a text with a docstring and finds no span that overlaps it, and `test_the_default_set_leaves_the_off_operators_out` ([D4](design.md#d4)).
+- [x] 1.6 Add to `tests/test_mutate_operators.py` `test_module_class_and_multiline_nodes_are_mutated`, `test_a_docstring_is_never_mutated`, which calls `generate` with every operator on a text with a docstring and finds no span that overlaps it, and `test_the_default_set_leaves_the_off_operators_out` ([D4](design.md#d4)).
   Verify: `uv run pytest tests/test_mutate_operators.py -k "module_class_and_multiline or docstring_is_never or default_set_leaves" -n auto -q` exits `0`.
-- [ ] 1.7 Add `test_the_corpus_reach_holds_its_floors` to `tests/test_mutate_operators.py`, as [D16](design.md#d16) says: read the corpus once, count the pairs and the survivors some operator reaches with every operator and with `operators.DEFAULT_OPERATORS`, and hold them with the floors `FLOOR_PAIRS = 320`, `FLOOR_SURVIVORS = 70`, `FLOOR_DEFAULT_PAIRS = 285` and `FLOOR_DEFAULT_SURVIVORS = 65`, one comment line above them. Where an operator reaches fewer, put the operator right, never the floor.
+- [x] 1.7 Add `test_the_corpus_reach_holds_its_floors` to `tests/test_mutate_operators.py`, as [D16](design.md#d16) says: read the corpus once, count the pairs and the survivors some operator reaches with every operator and with `operators.DEFAULT_OPERATORS`, and hold them with the floors `FLOOR_PAIRS = 320`, `FLOOR_SURVIVORS = 70`, `FLOOR_DEFAULT_PAIRS = 285` and `FLOOR_DEFAULT_SURVIVORS = 65`, one comment line above them. Where an operator reaches fewer, put the operator right, never the floor.
   Verify: `uv run pytest tests/test_mutate_operators.py -k "corpus_reach" -n auto -q` exits `0`.
-- [ ] 1.8 Add to `tests/test_mutate_operators.py` `test_the_corpus_file_is_unchanged`, which holds the SHA-256 of [D16](design.md#d16), and `test_operators_takes_no_process_or_file_module`, which parses `operators.py` for the imports and the call `open` that [D16](design.md#d16) names.
+- [x] 1.8 Add to `tests/test_mutate_operators.py` `test_the_corpus_file_is_unchanged`, which holds the SHA-256 of [D16](design.md#d16), and `test_operators_takes_no_process_or_file_module`, which parses `operators.py` for the imports and the call `open` that [D16](design.md#d16) names.
   Verify: `uv run pytest tests/test_mutate_operators.py -k "corpus_file_is_unchanged or takes_no_process" -n auto -q` exits `0`.
-- [ ] 1.9 Add the row for `skills/mf-mutate/scripts/operators.py` to `docs/modules.md`, layer `reader`, its names cell a dash, in path order.
+- [x] 1.9 Add the row for `skills/mf-mutate/scripts/operators.py` to `docs/modules.md`, layer `reader`, its names cell a dash, in path order.
   Verify: `uv run pytest tests/test_mutate_operators.py tests/test_structure.py -n auto -q` exits `0`.
 
 ## 2 — The port

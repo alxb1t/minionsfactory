@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- `skills/mf-mutate/scripts/operators.py` makes the mutants of a Python text by fixed operators: pure, sorted, one mutant for one span and text, each with its line, the whole file in scope and no docstring touched, and `OFF_BY_DEFAULT` leaving `stmt_delete`, `empty_value`, `not_add` and `stmt_swap` out of `DEFAULT_OPERATORS`. `tests/test_mutate_operators.py` holds each operator's edits and the corpus floors in `tests/data/mutate/corpus.json`, which only rise (0163-mutate, phase 1).
+
 ## [0.132.0] - 2026-11-28
 
 Gate: local 8m57s · CI not read under mf-ship · 0.131.0: local 9m19s · CI not read under mf-ship
