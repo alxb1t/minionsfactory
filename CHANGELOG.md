@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 - `skills/mf-mutate/scripts/operators.py` makes the mutants of a Python text by fixed operators: pure, sorted, one mutant for one span and text, each with its line, the whole file in scope and no docstring touched, and `OFF_BY_DEFAULT` leaving `stmt_delete`, `empty_value`, `not_add` and `stmt_swap` out of `DEFAULT_OPERATORS`. `tests/test_mutate_operators.py` holds each operator's edits and the corpus floors in `tests/data/mutate/corpus.json`, which only rise (0163-mutate, phase 1).
+- `skills/mf-mutate/scripts/mutate.py` is isekai's runner, ported: its mutants come from `operators.py` as spans over the whole file, `--operators` names a set or `all`, and a target that is a path alone means the file. It finds the target by `--repo` and runs the tests under the target's interpreter, `--python`, else `.venv/bin/python`, and refuses where neither is a file (0163-mutate, phase 2).
 
 ## [0.132.0] - 2026-11-28
 
