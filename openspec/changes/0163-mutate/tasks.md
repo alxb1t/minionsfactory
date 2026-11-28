@@ -7,7 +7,7 @@ The phases that build `mf-mutate`: the operators, the port of the runner, the ru
 - [x] 1 — The operators · hard
 - [x] 2 — The port · hard
 - [x] 3 — The runner · hard
-- [ ] 4 — The settings and the turns · moderate
+- [x] 4 — The settings and the turns · moderate
 - [ ] 5 — The record · moderate
 
 ## 1 — The operators
@@ -93,23 +93,23 @@ The phases that build `mf-mutate`: the operators, the port of the runner, the ru
 
 ## 4 — The settings and the turns
 
-- [ ] 4.1 **HALT CHECK** `skills/mflib/layout.py` holds no `mutate_file` yet.
+- [x] 4.1 **HALT CHECK** `skills/mflib/layout.py` holds no `mutate_file` yet.
   Verify: `git grep -c mutate_file -- skills/mflib/layout.py` exits `1`.
-- [ ] 4.2 In `skills/mflib/layout.py` add `mutate_file()`, which returns `mutate.toml` under `config_dir()` ([D14](design.md#d14)). In `tests/test_layout.py` add its row, and its id, to `test_a_root_follows_its_variable`.
+- [x] 4.2 In `skills/mflib/layout.py` add `mutate_file()`, which returns `mutate.toml` under `config_dir()` ([D14](design.md#d14)). In `tests/test_layout.py` add its row, and its id, to `test_a_root_follows_its_variable`.
   Verify: `git grep -n -F 'mutate_file' -- tests/test_layout.py` prints a line; `uv run pytest tests/test_layout.py -n auto -q` exits `0`.
-- [ ] 4.3 In `skills/mf-mutate/scripts/mutate.py` add `import mflib.statefile` and `BOUND`, and read `mutate.toml` once through `statefile.read_bytes` with `limit=BOUND + 1`, as [D13](design.md#d13) says: the defaults for `FileNotFoundError` alone, a refusal that names the file and the key for each other fault, the rows `[[repo]]` matched by path, and a flag over the row over the default.
+- [x] 4.3 In `skills/mf-mutate/scripts/mutate.py` add `import mflib.statefile` and `BOUND`, and read `mutate.toml` once through `statefile.read_bytes` with `limit=BOUND + 1`, as [D13](design.md#d13) says: the defaults for `FileNotFoundError` alone, a refusal that names the file and the key for each other fault, the rows `[[repo]]` matched by path, and a flag over the row over the default.
   Verify: `grep -n -F 'BOUND + 1' skills/mf-mutate/scripts/mutate.py` prints a line.
-- [ ] 4.4 In `skills/mf-mutate/scripts/mutate.py` add `apply_settings`, which gives each flag left unset its value from the row, and take the folder of `vitest` from the settings in place of the constant of phase 2, and `pytest`'s extra arguments, `python`, `linked`, `all`, `workers`, `timeout` and `cap` from the row ([D6](design.md#d6), [D13](design.md#d13)).
+- [x] 4.4 In `skills/mf-mutate/scripts/mutate.py` add `apply_settings`, which gives each flag left unset its value from the row, and take the folder of `vitest` from the settings in place of the constant of phase 2, and `pytest`'s extra arguments, `python`, `linked`, `all`, `workers`, `timeout` and `cap` from the row ([D6](design.md#d6), [D13](design.md#d13)).
   Verify: `grep -n 'apply_settings' skills/mf-mutate/scripts/mutate.py` prints a line.
-- [ ] 4.5 In `skills/mf-mutate/scripts/mutate.py` add `--turns <patch>` with `--tests`, as [D15](design.md#d15) says: the copy, a green run, `git apply`, a second run with `--tb=line -rf`, one sorted line for each failing test, and `turns.tsv` under `--out`. It refuses `--workers`, `--cap` and `--full`.
+- [x] 4.5 In `skills/mf-mutate/scripts/mutate.py` add `--turns <patch>` with `--tests`, as [D15](design.md#d15) says: the copy, a green run, `git apply`, a second run with `--tb=line -rf`, one sorted line for each failing test, and `turns.tsv` under `--out`. It refuses `--workers`, `--cap` and `--full`.
   Verify: `grep -n -e '--turns' skills/mf-mutate/scripts/mutate.py` prints a line.
-- [ ] 4.6 Add to `tests/test_mutate.py` a test for each refusal of [D13](design.md#d13), named by its fault and key: `test_a_settings_link_refuses`, `test_a_settings_folder_refuses`, `test_a_settings_file_over_the_bound_refuses`, `test_settings_bytes_that_are_not_utf8_refuse`, `test_settings_that_are_not_toml_refuse`, `test_an_unknown_settings_key_refuses` and `test_a_settings_value_of_the_wrong_kind_refuses`, which sets `workers = "two"` and a boolean.
+- [x] 4.6 Add to `tests/test_mutate.py` a test for each refusal of [D13](design.md#d13), named by its fault and key: `test_a_settings_link_refuses`, `test_a_settings_folder_refuses`, `test_a_settings_file_over_the_bound_refuses`, `test_settings_bytes_that_are_not_utf8_refuse`, `test_settings_that_are_not_toml_refuse`, `test_an_unknown_settings_key_refuses` and `test_a_settings_value_of_the_wrong_kind_refuses`, which sets `workers = "two"` and a boolean.
   Verify: `uv run pytest tests/test_mutate.py -k "settings_link or settings_folder or over_the_bound or not_utf8 or not_toml or unknown_settings_key or wrong_kind" -n auto -q` exits `0`.
-- [ ] 4.7 Add to `tests/test_mutate.py` `test_a_missing_settings_file_is_the_defaults`, `test_a_row_for_another_path_is_passed_by`, `test_a_flag_wins_over_the_row_over_the_default` and `test_the_vitest_folder_comes_from_the_settings`.
+- [x] 4.7 Add to `tests/test_mutate.py` `test_a_missing_settings_file_is_the_defaults`, `test_a_row_for_another_path_is_passed_by`, `test_a_flag_wins_over_the_row_over_the_default` and `test_the_vitest_folder_comes_from_the_settings`.
   Verify: `uv run pytest tests/test_mutate.py -k "missing_settings_file or row_for_another_path or flag_wins or vitest_folder_comes" -n auto -q` exits `0`.
-- [ ] 4.8 Add to `tests/test_mutate.py` `test_turns_lists_the_one_test_a_patch_turns`, `test_turns_refuses_a_red_baseline`, `test_turns_refuses_a_patch_that_does_not_apply`, `test_turns_writes_turns_tsv_under_out` and `test_turns_writes_no_file_without_out`.
+- [x] 4.8 Add to `tests/test_mutate.py` `test_turns_lists_the_one_test_a_patch_turns`, `test_turns_refuses_a_red_baseline`, `test_turns_refuses_a_patch_that_does_not_apply`, `test_turns_writes_turns_tsv_under_out` and `test_turns_writes_no_file_without_out`.
   Verify: `uv run pytest tests/test_mutate.py -k "turns_lists or turns_refuses or turns_writes" -n auto -q` exits `0`.
-- [ ] 4.9 Make the names cell of the row for `skills/mf-mutate/scripts/mutate.py` in `docs/modules.md` hold `layout.py, operators.py, statefile.py`.
+- [x] 4.9 Make the names cell of the row for `skills/mf-mutate/scripts/mutate.py` in `docs/modules.md` hold `layout.py, operators.py, statefile.py`.
   Verify: `uv run pytest tests/test_mutate.py tests/test_mutate_operators.py tests/test_layout.py tests/test_structure.py -n auto -q -m "not slow"` exits `0`.
 
 ## 5 — The record

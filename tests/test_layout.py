@@ -294,6 +294,12 @@ def test_a_linked_path_has_the_primarys_digest(tmp_path: Path) -> None:
             "minionsfactory/ui.toml",
         ),
         (
+            layout.mutate_file,
+            "XDG_CONFIG_HOME",
+            "~/.config/minionsfactory/mutate.toml",
+            "minionsfactory/mutate.toml",
+        ),
+        (
             layout.data_dir,
             "XDG_DATA_HOME",
             "~/.local/share/minionsfactory",
@@ -321,6 +327,7 @@ def test_a_linked_path_has_the_primarys_digest(tmp_path: Path) -> None:
         "ship_file",
         "review_metrics_file",
         "ui_file",
+        "mutate_file",
         "data_dir",
         "state_dir",
         "mutate_dir",

@@ -418,6 +418,14 @@ def ui_file() -> Path:
     return config_dir() / "ui.toml"
 
 
+def mutate_file() -> Path:
+    """Return the settings of `mf-mutate`, `mutate.toml`.
+
+    Why: 0163-mutate design D14.
+    """
+    return config_dir() / "mutate.toml"
+
+
 def data_dir() -> Path:
     """Return the folder every release is exported into, under `XDG_DATA_HOME`."""
     base = os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share"

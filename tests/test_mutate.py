@@ -100,6 +100,19 @@ def state_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return state
 
 
+@pytest.fixture(autouse=True)
+def settings_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Return the `mutate.toml` a test's runs read, no file, under its own folder."""
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    return tmp_path / "config" / "minionsfactory" / "mutate.toml"
+
+
+def settings(file: Path, text: str) -> None:
+    """Write `text` as the settings `file`, its folder made."""
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(text)
+
+
 @pytest.fixture(scope="module")
 def small_repo(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return build_repo(tmp_path_factory.mktemp("small") / "repo")
@@ -1123,6 +1136,7 @@ def test_the_out_folder_holds_run_json_mutants_and_results(
         "commit": "working tree",
         "python": PY,
         "tests": ["tests/test_calc.py"],
+        "pytest": [],
         "timeout": 300,
         "operators": ["ret", "cmp", "const"],
     }
@@ -1515,3 +1529,439 @@ def test_the_replay_writes_no_results_without_out(
     assert not state_home.exists()
     assert [row[:2] for row in rows(out)] == [["ED-X", "killed"]]
     assert rows(out)[0][3] == "tests/test_calc.py::test_label"
+
+
+ON_ADD = [f"calc.py:{ADD_LINE}", "--tests", "tests/test_calc.py"]
+read_settings = MUTATE["read_settings"]
+apply_settings = MUTATE["apply_settings"]
+parse_args = MUTATE["parse_args"]
+turns_of = MUTATE["turns_of"]
+
+
+def refused_by(
+    capsys: pytest.CaptureFixture[str], repo: Path, file: Path, *words: str
+) -> None:
+    """Check a run over `repo` is refused with a line that names `file` and `words`."""
+    status, printed, refusal = run(capsys, repo, *ON_ADD)
+
+    assert (status, printed) == (2, [])
+    assert refusal.startswith(f"mutate: refused: {file}")
+    for word in words:
+        assert word in refusal
+
+
+def test_a_settings_link_refuses(
+    tmp_path: Path,
+    small_repo: Path,
+    settings_file: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    real = tmp_path / "real.toml"
+    real.write_text("")
+    settings_file.parent.mkdir(parents=True)
+    settings_file.symlink_to(real)
+
+    refused_by(capsys, small_repo, settings_file, "cannot be read")
+
+
+def test_a_settings_folder_refuses(
+    small_repo: Path, settings_file: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    settings_file.mkdir(parents=True)
+
+    refused_by(capsys, small_repo, settings_file, "cannot be read: it is not a file")
+
+
+def test_a_settings_file_over_the_bound_refuses(
+    small_repo: Path, settings_file: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    bound = MUTATE["BOUND"]
+    settings(settings_file, "#" * bound)
+    at_the_bound = read_settings(small_repo)
+    settings(settings_file, "#" * (bound + 1))
+
+    refused_by(capsys, small_repo, settings_file, f"is over {bound} bytes")
+    assert at_the_bound == {}
+
+
+def test_settings_bytes_that_are_not_utf8_refuse(
+    small_repo: Path, settings_file: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    settings_file.parent.mkdir(parents=True)
+    settings_file.write_bytes(b"\xff\xfe")
+
+    refused_by(capsys, small_repo, settings_file, "is not UTF-8")
+
+
+def test_settings_that_are_not_toml_refuse(
+    small_repo: Path, settings_file: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    settings(settings_file, "workers = \n")
+
+    refused_by(capsys, small_repo, settings_file, "is not TOML")
+
+
+def row(*lines: str) -> str:
+    """Return a `[[repo]]` row of the placeholder path `REPO` and `lines`."""
+    return "".join(["[[repo]]\n", 'path = "REPO"\n', *(f"{line}\n" for line in lines)])
+
+
+@pytest.mark.parametrize(
+    ("text", "said"),
+    [
+        ("colour = 1\n", "key colour is not known"),
+        (row("shade = 1"), "repo 1: key shade is not known"),
+    ],
+)
+def test_an_unknown_settings_key_refuses(
+    text: str,
+    said: str,
+    small_repo: Path,
+    settings_file: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    settings(settings_file, text.replace("REPO", str(small_repo)))
+
+    refused_by(capsys, small_repo, settings_file, said)
+
+
+@pytest.mark.parametrize(
+    ("text", "said"),
+    [
+        (row('workers = "two"'), "repo 1: key workers is not a whole number of 1"),
+        (row("workers = true"), "key workers is not a whole number"),
+        (row("cap = 0"), "key cap is not a whole number"),
+        (row("timeout = false"), "key timeout is not a number over 0"),
+        (row("timeout = 0"), "key timeout is not a number over 0"),
+        (row("python = 3"), "key python is not text"),
+        (row("linked = [1]"), "key linked is not a list of text"),
+        (row("pytest = 'x'"), "key pytest is not a list of text"),
+        ("repo = 3\n", "key repo is not a list of tables"),
+        ("repo = [1]\n", "repo 1 is not a table"),
+        ("[[repo]]\nworkers = 2\n", "repo 1: key path is missing"),
+    ],
+)
+def test_a_settings_value_of_the_wrong_kind_refuses(
+    text: str,
+    said: str,
+    small_repo: Path,
+    settings_file: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    settings(settings_file, text.replace("REPO", str(small_repo)))
+
+    refused_by(capsys, small_repo, settings_file, said)
+
+
+def test_a_missing_settings_file_is_the_defaults(small_repo: Path) -> None:
+    args = parse_args(["calc.py", "--tests", "t"])
+    held = read_settings(small_repo)
+
+    apply_settings(args, held)
+
+    assert held == {}
+    assert (args.python, args.timeout, args.workers, args.cap) == (None, 300, 1, 2000)
+    assert (args.linked, args.all_tests) == ((), ("tests",))
+    assert (args.pytest, args.vitest) == ([], "ui")
+
+
+def test_a_row_for_another_path_is_passed_by(
+    tmp_path: Path, small_repo: Path, settings_file: Path
+) -> None:
+    link = tmp_path / "link"
+    link.symlink_to(small_repo)
+    other = tmp_path / "other"
+    settings(
+        settings_file,
+        f'[[repo]]\npath = "{other}"\nworkers = 4\n\n'
+        f'[[repo]]\npath = "{link}"\ncap = 7\n',
+    )
+
+    assert read_settings(small_repo) == {"path": str(link), "cap": 7}
+    assert read_settings(other) == {"path": str(other), "workers": 4}
+
+
+def test_a_flag_wins_over_the_row_over_the_default(
+    small_repo: Path, settings_file: Path
+) -> None:
+    settings(
+        settings_file,
+        row(
+            'python = "/row/python"',
+            "timeout = 50",
+            "workers = 3",
+            "cap = 9",
+            'linked = ["models"]',
+            'all = ["suite"]',
+            'pytest = ["-k", "a"]',
+            'vitest = "web"',
+        ).replace("REPO", str(small_repo)),
+    )
+    held = read_settings(small_repo)
+    given = ["calc.py", "--tests", "t", "--timeout", "5", "--cap", "2"]
+    flagged = parse_args([*given, "--python", "/flag/python"])
+    unflagged = parse_args(["calc.py", "--tests", "t"])
+    replay = parse_args(["--edits", "e.json"])
+    turns = parse_args(["--turns", "p.patch", "--tests", "t"])
+
+    for args in (flagged, unflagged, replay, turns):
+        apply_settings(args, held)
+
+    assert (flagged.python, flagged.timeout) == ("/flag/python", 5)
+    assert (flagged.workers, flagged.cap) == (3, 2)
+    assert (unflagged.python, unflagged.timeout) == ("/row/python", 50)
+    assert (unflagged.workers, unflagged.cap) == (3, 9)
+    assert (unflagged.linked, unflagged.all_tests) == (["models"], ["suite"])
+    assert (unflagged.pytest, unflagged.vitest) == (["-k", "a"], "web")
+    assert (replay.workers, replay.cap, turns.workers, turns.cap) == (None,) * 4
+
+
+def test_a_row_sets_the_python_the_pytest_arguments_and_the_tests_of_all(
+    tmp_path: Path, small_repo: Path, settings_file: Path
+) -> None:
+    settings(
+        settings_file,
+        row(
+            f'python = "{PY}"',
+            'all = ["tests/test_calc.py"]',
+            'pytest = ["-k", "test_add"]',
+        ).replace("REPO", str(small_repo)),
+    )
+    out = tmp_path / "out"
+    on_label = [f"calc.py:{LABEL_LINE}", "--all", "--operators", "cmp"]
+
+    status = main([*on_label, "--repo", str(small_repo), "--out", str(out)])
+
+    held = json.loads((out / "run.json").read_text())
+    assert status == 1
+    assert (held["python"], held["tests"]) == (PY, ["tests/test_calc.py"])
+    assert held["pytest"] == ["-k", "test_add"]
+    assert [row[1] for row in rows(out)] == ["survived"]
+
+
+def test_a_row_links_its_folders_into_the_copy(
+    tmp_path: Path,
+    settings_file: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    repo = build_repo(tmp_path / "repo")
+    (repo / "tests" / "test_linked.py").write_text(LINKED_TESTS)
+    _git(repo, "add", "--", "tests/test_linked.py")
+    _git(repo, "commit", "-q", "-m", "linked")
+    on_add = [*ON_ADD[:1], "--tests", "tests/test_linked.py", "--no-canary"]
+
+    bare = run(capsys, repo, *on_add)
+    settings(settings_file, row('linked = ["models"]').replace("REPO", str(repo)))
+    linked = run(capsys, repo, *on_add)
+
+    assert bare[0] == 2
+    assert "do not pass unmutated" in bare[2]
+    assert linked[0] == 1
+
+
+LINKED_TESTS = """\
+from pathlib import Path
+
+
+def test_models_are_linked():
+    root = Path(__file__).resolve().parent.parent
+    assert (root / "models" / "weights.bin").read_bytes() == b"w"
+"""
+
+
+def test_the_vitest_folder_comes_from_the_settings(
+    tmp_path: Path,
+    settings_file: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    repo = build_vitest_repo(tmp_path / "repo")
+    _git(repo, "mv", "ui", "web")
+    _git(repo, "commit", "-q", "-m", "web")
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    fake_npm(bin_dir)
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+    edits = edits_file(
+        tmp_path,
+        entry(
+            path="web/limit.txt",
+            find="limit = 10",
+            replace="limit = 11",
+            runner="vitest",
+            tests=["web/src/limit.test.ts"],
+        ),
+    )
+
+    unset = run(capsys, repo, "--edits", edits)
+    settings(settings_file, row('vitest = "web"').replace("REPO", str(repo)))
+    named = run(capsys, repo, "--edits", edits)
+
+    assert unset[0] == 2
+    assert "a vitest entry needs ui/node_modules" in unset[2]
+    assert named[0] == 0
+    assert named[1][0] == "killed web/limit.txt:1 ED-X: limit = 10 -> limit = 11"
+
+
+def patch_of(repo: Path, name: str, *swaps: tuple[str, str]) -> str:
+    """Return the `git diff` of `name` with each swap made, the file as it was."""
+    path = repo / name
+    original = path.read_text()
+    text = original
+    for old, new in swaps:
+        text = text.replace(old, new)
+    path.write_text(text)
+    diff = subprocess.run(
+        ["git", "diff"], cwd=repo, capture_output=True, text=True, check=True
+    ).stdout
+    path.write_text(original)
+    return diff
+
+
+def turns(
+    capsys: pytest.CaptureFixture[str], repo: Path, patch: Path, *argv: str
+) -> tuple[int, list[str], str]:
+    """Return `run` of `--turns` for `patch` over the tests of `calc.py`, and `argv`."""
+    return run(
+        capsys, repo, "--turns", str(patch), "--tests", "tests/test_calc.py", *argv
+    )
+
+
+def test_turns_lists_the_one_test_a_patch_turns(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = build_repo(tmp_path / "repo")
+    patch = tmp_path / "turn.patch"
+    patch.write_text(patch_of(repo, "calc.py", ("a + b", "a - b")))
+
+    status, printed, _ = turns(capsys, repo, patch)
+
+    assert status == 0
+    assert printed == [
+        "tests/test_calc.py::test_add tests/test_calc.py:5 assert -1 == 5"
+    ]
+    assert (repo / "calc.py").read_text() == CALC
+    assert _git(repo, "status", "--short") == "?? models/"
+
+
+def test_turns_lists_each_failure_by_id_and_marks_places_it_cannot_pair() -> None:
+    sure = "FAILED t.py::b - x\nFAILED t.py::a - y\n/c/t.py:3: E: x\n/c/t.py:9: E: y\n"
+    odd = "FAILED t.py::b - x\n/c/t.py:3: E: x\n/c/t.py:9: E: teardown\n"
+
+    assert turns_of(sure, Path("/c")) == [
+        ("t.py::a", "t.py", "9", "E: y"),
+        ("t.py::b", "t.py", "3", "E: x"),
+    ]
+    assert turns_of(odd, Path("/c")) == [("t.py::b", "?", "?", "")]
+
+
+def test_turns_lists_every_test_a_patch_turns(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = build_repo(tmp_path / "repo")
+    patch = tmp_path / "turn.patch"
+    swaps = [("a + b", "a - b"), ("n >= 100", "n >= 1000")]
+    patch.write_text(patch_of(repo, "calc.py", *swaps))
+
+    status, printed, _ = turns(capsys, repo, patch)
+
+    assert status == 0
+    assert [line.split(" ")[0] for line in printed] == [
+        "tests/test_calc.py::test_add",
+        "tests/test_calc.py::test_label",
+    ]
+
+
+def test_turns_refuses_a_red_baseline(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    red = build_repo(tmp_path / "red", failing=True)
+    patch = tmp_path / "turn.patch"
+    patch.write_text(patch_of(red, "calc.py", ("a + b", "a - b")))
+
+    status, printed, refusal = turns(capsys, red, patch)
+
+    assert (status, printed) == (2, [])
+    assert "do not pass unmutated" in refusal
+
+
+def test_turns_refuses_a_patch_that_does_not_apply(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = build_repo(tmp_path / "repo")
+    (repo / "notes.txt").write_text("one\n")
+    _git(repo, "add", "--", "notes.txt")
+    _git(repo, "commit", "-q", "-m", "notes")
+    patch = tmp_path / "turn.patch"
+    patch.write_text(patch_of(repo, "notes.txt", ("one", "two")))
+    (repo / "notes.txt").write_text("three\n")
+    _git(repo, "commit", "-q", "-am", "moved")
+
+    status, printed, refusal = turns(capsys, repo, patch)
+
+    assert (status, printed) == (2, [])
+    assert refusal.startswith(f"mutate: refused: {patch.resolve()} does not apply: ")
+
+
+def test_turns_refuses_tests_that_end_with_no_result(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = build_repo(tmp_path / "repo")
+    patch = tmp_path / "turn.patch"
+    patch.write_text(patch_of(repo, "calc.py", ("return a + b", "return a +")))
+
+    status, printed, refusal = turns(capsys, repo, patch)
+
+    assert (status, printed) == (2, [])
+    assert "ended with no result (exit 2) after the patch" in refusal
+
+
+def test_turns_refuses_what_it_does_not_take(
+    tmp_path: Path, small_repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    patch = tmp_path / "turn.patch"
+    patch.write_text("")
+    edits = edits_file(tmp_path, entry())
+    base = ["--turns", str(patch)]
+
+    target = run(capsys, small_repo, *base, "calc.py", "--tests", "t")
+    every = run(capsys, small_repo, *base, "--all")
+    edited = run(capsys, small_repo, *base, "--tests", "t", "--edits", edits)
+    bare = run(capsys, small_repo, *base)
+    spread = run(capsys, small_repo, *base, "--tests", "t", "--cap", "2", "--full")
+
+    assert [one[:2] for one in (target, every, edited, bare, spread)] == [(2, [])] * 5
+    assert target[2] == every[2] == edited[2]
+    assert target[2] == "mutate: refused: --turns takes no target, --all or --edits\n"
+    assert bare[2] == "mutate: refused: --turns needs --tests\n"
+    assert spread[2] == "mutate: refused: --turns takes no --cap, --full\n"
+
+
+def test_turns_writes_turns_tsv_under_out(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = build_repo(tmp_path / "repo")
+    patch = tmp_path / "turn.patch"
+    patch.write_text(patch_of(repo, "calc.py", ("a + b", "a - b")))
+    out = tmp_path / "out"
+
+    status, _, _ = turns(capsys, repo, patch, "--out", str(out))
+
+    assert status == 0
+    assert (out / "turns.tsv").read_text().splitlines() == [
+        "tests/test_calc.py::test_add\ttests/test_calc.py\t5\tassert -1 == 5"
+    ]
+
+
+def test_turns_writes_no_file_without_out(
+    tmp_path: Path, state_home: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = build_repo(tmp_path / "repo")
+    patch = tmp_path / "turn.patch"
+    patch.write_text(patch_of(repo, "calc.py", ("a + b", "a - b")))
+
+    status, printed, _ = turns(capsys, repo, patch)
+
+    assert (status, len(printed)) == (0, 1)
+    assert not state_home.exists()
+    assert not list(tmp_path.glob("**/turns.tsv"))
