@@ -823,12 +823,10 @@ def or_leaves(n: ast.expr) -> list[ast.expr]:
 def op_regex_pat(src: Src) -> Iterator[Edit]:
     """Yield each edit of the anchors, quantifiers and branches of a pattern."""
     for s, e in regex_literals(src):
-        toks = [
-            t for t in src.toks if t[0] == s and t[1] == e and t[2] == tokenize.STRING
-        ]
-        if not toks:
+        tok = src.tok_at(s)
+        if tok is None or tok[1] != e or tok[2] != tokenize.STRING:
             continue
-        prefix, q = string_head(toks[0][3])
+        prefix, q = string_head(tok[3])
         bs, be = s + len(prefix) + len(q), e - len(q)
         body = src.text[bs:be]
         if "r" not in prefix and "\\" in body:
