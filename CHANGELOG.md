@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.133.0] - 2026-11-29
+
+Gate: local 8m9s · CI not read under mf-ship · 0.132.0: local 8m57s · CI not read under mf-ship
+
 - `skills/mf-mutate/scripts/operators.py` makes the mutants of a Python text by fixed operators: pure, sorted, one mutant for one span and text, each with its line, the whole file in scope and no docstring touched, and `OFF_BY_DEFAULT` leaving `stmt_delete`, `empty_value`, `not_add` and `stmt_swap` out of `DEFAULT_OPERATORS`. `tests/test_mutate_operators.py` holds each operator's edits and the corpus floors in `tests/data/mutate/corpus.json`, which only rise (0163-mutate, phase 1).
 - `skills/mf-mutate/scripts/mutate.py` is isekai's runner, ported: its mutants come from `operators.py` as spans over the whole file, `--operators` names a set or `all`, and a target that is a path alone means the file. It finds the target by `--repo` and runs the tests under the target's interpreter, `--python`, else `.venv/bin/python`, and refuses where neither is a file (0163-mutate, phase 2).
 - `mutate.py` runs each mutant in a copy of the tracked files, or a clone at `--commit`, one copy per `--workers`, and writes `run.json`, `mutants.jsonl` and `results.tsv` to `--out`, by default under `layout.mutate_dir()`. A run resumes from its folder and refuses a changed list. A line stops at its first survivor, `skipped` until `--full`; `--cap` ends a run with exit 3; a canary refuses tests that never load the target. A disk fault, a git call past its limit or a signal ends as `mutate: refused:` and clears the copies (0163-mutate, phase 3).
