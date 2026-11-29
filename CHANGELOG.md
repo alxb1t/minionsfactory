@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- `skills/mflib/runlog.py` `timed` counts a day only where a clock is over twelve hours below the one before, the status log's rule; `scripts/metrics/run.py` reads a stage's, a wait's and the after-wait's minutes as 0 where two marks' times run backwards. The tests that held any step back as a day are turned, and new tests hold the short step back and the floor; `viewer.py`'s `_events` says the new rule (0166-review-metrics-fixes, phase 1).
+
 ## [0.134.0] - 2026-11-29
 
 Gate: local 14m29s · CI not read under mf-ship · 0.133.1: local 8m38s · CI not read under mf-ship

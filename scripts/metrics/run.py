@@ -143,6 +143,11 @@ def _versions(detail: str) -> list[str]:
     return next((words[1:] for words in parts if words[:1] == ["versions"]), [])
 
 
+def _seconds(later: datetime, earlier: datetime) -> float:
+    """Return the seconds from `earlier` to `later`, 0 where it is below zero."""
+    return max(0.0, (later - earlier).total_seconds())
+
+
 def _round(minutes: float) -> Number:
     """Return minutes to a tenth; e.g. 19.366 → 19.4."""
     return round(minutes, 1)
@@ -310,7 +315,7 @@ class Version:
         spawns = self.stage(stage)
         if any(s.end is None for s in spawns):
             raise Gap(f"a {stage} spawn with no finish")
-        seconds = sum((s.end - s.start).total_seconds() for s in spawns if s.end)
+        seconds = sum(_seconds(s.end, s.start) for s in spawns if s.end)
         return _round(seconds / 60)
 
     def lead(self) -> Number:
@@ -350,7 +355,7 @@ class Version:
                 event.name in ("start", "grant")
                 or (event.name == "rejoin" and not detail.startswith("still "))
             ):
-                total += (event.at - since).total_seconds()
+                total += _seconds(event.at, since)
                 since = None
         return _round(total / 60)
 
@@ -362,7 +367,7 @@ class Version:
         """
         events = self.events
         total = sum(
-            (later.at - event.at).total_seconds()
+            _seconds(later.at, event.at)
             for event, later in pairwise(events)
             if event.who == self.change
             and event.name == "wait"

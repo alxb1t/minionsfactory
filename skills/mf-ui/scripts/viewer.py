@@ -207,7 +207,7 @@ class Reader:
         return self.cache[log]
 
     def _events(self, log: Path) -> list[Event]:
-        """Read a log's events; a line earlier than the one before is a day on.
+        """Read a log's events; a clock over twelve hours below the last is a day on.
 
         The whole log is streamed, so a spawn or a midnight far back still counts; only
         the events the projector reads, and the last of each version, are kept.

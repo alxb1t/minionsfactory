@@ -529,7 +529,6 @@ def test_a_clock_stepping_back_over_half_a_day_marks_the_next_day(
     }
 
 
-# turns: N7  # noqa: ERA001
 def test_a_clock_stepping_back_by_exactly_half_a_day_stays_on_its_day(
     tmp_path: Path,
 ) -> None:
@@ -547,10 +546,9 @@ def test_a_clock_stepping_back_by_exactly_half_a_day_stays_on_its_day(
 
     booked = _bookings(tmp_path, {"20261105-100000.md": lines}, clocks)
 
-    assert booked == {None: [0, 1], "0001-aa": [2], "0002-bb": [3]}
+    assert booked == {"0002-bb": [0], "0003-cc": [1], "0001-aa": [2, 3]}
 
 
-# turns: N7  # noqa: ERA001
 def test_a_clock_stepping_back_by_under_half_a_day_stays_on_its_day(
     tmp_path: Path,
 ) -> None:
@@ -572,7 +570,31 @@ def test_a_clock_stepping_back_by_under_half_a_day_stays_on_its_day(
 
     booked = _bookings(tmp_path, {"20261106-100000.md": lines}, clocks)
 
-    assert booked == {None: [0], "0003-cc": [1, 2, 3, 4], "0005-ee": [5]}
+    assert booked == {
+        "0004-dd": [0],
+        "0003-cc": [1],
+        "0005-ee": [2],
+        "0007-gg": [3],
+        "0006-ff": [4, 5],
+    }
+
+
+def test_a_message_between_two_marks_an_hour_apart_backwards_is_booked_by_time(
+    tmp_path: Path,
+) -> None:
+    lines = [
+        "10:00:00 · 0001-aa · spawn — build",
+        "09:00:00 · 0002-bb · spawn — build",
+    ]
+    clocks = [
+        "2026-11-05T08:30:00Z",
+        "2026-11-05T09:30:00Z",
+        "2026-11-05T10:30:00Z",
+    ]
+
+    booked = _bookings(tmp_path, {"20261105-100000.md": lines}, clocks)
+
+    assert booked == {None: [0], "0002-bb": [1], "0001-aa": [2]}
 
 
 # turns: N7  # noqa: ERA001
