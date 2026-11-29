@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.133.1] - 2026-11-29
+
+Gate: local 8m38s · CI not read under mf-ship · 0.133.0: local 8m9s · CI not read under mf-ship
+
+- `skills/mf-mutate/scripts/mutate.py` starts every test process with the folder of the tests' interpreter first on `PATH`, no link followed, so a tool beside the target's interpreter is found as under its `uv run pytest`. `tests/test_mutate.py` pins that, the folder of an interpreter given as a link, and a test process starting with SIGINT at its default (0164-mutate-fixes, phase 1).
+- `skills/mf-mutate/SKILL.md` says the folder of the tests' interpreter, no link followed, leads the `PATH` of every test process (0164-mutate-fixes, phase 2).
+
 ## [0.133.0] - 2026-11-29
 
 Gate: local 8m9s · CI not read under mf-ship · 0.132.0: local 8m57s · CI not read under mf-ship
