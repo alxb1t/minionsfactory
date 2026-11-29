@@ -75,8 +75,7 @@ FORMAT_SITES: frozenset[tuple[str, str]] = frozenset(
         ("conduct.py", "- **"),
         # the spec template, no card
         ("cut_context.py", "- **"),
-        # the card's reader
-        ("review_metrics.py", "- **"),
+        # the status log's reader
         ("review_metrics.py", "## Run"),
         ("review_metrics.py", "status_log.md"),
         # the run log's reader, until the readers' version

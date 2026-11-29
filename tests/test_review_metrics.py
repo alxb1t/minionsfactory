@@ -14,7 +14,7 @@ from types import ModuleType
 from typing import Any, cast
 
 import pytest
-from mflib import layout, prices
+from mflib import kept, layout, prices
 
 _REPO = Path(__file__).resolve().parent.parent
 _SCRIPT = _REPO / "skills" / "mf-review-metrics" / "scripts" / "review_metrics.py"
@@ -129,6 +129,53 @@ def test_every_repo_a_run_started_in(tmp_path: Path) -> None:
     config.write_text('out = "page.html"\n', encoding="utf-8")
     repos, _ = review_metrics.settings(config, [], None)
     assert repos == [named.resolve(), started.resolve()]
+
+
+def _plant_record(tmp_path: Path, kind: str) -> None:
+    """Write the record of repos as `kind` says: a link, a NUL line or one too long."""
+    record = layout.repos_file()
+    record.parent.mkdir()
+    if kind == "link":
+        target = tmp_path / "target"
+        target.write_text(f"{tmp_path}\n", encoding="utf-8")
+        record.symlink_to(target)
+    elif kind == "nul":
+        record.write_text(f"{tmp_path}\n\x00\n", encoding="utf-8")
+    elif kind == "bound":
+        record.write_text("x" * (kept.REPOS_BOUND + 1), encoding="utf-8")
+
+
+@pytest.mark.parametrize("kind", ["link", "nul", "bound"])
+def test_a_record_the_home_refuses_is_one_line_on_stderr_and_names_no_repo(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], kind: str
+) -> None:
+    named = tmp_path / "named"
+    (named / ".minions").mkdir(parents=True)
+    config = tmp_path / "config.toml"
+    config.write_text('repos = ["named"]\nout = "page.html"\n', encoding="utf-8")
+    _plant_record(tmp_path, kind)
+
+    repos, _ = review_metrics.settings(config, [], None)
+
+    assert repos == [named.resolve()]
+    shown = capsys.readouterr().err.splitlines()
+    assert len(shown) == 1
+    assert shown[0].startswith("review-metrics: ")
+    assert "cannot be read" in shown[0]
+
+
+def test_a_missing_record_says_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    named = tmp_path / "named"
+    (named / ".minions").mkdir(parents=True)
+    config = tmp_path / "config.toml"
+    config.write_text('repos = ["named"]\nout = "page.html"\n', encoding="utf-8")
+
+    repos, _ = review_metrics.settings(config, [], None)
+
+    assert repos == [named.resolve()]
+    assert capsys.readouterr().err == ""
 
 
 def test_the_config_and_the_record_stand_at_their_spelled_paths(
@@ -1264,6 +1311,34 @@ def _blocker(card: str, affects: str, *fields: str) -> str:
         *(f"  - {field}" for field in fields),
     ]
     return "\n".join(lines) + "\n\n"
+
+
+@pytest.mark.parametrize("kind", ["folder", "link"])
+def test_a_findings_file_the_home_refuses_is_a_gap(tmp_path: Path, kind: str) -> None:
+    _findings(tmp_path, "0001-x_adversarial.md", _front())
+    folder = tmp_path / ".minions" / "changes" / "0001-x"
+    real = tmp_path / "real.md"
+    real.write_text(_front() + _card(1, "nit"), encoding="utf-8")
+    if kind == "folder":
+        (folder / "review.md").mkdir()
+    else:
+        (folder / "conformance.md").symlink_to(real)
+
+    record = _record(tmp_path, "0001-x")
+
+    assert [role["role"] for role in cast(list[Any], record["roles"])] == [
+        "adversarial"
+    ]
+
+
+def test_a_shadow_file_that_is_a_link_gives_its_role_no_shadow(tmp_path: Path) -> None:
+    _findings(tmp_path, "0001-x_conformance.md", _front() + _card(1, "nit"))
+    real = tmp_path / "real.md"
+    real.write_text(_front("changes-requested") + _card(1, "nit"), encoding="utf-8")
+    folder = tmp_path / ".minions" / "changes" / "0001-x"
+    (folder / "shadow-conformance.md").symlink_to(real)
+
+    assert _record(tmp_path, "0001-x")["shadow"] == []
 
 
 def test_the_cross_model_numbers(

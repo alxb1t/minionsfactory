@@ -30,6 +30,9 @@ from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import mflib.eras
+import mflib.findings
+import mflib.kept
 import mflib.layout
 import mflib.prices
 
@@ -149,20 +152,6 @@ class CannotRun(Exception):
     """The run cannot start; the message names what is missing."""
 
 
-def _recorded_repos() -> list[Path]:
-    """Return each repo the record names that holds `.minions/`, resolved.
-
-    Why: 0100-worker-diet design C1, D12.
-    """
-    record = mflib.layout.repos_file()
-    try:
-        lines = record.read_text(encoding="utf-8", errors="replace").splitlines()
-    except OSError:
-        return []
-    found = (Path(line.strip()).resolve() for line in lines if line.strip())
-    return [repo for repo in found if mflib.layout.run_dir(repo).is_dir()]
-
-
 def _read_config(path: Path) -> dict[str, Any]:
     """Return the config at `path`, empty when there is no file."""
     if not path.is_file():
@@ -190,7 +179,8 @@ def settings(
 ) -> tuple[list[Path], Path]:
     """Return the repos and the page's path; flags win over the config.
 
-    Why: 0100-worker-diet design D12.
+    A record of repos the home cannot read is one line on stderr and names none.
+    Why: 0100-worker-diet design D12; 0165-review-metrics design D6.
     """
     path = config or mflib.layout.review_metrics_file()
     data = _read_config(path)
@@ -202,7 +192,14 @@ def settings(
         chosen = [r.resolve() for r in repos]
     else:
         found = [_inside(path, r) for r in named]
-        chosen = list(dict.fromkeys([*found, *_recorded_repos()]))
+        try:
+            recorded = mflib.kept.repos(mflib.layout.repos_file())
+        except mflib.kept.Broken as error:
+            print(f"review-metrics: {error}", file=sys.stderr)
+            recorded = []
+        held = (Path(line).resolve() for line in recorded)
+        kept = [repo for repo in held if mflib.layout.run_dir(repo).is_dir()]
+        chosen = list(dict.fromkeys([*found, *kept]))
     if not chosen:
         raise CannotRun(f"no repo named: looked for {path}")
     if out is None and page is None:
@@ -220,15 +217,6 @@ def session_folders(config: Path | None) -> list[Path]:
     return [_inside(path, text) for text in named]
 
 
-def _bullet(name: str) -> re.Pattern[str]:
-    """Return the pattern of a `- **<name>:** <value>` line, its value the group."""
-    return re.compile(rf"^[ \t]*- \*{{0,2}}{name}:\*{{0,2}}[ \t]*(.+)$", re.MULTILINE)
-
-
-_PRIORITY = _bullet("Priority")
-_VERDICT = _bullet("Verdict")
-_STATUS = _bullet("Status")
-_SEVERITY = _bullet("severity")
 _DENIED = re.compile(r"\b(?:no|not|none|never|without)\b[^,.;]*inconclusive")
 # why: a findings file's text is evidence; a terminal escape in it must not reach stdout
 _CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
@@ -236,29 +224,10 @@ _PRINTABLE = re.compile(r"[\w.\-:/ ]{1,64}")
 _EVENT = re.compile(
     r"^(\d\d):(\d\d):(\d\d) · (?:round \S+ · )?([\w-]+) — (.*)$", re.MULTILINE
 )
-_TITLE = re.compile(r"- \*\*(\w+)")
 # `run.py`'s escape: a card repeating an earlier change's card.
 REPEAT = re.compile(r"repeat of `?(\d+)·(\w+)")
 # A `## Resolution log` line in verify's form. Why: 0097-cross-model design C5.
 _LOGGED = re.compile(r"^- \d{4}-\d\d-\d\d · (\w+) (\w+) → (\w+)", re.MULTILINE)
-
-
-def _word(text: str) -> str:
-    """Return the first word of `text`, lowered; e.g. "Nit — why" → "nit"."""
-    found = re.search(r"\w+", text)
-    return found.group().lower() if found else "unknown"
-
-
-def _split_front(text: str) -> tuple[dict[str, str], str]:
-    """Return a file's frontmatter keys, and its body with backticks stripped."""
-    found = re.match(r"---\n(.*?)\n---\n?", text, re.DOTALL)
-    block, body = (found.group(1), text[found.end() :]) if found else ("", text)
-    block = _CONTROL.sub("", block)
-    pairs = re.findall(
-        r"^(\w+):[ \t]*(?:([\"'])(.*)\2|(.*?))[ \t]*$", block, re.MULTILINE
-    )
-    front = {key: quoted or plain for key, _, quoted, plain in pairs}
-    return front, body.replace("`", "")
 
 
 def _section(body: str, heading: str) -> str | None:
@@ -271,26 +240,28 @@ def _section(body: str, heading: str) -> str | None:
     return found.group(1) if found else None
 
 
-def _priority(text: str) -> tuple[str, str | None]:
-    """Return a `Priority:` value's severity and category.
+def _category(value: str) -> str | None:
+    """Return a `Priority:` value's category: a name of `CATEGORIES`, else a bracket's.
 
-    e.g. "medium · security · stability — why" → ("medium", "stability")
+    e.g. "medium · security · stability — why" → "stability"
     """
-    fields = [field.strip() for field in text.partition(" — ")[0].split("·")]
-    bracket = re.search(r"\(([a-zA-Z]+)\)", fields[1]) if len(fields) > 1 else None
+    fields = [field.strip() for field in value.partition(" — ")[0].split("·")]
     third = fields[2].lower() if len(fields) > 2 else None
-    category = bracket.group(1).lower() if bracket else None
-    return _word(fields[0]), third if third in CATEGORIES else category
+    return third if third in CATEGORIES else mflib.eras.category(value)
 
 
 def _graded(
-    front: dict[str, str], body: str, cards: list[str], blocking: tuple[str, ...]
+    front: dict[str, str],
+    body: str,
+    cards: list[mflib.findings.Card],
+    blocking: tuple[str, ...],
 ) -> Record:
     """Return a file's severity and category counts, and its finding counts."""
-    priorities = [_priority(text) for card in cards for text in _PRIORITY.findall(card)]
-    grades = [grade for grade, _ in priorities] or [
-        _word(grade) for grade in _SEVERITY.findall(body)
+    priorities = [
+        (card.severity or "unknown", _category(card.fields["Priority"]))
+        for card in cards
     ]
+    grades = [grade for grade, _ in priorities] or mflib.eras.severities(body)
     severity = Counter(grades)
     readable = bool(grades) or front.get("verdict") == "clean"
     return {
@@ -301,22 +272,27 @@ def _graded(
     }
 
 
-def _verdicts(body: str, cards: list[str]) -> Record:
+def _refuted(body: str) -> list[str] | None:
+    """Return the entries of the `## Refuted` section, else the old `## Refused`'s."""
+    found = mflib.findings.refuted(body)
+    return found if found is not None else mflib.eras.refuted(body)
+
+
+def _verdicts(cards: list[mflib.findings.Card], refuted: list[str] | None) -> Record:
     """Return a file's verdict states; each a gap when no card carries `Verdict:`."""
     verdicts = [
-        (_word(found.group(1)), _word("".join(_STATUS.findall(card))))
+        (card.word("Verdict"), card.status)
         for card in cards
-        if (found := _VERDICT.search(card))
+        if "Verdict" in card.fields
     ]
     if not verdicts:
         return dict.fromkeys(VERDICT_FIELDS)
     words = [word for word, _ in verdicts]
-    refuted = _section(body, "Refuted") or ""
     return {
         "confirmed": words.count("confirmed"),
         "plausible": words.count("plausible"),
         "plausible_verified": verdicts.count(("plausible", "verified")),
-        "refuted": len(re.findall(r"^- ", refuted, re.MULTILINE)),
+        "refuted": len(refuted or []),
     }
 
 
@@ -351,49 +327,61 @@ def _first_verifies(body: str) -> Record:
     }
 
 
-def _confirmed_blockers(cards: list[str], blocking: tuple[str, ...]) -> int | None:
+def _confirmed_blockers(
+    cards: list[mflib.findings.Card], blocking: tuple[str, ...]
+) -> int | None:
     """Return the cards both `Verdict: confirmed` and blocking; None with no verdict."""
-    judged = [card for card in cards if _VERDICT.search(card)]
+    judged = [card for card in cards if "Verdict" in card.fields]
     if not judged:
         return None
     return sum(
-        _word(_VERDICT.findall(card)[0]) == "confirmed"
-        and _priority(_PRIORITY.findall(card)[0])[0] in blocking
+        card.word("Verdict") == "confirmed" and card.severity in blocking
         for card in judged
     )
 
 
-def _findings_file(path: Path, blocking: tuple[str, ...]) -> Record | None:
-    """Return what a findings file holds, or None when there is no file.
+def _findings_file(path: Path, role: str, blocking: tuple[str, ...]) -> Record | None:
+    """Return what a findings file holds, or None when it is missing or refused.
 
-    `blocking` names the grades that block on this file's scale. Its `repeats` are
+    `blocking` names the grades that block on `role`'s scale. Its `repeats` are
     each card's id and the earlier card it repeats.
     """
-    if not path.is_file():
+    try:
+        text = mflib.findings.read(path)
+    except OSError:
         return None
-    front, body = _split_front(path.read_text(encoding="utf-8", errors="replace"))
-    pieces = re.split(r"^(?=- \*\*|#)", body, flags=re.MULTILINE)
-    cards = [piece for piece in pieces if _PRIORITY.search(piece)]
-    outside = "".join(piece for piece in pieces if not _PRIORITY.search(piece))
+    if text is None:
+        return None
+    keys, body = mflib.findings.front(text)
+    front = {
+        key: mflib.findings.unquoted(_CONTROL.sub("", value))
+        for key, value in keys.items()
+    }
+    cards = [
+        card for card in mflib.findings.cards(body, role) if "Priority" in card.fields
+    ]
+    inside = Counter(line for card in cards for line in card.lines)
+    outside = (Counter(body.splitlines()) - inside).elements()
+    refuted = _refuted(body)
+    plain = body.replace("`", "")
     return {
         "front": front,
         **_graded(front, body, cards, blocking),
-        **_verdicts(body, cards),
-        **_resolutions(body),
-        **_first_verifies(body),
+        **_verdicts(cards, refuted),
+        **_resolutions(plain),
+        **_first_verifies(plain),
         "confirmed_blockers": _confirmed_blockers(cards, blocking),
         "repeats": [
-            (title[1], number, earlier)
+            (card.id, number, earlier)
             for card in cards
-            if (title := _TITLE.match(card))
-            for number, earlier in REPEAT.findall(card)
+            for number, earlier in REPEAT.findall("\n".join(card.lines))
         ],
         "inconclusive": (
             sum(
                 "inconclusive" in line and not _DENIED.search(line.lower())
-                for line in outside.splitlines()
+                for line in outside
             )
-            if _section(body, "Refuted") is not None
+            if refuted is not None
             else None
         ),
     }
@@ -1762,13 +1750,13 @@ def _shadows(repo: Path, change: str) -> list[Record]:
     for role, (_, old, _) in CHECKED.items():
         shade = _file(repo, change, f"shadow-{role}.md")
         primary = _checker(repo, change, role, old)
-        if not shade.is_file() or not primary.is_file():
+        try:
+            held, cast = (mflib.findings.read(path) for path in (primary, shade))
+        except OSError:
+            continue
+        if held is None or cast is None:
             continue
         tools = _overlap()
-        held, cast = (
-            path.read_text(encoding="utf-8", errors="replace")
-            for path in (primary, shade)
-        )
         first = [card for card in tools["cards"](held) if tools["first_round"](card)]
         counts = tools["overlap"](first, tools["cards"](cast), tools["ROLES"][role])
         executors = {
@@ -1791,7 +1779,7 @@ def read_change(repo: Path, change: str) -> Record:
     roles: list[Record] = []
     for role, (blocking, old, _) in CHECKED.items():
         path = _checker(repo, change, role, old)
-        if found := _findings_file(path, blocking):
+        if found := _findings_file(path, role, blocking):
             files.append(found)
             roles.append(_role(found, path.stem, log, status))
     fronts = [found["front"] for found in files]
