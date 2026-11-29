@@ -89,8 +89,8 @@ def parse(text: str) -> Event | None:
 def timed(stem: str, lines: Iterable[str]) -> Iterator[tuple[Event, float]]:
     """Yield each event of `lines` with its epoch second, dated from the log's stem.
 
-    A step back, or a first clock `_HALF_DAY` before the stem's, is a day on; a clock
-    that is no time of day is passed by. Why: 0161-viewer D25; 0162-metric-scripts D1.
+    A clock over `_HALF_DAY` below the one before, or a first clock `_HALF_DAY` before
+    the stem's, is a day on. Why: 0161-viewer D25; 0166-review-metrics-fixes D1.
     """
     base = datetime.strptime(stem[:15], _STAMP)
     start = base.hour * 3600 + base.minute * 60 + base.second
@@ -105,7 +105,7 @@ def timed(stem: str, lines: Iterable[str]) -> Iterator[tuple[Event, float]]:
         if before is None:
             days += start - moment >= _HALF_DAY
         else:
-            days += moment < before
+            days += before - moment > _HALF_DAY
         before = moment
         at = base.replace(hour=hours, minute=minutes, second=seconds)
         yield event, (at + timedelta(days=days)).timestamp()

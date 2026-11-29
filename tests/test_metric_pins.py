@@ -182,24 +182,38 @@ def test_clock_stepping_back_under_12h_is_no_midnight(tmp_path: Path) -> None:
     root = _repo(tmp_path)
     _runlog(root, "20261105-100000.md", *_pair("10:00:00", "09:59:00"))
 
-    assert _at(root) == ["05 10:00:00", "06 09:59:00"]
-    assert _read(root, "build-minutes") == 1439.0
+    assert _at(root) == ["05 10:00:00", "05 09:59:00"]
+    assert _read(root, "build-minutes") == 0
 
 
 def test_clock_stepping_back_11h_and_a_second_is_no_midnight(tmp_path: Path) -> None:
     root = _repo(tmp_path)
     _runlog(root, "20261105-100000.md", *_pair("12:00:00", "00:59:59"))
 
-    assert _at(root) == ["05 12:00:00", "06 00:59:59"]
-    assert _read(root, "build-minutes") == 780.0
+    assert _at(root) == ["05 12:00:00", "05 00:59:59"]
+    assert _read(root, "build-minutes") == 0
 
 
 def test_clock_stepping_back_exactly_12h_is_no_midnight(tmp_path: Path) -> None:
     root = _repo(tmp_path)
     _runlog(root, "20261105-100000.md", *_pair("12:00:00", "00:00:00"))
 
-    assert _at(root) == ["05 12:00:00", "06 00:00:00"]
-    assert _read(root, "build-minutes") == 720.0
+    assert _at(root) == ["05 12:00:00", "05 00:00:00"]
+    assert _read(root, "build-minutes") == 0
+
+
+def test_a_finish_an_hour_before_its_spawn_reads_no_minutes(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _runlog(root, "20261105-100000.md", *_pair("10:00:00", "09:00:00"))
+
+    assert _read(root, "build-minutes") == 0
+
+
+def test_a_finish_a_second_before_its_spawn_prints_zero(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _runlog(root, "20261105-100000.md", *_pair("10:00:00", "09:59:59"))
+
+    assert str(_read(root, "build-minutes")) == "0.0"
 
 
 def test_a_clock_stepping_back_over_12h_is_a_midnight(tmp_path: Path) -> None:

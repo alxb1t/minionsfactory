@@ -295,7 +295,7 @@ def test_workers_are_the_unfinished_spawns(tmp_path: Path) -> None:
     _run_log(
         root,
         [
-            "10:00:00 · 0001-a · spawn — early · model m",
+            "20:00:00 · 0001-a · spawn — early · model m",
             *[filler] * (300000 // len(filler)),
             "00:00:06 · 0001-a · spawn — late · model m",
             "00:00:07 · 0002-b · check — the last line, an event no reader keeps",
@@ -304,7 +304,7 @@ def test_workers_are_the_unfinished_spawns(tmp_path: Path) -> None:
     )
     workers = _by_id(_tree(root))["0001-a"]["workers"]
     assert {w["station"]: w["started"] for w in workers} == {
-        "early": at(10, 0, 0).timestamp(),
+        "early": at(20, 0, 0).timestamp(),
         "late": at(0, 0, 6).timestamp() + 86400,
     }
     assert _tree(root)["run"]["last"].startswith("00:00:07 · 0002-b · check")

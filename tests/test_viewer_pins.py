@@ -317,9 +317,9 @@ def test_the_last_line_is_the_newest_event_of_any_name(root: Path) -> None:
 
 
 def test_l6_between_two_events_a_step_back_is_a_day_on(root: Path) -> None:
-    assert _started(root, [_spawn("10:00:30"), _spawn("10:00:10", "x")]) == [
-        _at("10:00:30"),
-        _at("10:00:10", 1),
+    assert _started(root, [_spawn("22:00:30"), _spawn("09:00:10", "x")]) == [
+        _at("22:00:30"),
+        _at("09:00:10", 1),
     ]
     steady = ["10:00:30", "10:00:30", "10:00:59", "10:01:00"]
     assert _started(root, [_spawn(clock) for clock in steady]) == [
@@ -332,10 +332,16 @@ def test_l6_between_two_events_a_step_back_is_a_day_on(root: Path) -> None:
 
 
 def test_l6_days_add_across_steps_back(root: Path) -> None:
-    clocks = ["11:00:00", "10:00:00", "09:00:00", "23:59:59", "00:00:05"]
+    clocks = ["23:00:00", "09:00:00", "21:00:00", "07:00:00", "23:59:59", "00:00:05"]
     got = _started(root, [_spawn(clock) for clock in clocks])
-    days = (0, 1, 2, 2, 3)
+    days = (0, 1, 1, 2, 2, 3)
     assert got == [_at(clock, day) for clock, day in zip(clocks, days, strict=True)]
+
+
+def test_l6_a_spawn_after_a_short_step_back_is_on_its_own_day(root: Path) -> None:
+    clocks = ["10:00:30", "09:00:00", "09:30:00"]
+    got = _started(root, [_spawn(clock) for clock in clocks])
+    assert got == [_at(clock) for clock in clocks]
 
 
 def test_l6_the_first_event_is_on_the_stems_day(root: Path) -> None:

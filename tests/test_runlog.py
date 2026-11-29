@@ -1321,7 +1321,7 @@ def test_timed_a_step_back_is_a_day_on() -> None:
         "not an event",
         "23:59:30 · 0001-a · spawn — build",
         "00:00:10 · 0001-a · finish — build",
-        "00:00:05 · 0001-a · check — gate",
+        "13:00:05 · 0001-a · check — gate",
         "00:00:05 · 0001-a · done — ok",
     ]
 
@@ -1338,9 +1338,18 @@ def test_timed_a_step_back_is_a_day_on() -> None:
         _at(1, "23:59:30"),
         _at(1, "23:59:30"),
         _at(2, "00:00:10"),
-        _at(3, "00:00:05"),
+        _at(2, "13:00:05"),
         _at(3, "00:00:05"),
     ]
+
+
+def test_timed_a_step_back_of_twelve_hours_or_less_is_no_day() -> None:
+    clocks = ["10:00:00", "09:00:00", "08:59:59", "20:59:59", "08:59:59"]
+    lines = [f"{clock} · 0001-a · check — gate" for clock in clocks]
+
+    found = list(runlog.timed("20261101-100000", lines))
+
+    assert [at for _, at in found] == [_at(1, clock) for clock in clocks]
 
 
 def test_timed_dates_the_first_event_on_the_stems_day_and_a_suffix_stays() -> None:

@@ -87,6 +87,9 @@ OLDER = re.compile(
 # The events a worker's tokens are read from.
 WORKED = ('"task_started"', '"assistant"', '"turn.completed"', '"result"', '"mf.spawn"')
 DAY_SECONDS = 86400
+# A run whose ends are this far out of order or less reads 0 seconds, not a day:
+# an hour, the step of a clock set back at the end of summer time.
+DISORDER_SECONDS = 3600
 # A station log's `init` event is in its first lines. Why: 0115-plan-metrics design D4.
 INIT_LINES = 5
 # The line `conduct.py cut` prints for each version it queued.
@@ -222,6 +225,7 @@ def _category(value: str) -> str | None:
 
     e.g. "medium · security · stability — why" → "stability"
     """
+    value = value.replace("`", "")
     fields = [field.strip() for field in value.partition(" — ")[0].split("·")]
     third = fields[2].lower() if len(fields) > 2 else None
     return third if third in CATEGORIES else mflib.eras.category(value)
@@ -593,6 +597,16 @@ def _filled(
     }
 
 
+def _run_seconds(run: mflib.statuslog.Dated) -> int:
+    """Return a run's seconds, with a day added across a midnight the day rule misses.
+
+    e.g. oldest 19:11:43, newest 08:10:24 → 46721
+    """
+    first, last = run.moments[0], run.moments[-1]
+    seconds = first.days * DAY_SECONDS + first.clock - last.clock
+    return seconds + DAY_SECONDS if seconds < -DISORDER_SECONDS else max(0, seconds)
+
+
 def _status_log(path: Path) -> Record:
     """Return what a change's status log holds, every field a gap with no log read.
 
@@ -610,16 +624,7 @@ def _status_log(path: Path) -> Record:
     engines = details("start", r"\bengine:? (\w[\w-]*)")
     tokens = (figure for event in events for _, figure in _role_tokens(event)[0])
     cards = details("done", r"\b(\d+) cards? to (?:backlog|debt)")
-    spans = (
-        max(
-            0,
-            run.moments[0].days * DAY_SECONDS
-            + run.moments[0].clock
-            - run.moments[-1].clock,
-        )
-        for run in runs
-        if run.moments
-    )
+    spans = (_run_seconds(run) for run in runs if run.moments)
     return {
         "engine": engines[0] if engines else None,
         "duration": _held(spans),
