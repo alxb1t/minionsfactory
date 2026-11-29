@@ -1,5 +1,6 @@
 ---
 bump: patch
+version: v0.133.1
 ---
 
 # Mutate fixes
