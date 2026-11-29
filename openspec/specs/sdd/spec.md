@@ -3321,7 +3321,7 @@ and tokens of the converge stage, never in its minutes, which the run log's `con
 tokens in that role's. The cut's `diff-lines` and `diff-files` SHALL be the
 collector's station values.
 
-`scripts/metrics/run.py` SHALL read each format of a version through the home module that owns it. It SHALL take the run logs from `runlog.logs`, passing over a name that is no real date and time, read each through `statefile.lines` so that a link, a pipe, a folder or a missing file gives no event, and date each event through `runlog.timed`: between two events any step back of the clock is a day on, the first event is a day on only when its clock is 12 hours or more earlier than the time in the log's stamp, and a line whose clock is no time of day is no event. It SHALL read the status log through `layout.status_log` and `statuslog.runs`: a round is an event's, a run's mark is the module's whole, and a round-1 `verdicts` count is `statuslog.blocking`'s for a `conformance` or `adversarial` line and `eras.blocking`'s for the old `review`, `security` and colon forms. It SHALL read a findings file through `findings.cards`, a card being a titled line and its indented lines and a Verdict a word read with its case folded, and the refuted section through `findings.refuted`, else `eras.refuted`; a file with neither is a gap. It SHALL read the head of `build.done` through `marks.done_head`, count a debt card as `debtfile` does — a title `- **<digits>·<id> — ` — and read `prices.toml` through `prices.rows`, an unreadable table making the Codex cost metrics a gap `prices: <reason>` and a model with no usable row a gap naming the model.
+`scripts/metrics/run.py` SHALL read each format of a version through the home module that owns it. It SHALL take the run logs from `runlog.logs`, passing over a name that is no real date and time, read each through `statefile.lines` so that a link, a pipe, a folder or a missing file gives no event, and date each event through `runlog.timed`: between two events a step back of the clock of more than 12 hours is a day on, a step of 12 hours or less is none, the first event is a day on only when its clock is 12 hours or more earlier than the time in the log's stamp, and a line whose clock is no time of day is no event. Each difference of two marks' times the script sums into minutes — a spawn's to its finish in a stage, a wait's, and the time after a wait — SHALL read 0 where it is below zero, before it is summed, so that no stage's, wait's or after-wait's minutes is negative or prints as `-0.0`; the lead, a mark's time less a commit's, SHALL keep its reading. It SHALL read the status log through `layout.status_log` and `statuslog.runs`: a round is an event's, a run's mark is the module's whole, and a round-1 `verdicts` count is `statuslog.blocking`'s for a `conformance` or `adversarial` line and `eras.blocking`'s for the old `review`, `security` and colon forms. It SHALL read a findings file through `findings.cards`, a card being a titled line and its indented lines and a Verdict a word read with its case folded, and the refuted section through `findings.refuted`, else `eras.refuted`; a file with neither is a gap. It SHALL read the head of `build.done` through `marks.done_head`, count a debt card as `debtfile` does — a title `- **<digits>·<id> — ` — and read `prices.toml` through `prices.rows`, an unreadable table making the Codex cost metrics a gap `prices: <reason>` and a model with no usable row a gap naming the model.
 
 `scripts/metrics/debt.py` SHALL read and count the debt file through `debtfile`, and exit `no <file>: <reason>` for a file the module refuses, a link to a regular file among them.
 
@@ -3355,9 +3355,15 @@ collector's station values.
 - **THEN** `cost-usd-converge` and `tokens-converge` hold that log's dollars and tokens,
   `conformance-tokens-per-confirmed` counts its tokens, and `minutes-converge` is the run log's
 
+#### Scenario: A clock that steps back over 12 hours
+- **WHEN** a version's run log holds a build spawn at `23:59:00` and its finish at `00:01:00`
+- **THEN** `build-minutes` reads `2`, the finish being a day on
+
 #### Scenario: A clock that steps back
-- **WHEN** a version's run log holds a build spawn at `10:00:00` and its finish at `09:59:00`
-- **THEN** `build-minutes` reads `1439`, the finish being a day on
+- **WHEN** a version's run log holds a build spawn at `10:00:00` and its finish at `09:00:00`
+- **THEN** `build-minutes` reads `0`, the finish being on the spawn's day and the difference floored
+- **AND WHEN** the finish is at `09:59:59`
+- **THEN** `build-minutes` prints as `0.0`, never `-0.0`
 
 #### Scenario: A name that is no date
 - **WHEN** `20261399-250000.md` stands beside a version's run log
@@ -6440,7 +6446,7 @@ The lock SHALL be one function of the module: it SHALL make `.minions/debt.lock`
 
 A run log SHALL be a file of `.minions/runs/` whose name is a stamp, `<YYYYMMDD-HHMMSS>.md`, a real date and time, with a `-<n>` suffix or none; the list of logs, the newest log, the release's death read and `report` SHALL pass over any other `*.md`, a name that is no real date among them, and the list SHALL be oldest first. An event line SHALL be `<HH:MM:SS> · <who> · <event> — <detail>`, the detail on one line, and the event list SHALL hold `sync` and `codex` beside the others, so `conduct.py log --verify` passes a run that wrote one. The verify SHALL pass an open spawn only when the log's last line is `run · halt — stopped by the person`, and a finish with no spawn SHALL pass.
 
-An event's moment SHALL be dated from the log's stamp: between two events any step back of the clock is a day on, and the first event is a day on only when its clock is 12 hours or more earlier than the time in the stamp. A line whose clock is no time of day, an hour of 24 or more or a minute or a second of 60 or more, SHALL have no moment, while the event reads of the conductor keep reading it as an event. A halt's cause SHALL be read as the word of lower-case letters and hyphens after ` · cause ` at the end of its detail.
+An event's moment SHALL be dated from the log's stamp: between two events a step back of the clock of more than 12 hours is a day on, and a step of 12 hours or less, exactly 12 hours among them, is none; the first event is a day on only when its clock is 12 hours or more earlier than the time in the stamp. A line whose clock is no time of day, an hour of 24 or more or a minute or a second of 60 or more, SHALL have no moment, while the event reads of the conductor keep reading it as an event. A halt's cause SHALL be read as the word of lower-case letters and hyphens after ` · cause ` at the end of its detail.
 
 The log's create, its appends and the stop line SHALL open the log under the runs folder's descriptor, follow no link, take a regular file alone and not block. Each line SHALL be one `O_APPEND` write, the appends of one conductor SHALL be held by a lock in the process, and the stop line SHALL have one writer, the module's append. Every conductor read of a log SHALL follow no link, not block, take a regular file alone and replace a byte that is not UTF-8.
 
@@ -6475,8 +6481,15 @@ The log's create, its appends and the stop line SHALL open the log under the run
 - **THEN** the first is passed over and the second pair's newest is the suffix `-10`
 
 #### Scenario: An event's day
-- **WHEN** a log stamped `20261103-235900` holds an event at `00:00:01` and then one at `00:00:00`, and another log stamped `20261103-130000` holds `10:00:00` first
-- **THEN** the first event of the first log is on the next day and its second a day on again, and the first event of the second log is on the stamp's day
+- **WHEN** a log stamped `20261103-235900` holds an event at `00:00:01`, then one at `00:00:00`, then one at `13:00:00` and then one at `00:30:00`, and another log stamped `20261103-130000` holds `10:00:00` first
+- **THEN** the first event of the first log is on the next day, its second and third are on that day too, and its fourth is a day on again
+- **AND** the first event of the second log is on the stamp's day
+
+#### Scenario: A short step back
+- **WHEN** a log holds `10:00:00` and then `09:00:00`, or `12:00:00` and then `00:00:00`
+- **THEN** the second event is on the first's day
+- **AND WHEN** a log holds `23:50:00` and then `00:10:00`
+- **THEN** the second event is a day on
 
 #### Scenario: Every log, oldest first
 - **WHEN** `.minions/runs/` holds `20261105-100000.md`, `20261105-090000-2.md`, `20261104-235959-3.md`, `20261105-090000.md` and `notes.md`
@@ -7466,11 +7479,11 @@ The skill `mf-mutate` SHALL be an operator tool: `SKILL.md` has a `name`, a one-
 
 `skills/mf-review-metrics/scripts/review_metrics.py` SHALL read the record of repositories through `kept.repos`, a findings file through `findings.read`, `findings.front`, `findings.cards` and `findings.refuted`, a status log through `statuslog.read`, `statuslog.dated` and `statuslog.verdicts`, and the run logs through `runlog.logs`, `runlog.events` and `runlog.timed`. The forms of an old run SHALL be read through `skills/mflib/eras.py`: the old `verdicts` forms, the old `severity` bullets, the bracket category, the old names of a change's files and the `## Refused` heading. Each frontmatter value the script reads SHALL pass through `findings.unquoted`, and the script's own cleaning of control characters SHALL stand.
 
-A **finding** SHALL be a card of `findings.cards` that carries a `Priority` field; its grade, verdict and status are the card's fields, its category one of the six category names read from the priority value, or the bracket form through `eras`, else none. The text outside the counted cards SHALL be the lines in no counted card, and the `inconclusive` count SHALL read it.
+A **finding** SHALL be a card of `findings.cards` that carries a `Priority` field; its grade, verdict and status are the card's fields, its category one of the six category names read from the priority value with its backticks taken out, or the bracket form through `eras` read from the same value, else none. The text outside the counted cards SHALL be the lines in no counted card, and the `inconclusive` count SHALL read it.
 
 A findings file or a status log the module refuses, a link, a folder or an unreadable file, SHALL be a gap, as a missing one is. A run log the module refuses, and a run log whose name is no stamp, SHALL be passed by. A record of repositories the module refuses SHALL give one line on standard error saying it could not be read and why; the script SHALL go on with the repositories its config and its flags name, and its exit SHALL be unchanged.
 
-A mark of a run log SHALL be dated by `runlog.timed`: a step back of the clock at all is a day on. A run's seconds and each round's window SHALL be read from the status log's clocks and days: a day on is a clock that steps back by more than twelve hours from the event before. The config file, the resolution log, the worker-log names and the `packet` and `workers` header fields SHALL stay the script's.
+A mark of a run log SHALL be dated by `runlog.timed`: a step back of the clock of more than twelve hours from the mark before is a day on, as in the status log, and a step of twelve hours or less is none, so that the marks, sorted by time, book a message to the latest mark not after it. A run's seconds and each round's window SHALL be read from the status log's clocks and days: a day on is a clock that steps back by more than twelve hours from the event before. A run's seconds SHALL be the days and clock of its newest event less the clock of its oldest, and where that is below zero by more than an hour the run crossed a midnight the day rule could not see and a day SHALL be added, while below zero by an hour or less, a clock set back its ends are out of order and it SHALL read 0; a round's window SHALL keep its reading. The config file, the resolution log, the worker-log names and the `packet` and `workers` header fields SHALL stay the script's.
 
 #### Scenario: A record the module refuses
 - **WHEN** the record of repositories is a link, holds a line with a NUL byte or a byte that is not UTF-8, or is over its bound
@@ -7481,6 +7494,12 @@ A mark of a run log SHALL be dated by `runlog.timed`: a step back of the clock a
 - **WHEN** a findings file holds a titled card with a `Priority` field, one with none, and a quoted `model:` in its frontmatter
 - **THEN** the first is a finding and the second is none, and the model is read without its quotes
 
+#### Scenario: A category in backticks
+- **WHEN** a card's `Priority` value is `` `nit · review · maintainability` — why ``
+- **THEN** its category is `maintainability`
+- **AND WHEN** the value is ``low · security (a1) · `maintainability` ``
+- **THEN** its category is `maintainability`
+
 #### Scenario: A file the module refuses
 - **WHEN** a change's findings file or status log is a folder
 - **THEN** the change's record holds the gaps a missing file gives, and the script raises nothing
@@ -7490,12 +7509,22 @@ A mark of a run log SHALL be dated by `runlog.timed`: a step back of the clock a
 - **THEN** its line is not counted
 
 #### Scenario: A clock that steps back in the run log
-- **WHEN** a stamped run log holds a mark at `10:00:00` and the next at `09:59:00`
+- **WHEN** a stamped run log holds a mark at `20:00:00` and the next at `02:00:00`
 - **THEN** the second mark is a day on
+
+#### Scenario: A clock that steps back by an hour in the run log
+- **WHEN** a stamped run log holds a mark at `10:00:00` and the next at `09:00:00`, and a message lies between the two on the clock
+- **THEN** the second mark is on the first's day, and the message is booked to the latest mark not after it by time
 
 #### Scenario: A clock that steps back in the status log
 - **WHEN** a run holds a freeze at `17:20:07` written above a fan-out at `17:20:17`
-- **THEN** no day is added and the run's seconds are its clock span
+- **THEN** no day is added and the run's seconds are `0`, its ends being out of order
+
+#### Scenario: A run whose last event is the next morning
+- **WHEN** a run's oldest event is at `19:11:43` and its newest, written above it, at `08:10:24`
+- **THEN** the run's seconds are `46721`
+- **AND WHEN** the newest event is ten seconds before the oldest
+- **THEN** the run's seconds are `0`
 
 ### Requirement: The status log gives each run's date and each event's clock and day
 

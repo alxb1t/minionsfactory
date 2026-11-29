@@ -359,7 +359,7 @@ wheels = [
 
 [[package]]
 name = "minions-factory"
-version = "0.134.0"
+version = "0.134.1"
 source = { virtual = "." }
 
 [package.dev-dependencies]

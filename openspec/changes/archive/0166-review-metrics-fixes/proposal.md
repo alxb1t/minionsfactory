@@ -1,5 +1,6 @@
 ---
 bump: patch
+version: v0.134.1
 debt: [0165·S1]
 ---
 
