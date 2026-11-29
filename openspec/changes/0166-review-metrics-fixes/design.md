@@ -26,7 +26,7 @@ The person settled these in the planning brief as Q288 and Q289: the patch resto
 | [D1](#d1) | `runlog.timed` counts a day between two events only where the later clock is more than twelve hours below the earlier one | Q289; the rule `statuslog.dated` holds, to the same boundary | a guard in each caller; any step back, which dates a clock set back an hour a day late |
 | [D2](#d2) | In the metrics script each difference of two marks' times reads 0 where it is below zero, before it is summed | the one caller that would print a wrong number, `-60` or `-0.0` | a floor in `timed`, which the review metrics' sort needs true |
 | [D3](#d3) | `_category` reads a `Priority:` value with its backticks taken out | Q288; v0.133.1 read a body without backticks | stripping every read of the body, which the home keeps |
-| [D4](#d4) | A run's seconds add a day where the sum is negative by more than sixty seconds, and read 0 where by sixty or less | Q288; out-of-order lines on disk are 10 to 18 seconds apart | adding a day for any negative sum, which turns a disordered run into a day |
+| [D4](#d4) | A run's seconds add a day where the sum is negative by more than an hour, 3600 seconds, and read 0 where by an hour or less | Q288; out-of-order lines on disk are 10 to 18 seconds apart | adding a day for any negative sum, which turns a disordered run into a day |
 | [D5](#d5) | The tests that turn are those of D5's table, each in its file under its name | a test turns only if the rule changed it | renaming a turned test, or turning a twelfth |
 | [D6](#d6) | Each case of D1 to D4 has one new test, at its caller | a new test is the proof of a rule, never a search | a search over `runlog.py` |
 | [D7](#d7) | The delta holds the requirements that state the rule, whole; no phase edits the living spec | the release folds the delta in | editing `openspec/specs/sdd/spec.md` in a phase |
@@ -125,7 +125,7 @@ None.
 - **Two marks of one run log over twelve hours apart across a midnight read as one day.** The later mark is dated before the earlier one, and the marks after it a day early. Accepted by Q289: a run with no mark for twelve hours is one waiting on a person with nothing else building, and no run log on disk holds such a gap. Today's rule reads that case right and the summer-time hour wrong.
 - **A zero where the clock went back.** A stage that spans a clock set back reads 0 minutes in the metrics, where the true figure is not knowable from the marks. Accepted: today it reads a day.
 - **A run's seconds and its rounds' windows can disagree.** [D4](#d4) adds the day to the run's seconds only; a round's window in such a log keeps the reading it has today. Accepted: one record on disk, whose late event is in no window.
-- **The sixty seconds of D4 is a judgment.** A run whose ends are out of order by more than a minute reads a day less its disorder. Accepted: v0.133.1 read that for any disorder, and none is on disk.
+- **The 3600 seconds of D4 is a judgment.** A run whose ends are out of order by more than an hour reads a day less its disorder, and one whose clock was set back an hour inside it reads 0. Accepted: v0.133.1 read a day for any disorder, and none over an hour is on disk.
 - **The metrics script has no corpus case.** Its change is held by the tests of D6 alone.
 
 ## Migration Plan

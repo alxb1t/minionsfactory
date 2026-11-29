@@ -20,7 +20,7 @@ Debt card `0165·S1` names a third: `runlog.timed` counts any step back of the c
 - `runlog.timed` counts a day between two events only where the later clock is more than twelve hours below the earlier one, the rule `statuslog.dated` holds.
 - `scripts/metrics/run.py` reads a stage's, a wait's and the after-wait's minutes as 0 where a difference of two marks' times is below zero.
 - `review_metrics.py` reads a `Priority:` value with its backticks taken out, for the name and the bracket form.
-- `review_metrics.py` reads a status-log run's seconds across a midnight the day rule cannot see, and 0 for ends a minute or less out of order.
+- `review_metrics.py` reads a status-log run's seconds across a midnight the day rule cannot see, and 0 for ends an hour or less out of order, a clock set back an hour among them.
 - Requirement `Each release records its run`: the twelve-hour day rule and the floor of the minutes.
 - Requirement `One module writes and parses the run log`: the twelve-hour day rule of an event's moment.
 - Requirement `The review-metrics station reads each state file through its module`: the twelve-hour day rule of a mark, the category and a run's seconds.
