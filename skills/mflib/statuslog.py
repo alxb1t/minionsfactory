@@ -261,7 +261,7 @@ def dated(text: str) -> list[Dated]:
     A line above the first heading belongs to no run. Why: 0165 design D4, D5.
     """
     found: list[tuple[int | None, date | None, list[tuple[Event, int]]]] = []
-    for line in text.splitlines():
+    for line in re.split(r"\r?\n", text):
         if is_heading(line):
             number = _NUMBER.match(line)
             found.append((int(number[1]) if number else None, _heading_date(line), []))

@@ -611,7 +611,12 @@ def _status_log(path: Path) -> Record:
     tokens = (figure for event in events for _, figure in _role_tokens(event)[0])
     cards = details("done", r"\b(\d+) cards? to (?:backlog|debt)")
     spans = (
-        run.moments[0].days * DAY_SECONDS + run.moments[0].clock - run.moments[-1].clock
+        max(
+            0,
+            run.moments[0].days * DAY_SECONDS
+            + run.moments[0].clock
+            - run.moments[-1].clock,
+        )
         for run in runs
         if run.moments
     )

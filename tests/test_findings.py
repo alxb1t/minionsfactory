@@ -157,6 +157,21 @@ def test_card_cards_read_each_field_line() -> None:
     }
 
 
+@pytest.mark.parametrize("separator", ["\f", " ", "\x0b"])
+def test_card_cards_keep_a_field_line_that_holds_a_line_separator(
+    separator: str,
+) -> None:
+    body = (
+        "- **S1 — a title**\n"
+        f"  - **Evidence:** a source line{separator}after it\n"
+        "  - **Priority:** high · adversarial · security — why.\n"
+    )
+
+    (card,) = findings.cards(body, "adversarial")
+
+    assert card.fields["Priority"] == "high · adversarial · security — why."
+
+
 @pytest.mark.parametrize(
     ("between", "fields"),
     [

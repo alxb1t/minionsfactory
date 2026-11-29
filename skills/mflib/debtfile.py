@@ -69,7 +69,7 @@ def ids(text: str, change: str | None = None) -> list[str]:
         return TITLE.findall(text)
     found: list[str] = []
     inside = False
-    for line in text.splitlines():
+    for line in re.split(r"\r?\n", text):
         if line.startswith("## "):
             inside = _heads(line, change)
         elif inside and (card := TITLE.match(line)):

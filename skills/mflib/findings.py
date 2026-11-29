@@ -131,7 +131,7 @@ def cards(text: str, role: str) -> list[Card]:
     found: list[Card] = []
     current: Card | None = None
     blanks: list[str] = []
-    for line in text.splitlines():
+    for line in re.split(r"\r?\n", text):
         if not line.strip():
             blanks.append(line)
             continue

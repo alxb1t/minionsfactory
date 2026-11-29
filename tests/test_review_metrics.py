@@ -555,6 +555,20 @@ def test_an_event_of_no_round_counts_for_nothing(tmp_path: Path) -> None:
     assert review_metrics.round_data(tmp_path) == []
 
 
+def test_a_run_whose_newest_event_is_seconds_before_its_oldest_has_no_negative_duration(
+    tmp_path: Path,
+) -> None:
+    log = """# 0001-x — converge status
+
+## Run 1 — 2026-11-05 10:00
+10:00:07 · round 1 · halt — cap
+10:00:17 · round 1 · start — engine x
+"""
+    _findings(tmp_path, "0001-x_status_log.md", log)
+
+    assert _status_fields(_record(tmp_path, "0001-x"))["duration"] == 0
+
+
 def _session(root: Path, name: str, meta: object, *lines: object) -> None:
     folder = root / "codex-home" / "sessions" / "2026" / "11" / "05"
     folder.mkdir(parents=True, exist_ok=True)
@@ -1004,6 +1018,22 @@ def test_a_run_log_that_is_a_folder_is_passed_by(tmp_path: Path) -> None:
 
     assert [row["phase"] for row in _phase_rows(tmp_path, "0050-x")] == [None] * 5
     assert _record(tmp_path, "0050-x")["spawns_build"] == 1
+
+
+def test_a_run_log_that_is_no_stamp_adds_no_spawn(tmp_path: Path) -> None:
+    _built(tmp_path)
+    before = _record(tmp_path, "0050-x")
+    _run_log(
+        tmp_path,
+        "notes.md",
+        "10:00:20 · 0050-x · spawn — build · model m",
+        "10:00:30 · 0050-x · spawn — build · phase 2 · model m",
+    )
+
+    after = _record(tmp_path, "0050-x")
+
+    assert after["spawns_build"] == before["spawns_build"]
+    assert after["phases"] == before["phases"]
 
 
 def test_the_phase_table_has_a_row_per_build_log(tmp_path: Path) -> None:

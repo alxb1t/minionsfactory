@@ -535,6 +535,16 @@ def test_dated_counts_no_day_for_a_step_of_twelve_hours_or_of_seconds() -> None:
     assert _days(seconds) == [(62407, 0), (62417, 0)]
 
 
+def test_dated_cuts_a_line_at_a_newline_alone() -> None:
+    line = "10:00:00 · round 1 · verdicts — conformance clean  · model m · tokens 5"
+    text = f"## Run 1 — 2026-10-07 10:00\n{line}\n"
+
+    (run,) = statuslog.dated(text)
+
+    assert [moment.event.name for moment in run.moments] == ["verdicts"]
+    assert "tokens 5" in run.moments[0].event.detail
+
+
 def test_dated_puts_the_oldest_event_on_the_headings_date_whatever_its_time() -> None:
     text = "## Run 1 — 2026-10-07 00:03\n23:58:00 · round 1 · start\n"
 
