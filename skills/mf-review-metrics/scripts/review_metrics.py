@@ -59,7 +59,7 @@ CHECKED = {
     "adversarial": (("critical", "high"), "security", "S"),
 }
 # The checkers' names before 0095-converge-roles, read as written.
-OLD_ROLES = ("review", "security")
+OLD_ROLES = mflib.eras.ROLES
 TOKENS = (
     "inputTokens",
     "outputTokens",
