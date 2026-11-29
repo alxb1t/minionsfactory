@@ -365,11 +365,15 @@ case(
     conformance="- Priority: nit · x · security\n  - repeat of 0002·R2\n"
     "- **R2 — t**\n  - **Priority:** nit\n  - repeat of 0003·R3\n",
 )
-# turns: R7 — the home keeps the backticks of the body
+# turns: R7 — the home keeps the backticks of the verdict line
 case(
     "backticks in the body",
     conformance=FRONT
     + card(1, "nit · `security` · `stability` — w", "Verdict: `plausible`"),
+)
+case(
+    "priority category in backticks",
+    conformance=FRONT + card(1, "`nit · review · maintainability` — why"),
 )
 case(
     "resolution log",
@@ -728,6 +732,7 @@ _EXPECTED: dict[str, dict[str, Any]] = {
             "performance": 1,
             "integrity": 1,
             "security": 1,
+            "maintainability": 1,
         },
         "findings": 11,
         "blocking": 2,
@@ -743,6 +748,7 @@ _EXPECTED: dict[str, dict[str, Any]] = {
                     "performance": 1,
                     "integrity": 1,
                     "security": 1,
+                    "maintainability": 1,
                 },
             }
         ],
@@ -1225,9 +1231,35 @@ _EXPECTED: dict[str, dict[str, Any]] = {
         "reviewed": "2026-10-01",
         "rounds": 1,
         "severity": {"nit": 1},
+        "categories": {"stability": 1},
         "findings": 1,
         "blocking": 0,
-        "roles": [{"role": "conformance", "rounds": 1, "findings": 1, "blocking": 0}],
+        "roles": [
+            {
+                "role": "conformance",
+                "rounds": 1,
+                "findings": 1,
+                "blocking": 0,
+                "categories": {"stability": 1},
+            }
+        ],
+    },
+    "priority category in backticks": {
+        "reviewed": "2026-10-01",
+        "rounds": 1,
+        "severity": {"nit": 1},
+        "categories": {"maintainability": 1},
+        "findings": 1,
+        "blocking": 0,
+        "roles": [
+            {
+                "role": "conformance",
+                "rounds": 1,
+                "findings": 1,
+                "blocking": 0,
+                "categories": {"maintainability": 1},
+            }
+        ],
     },
     "resolution log": {
         "reviewed": "2026-10-01",
@@ -1913,6 +1945,11 @@ def test_repeats_repeated_cards_are_traced_as_today(tmp_path: Path, name: str) -
 def test_backticks_backticks_in_the_body_are_stripped_before_reading(
     tmp_path: Path, name: str
 ) -> None:
+    assert _read(tmp_path, name) == _EXPECTED[name]
+
+
+def test_priority_a_value_in_backticks_gives_its_category(tmp_path: Path) -> None:
+    name = "priority category in backticks"
     assert _read(tmp_path, name) == _EXPECTED[name]
 
 

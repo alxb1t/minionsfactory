@@ -569,6 +569,20 @@ def test_a_run_whose_newest_event_is_seconds_before_its_oldest_has_no_negative_d
     assert _status_fields(_record(tmp_path, "0001-x"))["duration"] == 0
 
 
+def test_a_run_whose_newest_event_is_the_next_morning_spans_the_midnight(
+    tmp_path: Path,
+) -> None:
+    log = """# 0001-x — converge status
+
+## Run 1 — 2026-11-05 19:11
+08:10:24 · round 1 · halt — cap
+19:11:43 · round 1 · start — engine x
+"""
+    _findings(tmp_path, "0001-x_status_log.md", log)
+
+    assert _status_fields(_record(tmp_path, "0001-x"))["duration"] == 46721
+
+
 def _session(root: Path, name: str, meta: object, *lines: object) -> None:
     folder = root / "codex-home" / "sessions" / "2026" / "11" / "05"
     folder.mkdir(parents=True, exist_ok=True)
