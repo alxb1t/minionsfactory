@@ -9,7 +9,7 @@ The phases: the pins, the home's functions, then the findings, the status log an
 - [x] 3 — The findings · moderate
 - [x] 4 — The status log · hard
 - [x] 5 — The run logs · moderate
-- [ ] 6 — The record · moderate
+- [x] 6 — The record · moderate
 
 ## 1 — The pins
 
@@ -84,9 +84,9 @@ The phases: the pins, the home's functions, then the findings, the status log an
 
 ## 6 — The record
 
-- [ ] 6.1 Bring `specs/sdd/spec.md` of this change to what the phases built: each sentence the build made untrue is edited, a reading that turned is named.
+- [x] 6.1 Bring `specs/sdd/spec.md` of this change to what the phases built: each sentence the build made untrue is edited, a reading that turned is named.
   Verify: `openspec validate 0165-review-metrics --strict` exits `0`.
-- [ ] 6.2 Edit the reader recipe of `docs/recipes.md` to name `statuslog.dated`, `findings.unquoted` and the readers `eras` gains, and the shared-home line of `THREAT_MODEL.md` to say `eras.py` reads `layout.py`'s old names.
+- [x] 6.2 Edit the reader recipe of `docs/recipes.md` to name `statuslog.dated`, `findings.unquoted` and the readers `eras` gains, and the shared-home line of `THREAT_MODEL.md` to say `eras.py` reads `layout.py`'s old names.
   Verify: `uv run pytest tests/test_structure.py tests/test_skills.py -n auto -q` exits `0`.
-- [ ] 6.3 Edit the `Accepts` line of `D83` in `docs/decisions.md`: the readers of the script no longer hold entries of the structure test's lists, which now hold only the files it loads.
+- [x] 6.3 Edit the `Accepts` line of `D83` in `docs/decisions.md`: the readers of the script no longer hold entries of the structure test's lists, which now hold only the files it loads.
   Verify: `uv run pytest tests/test_structure.py tests/test_skills.py -n auto -q` exits `0`.
