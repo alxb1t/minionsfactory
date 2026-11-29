@@ -131,7 +131,7 @@ def cards(text: str, role: str) -> list[Card]:
     found: list[Card] = []
     current: Card | None = None
     blanks: list[str] = []
-    for line in text.splitlines():
+    for line in re.split(r"\r?\n", text):
         if not line.strip():
             blanks.append(line)
             continue
@@ -209,6 +209,16 @@ def front(text: str) -> tuple[dict[str, str], str]:
     pairs = (line.partition(":") for line in (found[1] if found else "").splitlines())
     keys = {key.strip(): value.strip() for key, colon, value in pairs if colon}
     return keys, text[found.end() :] if found else text
+
+
+def unquoted(value: str) -> str:
+    """Return the value with one pair of matching quotes off its two ends.
+
+    e.g. '"x"' → "x"; '""x""' → '"x"'
+    """
+    if len(value) > 1 and value[0] == value[-1] and value[0] in "\"'":
+        return value[1:-1]
+    return value
 
 
 def frontmatter(text: str, key: str) -> str | None:

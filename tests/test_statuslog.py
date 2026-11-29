@@ -4,7 +4,7 @@ Why: 0136-status-log design D1, D6, D7, D8 and D13.
 """
 
 import os
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 import pytest
@@ -483,6 +483,98 @@ def test_runs_read_running_as_a_heading_with_no_number() -> None:
     ]
     assert found[0].events == [statuslog.Event(3, "done", "")]
     assert found[1].events == [statuslog.Event(2, "fix", "R1")]
+
+
+def _days(text: str) -> list[tuple[int, int]]:
+    """Return the first run's clock and day of each moment, newest first."""
+    return [(moment.clock, moment.days) for moment in statuslog.dated(text)[0].moments]
+
+
+def test_dated_gives_each_run_its_number_its_date_and_its_moments() -> None:
+    text = (
+        "# t\n\n## Run 2 — 2026-11-05 10:04 · catch-up\n"
+        "10:00:07 · round 2 · fix — R1\n10:00:01 · round 1 · start — base a\n"
+        "## Run 1 — 2026-11-04 09:00\n09:00:30 · round 1 · halt — old\n"
+    )
+
+    found = statuslog.dated(text)
+
+    assert [(run.number, run.date) for run in found] == [
+        (2, date(2026, 11, 5)),
+        (1, date(2026, 11, 4)),
+    ]
+    assert found[0].moments == [
+        statuslog.Moment(statuslog.Event(2, "fix", "R1"), 36007, 0),
+        statuslog.Moment(statuslog.Event(1, "start", "base a"), 36001, 0),
+    ]
+    assert found[1].moments == [
+        statuslog.Moment(statuslog.Event(1, "halt", "old"), 32430, 0)
+    ]
+    assert [run.moments[0].event for run in found] == [
+        run.events[0] for run in statuslog.runs(text)
+    ]
+
+
+def test_dated_counts_a_day_on_where_the_clock_steps_back_over_twelve_hours() -> None:
+    text = (
+        "## Run 1 — 2026-10-07 18:52\n"
+        "00:03:10 · round 1 · done — ok\n"
+        "23:58:00 · round 1 · fix — R1\n"
+        "11:58:00 · round 1 · start — x\n"
+    )
+
+    assert _days(text) == [(190, 1), (86280, 0), (43080, 0)]
+
+
+def test_dated_counts_no_day_for_a_step_of_twelve_hours_or_of_seconds() -> None:
+    head = "## Run 1 — 2026-10-07 18:52\n"
+    twelve = f"{head}05:00:00 · round 1 · fix\n17:00:00 · round 1 · fix\n"
+    seconds = f"{head}17:20:07 · round 1 · fix\n17:20:17 · round 1 · fix\n"
+
+    assert _days(twelve) == [(18000, 0), (61200, 0)]
+    assert _days(seconds) == [(62407, 0), (62417, 0)]
+
+
+def test_dated_cuts_a_line_at_a_newline_alone() -> None:
+    line = "10:00:00 · round 1 · verdicts — conformance clean  · model m · tokens 5"
+    text = f"## Run 1 — 2026-10-07 10:00\n{line}\n"
+
+    (run,) = statuslog.dated(text)
+
+    assert [moment.event.name for moment in run.moments] == ["verdicts"]
+    assert "tokens 5" in run.moments[0].event.detail
+
+
+def test_dated_puts_the_oldest_event_on_the_headings_date_whatever_its_time() -> None:
+    text = "## Run 1 — 2026-10-07 00:03\n23:58:00 · round 1 · start\n"
+
+    assert _days(text) == [(86280, 0)]
+
+
+def test_dated_gives_none_for_a_heading_with_no_date_or_no_calendar_date() -> None:
+    text = (
+        "## Run 3\n## Run 2 — soon\n## Run 1 — 2026-13-45 10:00\n"
+        "## Running\n## Run — 2026-11-05 10:00\n"
+    )
+
+    found = statuslog.dated(text)
+
+    assert [(run.number, run.date) for run in found] == [
+        (3, None),
+        (2, None),
+        (1, None),
+        (None, None),
+        (None, date(2026, 11, 5)),
+    ]
+    assert all(run.moments == [] for run in found)
+
+
+def test_dated_gives_a_line_above_the_first_heading_to_no_run() -> None:
+    text = "# t\n10:00:00 · round 1 · start\n## Run 1 — 2026-11-05 10:00\n"
+
+    assert statuslog.dated(text) == [statuslog.Dated(1, date(2026, 11, 5), [])]
+    assert statuslog.dated("# t\n10:00:00 · round 1 · start\n") == []
+    assert statuslog.dated("") == []
 
 
 def test_a_number_of_thousands_of_digits_reads_as_no_number() -> None:

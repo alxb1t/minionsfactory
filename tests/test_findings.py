@@ -157,6 +157,21 @@ def test_card_cards_read_each_field_line() -> None:
     }
 
 
+@pytest.mark.parametrize("separator", ["\f", " ", "\x0b"])
+def test_card_cards_keep_a_field_line_that_holds_a_line_separator(
+    separator: str,
+) -> None:
+    body = (
+        "- **S1 — a title**\n"
+        f"  - **Evidence:** a source line{separator}after it\n"
+        "  - **Priority:** high · adversarial · security — why.\n"
+    )
+
+    (card,) = findings.cards(body, "adversarial")
+
+    assert card.fields["Priority"] == "high · adversarial · security — why."
+
+
 @pytest.mark.parametrize(
     ("between", "fields"),
     [
@@ -232,6 +247,21 @@ def test_front_strips_keys_and_values_and_keeps_colons() -> None:
     assert findings.frontmatter(text, "head") == "a:b"
     assert findings.frontmatter(text, "notes") is None
     assert findings.frontmatter("verdict: clean\n", "verdict") is None
+
+
+def test_unquoted_takes_one_pair_of_matching_quotes_off_the_ends() -> None:
+    assert findings.unquoted('"x"') == "x"
+    assert findings.unquoted("'x'") == "x"
+    assert findings.unquoted("\"x'") == "\"x'"
+    assert findings.unquoted('""x""') == '"x"'
+    assert findings.unquoted("a 'b' c") == "a 'b' c"
+    assert findings.unquoted('""') == ""
+
+
+def test_unquoted_leaves_an_empty_value_and_a_lone_quote() -> None:
+    assert findings.unquoted("") == ""
+    assert findings.unquoted('"') == '"'
+    assert findings.unquoted("'") == "'"
 
 
 def test_front_fault_names_each_missing_or_wrong_key() -> None:

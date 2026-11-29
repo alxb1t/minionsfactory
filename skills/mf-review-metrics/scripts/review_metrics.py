@@ -30,19 +30,16 @@ from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import mflib.eras
+import mflib.findings
+import mflib.kept
 import mflib.layout
 import mflib.prices
+import mflib.runlog
+import mflib.statuslog
 
 TIMEOUT_SECONDS = 600
 DATA = "review-metrics.json"
-FILES = (
-    "conformance.md",
-    "adversarial.md",
-    "review.md",
-    "security.md",
-    "status_log.md",
-)
-OLD_FILES = re.compile(r"(.+)_(?:review|security|status_log)\.md")
 # The checkers an older converge's mailbox started are stations of their own here: a
 # cost cell.
 CHECKERS = (
@@ -62,21 +59,7 @@ CHECKED = {
     "adversarial": (("critical", "high"), "security", "S"),
 }
 # The checkers' names before 0095-converge-roles, read as written.
-OLD_ROLES = ("review", "security")
-# The old era's forms a `verdicts` line names both roles' tokens in, and each one's
-# scale.
-_TWO_ROLES = (
-    (re.compile(r"\btokens review (\d+), security (\d+)"), 1),
-    (re.compile(r"\btokens (\d+) \+ (\d+)"), 1),
-    (re.compile(r"\(review (\d+)k, security (\d+)k\)"), 1000),
-    (re.compile(r"\btokens (\d+) review, (\d+) security"), 1),
-)
-_TAIL = re.compile(r"executor (\S+) · model (\S+) · effort (\S+)")
-_ROUND_EVENT = re.compile(
-    r"^(\d\d:\d\d:\d\d) · round (\d+) · ([\w-]+) — (.*)$", re.MULTILINE
-)
-# why: a clock set back an hour is no midnight
-HALF_DAY = timedelta(hours=12)
+OLD_ROLES = mflib.eras.ROLES
 TOKENS = (
     "inputTokens",
     "outputTokens",
@@ -108,7 +91,7 @@ DAY_SECONDS = 86400
 INIT_LINES = 5
 # The line `conduct.py cut` prints for each version it queued.
 _QUEUED = re.compile(r"^cut: queued (\d{4}-[a-z0-9-]+)", re.MULTILINE)
-_MARK = re.compile(r"^(\d\d:\d\d:\d\d) · (\S+) · (\w+)", re.MULTILINE)
+_BUILD = re.compile(r"build(?: · (phase \d+|close|repair))?(?: · |$)")
 _CHANGE_ID = re.compile(r"\d{4}-[a-z0-9-]+")
 CHARTS = {
     "rounds": "rounds",
@@ -149,20 +132,6 @@ class CannotRun(Exception):
     """The run cannot start; the message names what is missing."""
 
 
-def _recorded_repos() -> list[Path]:
-    """Return each repo the record names that holds `.minions/`, resolved.
-
-    Why: 0100-worker-diet design C1, D12.
-    """
-    record = mflib.layout.repos_file()
-    try:
-        lines = record.read_text(encoding="utf-8", errors="replace").splitlines()
-    except OSError:
-        return []
-    found = (Path(line.strip()).resolve() for line in lines if line.strip())
-    return [repo for repo in found if mflib.layout.run_dir(repo).is_dir()]
-
-
 def _read_config(path: Path) -> dict[str, Any]:
     """Return the config at `path`, empty when there is no file."""
     if not path.is_file():
@@ -190,7 +159,8 @@ def settings(
 ) -> tuple[list[Path], Path]:
     """Return the repos and the page's path; flags win over the config.
 
-    Why: 0100-worker-diet design D12.
+    A record of repos the home cannot read is one line on stderr and names none.
+    Why: 0100-worker-diet design D12; 0165-review-metrics design D6.
     """
     path = config or mflib.layout.review_metrics_file()
     data = _read_config(path)
@@ -202,7 +172,14 @@ def settings(
         chosen = [r.resolve() for r in repos]
     else:
         found = [_inside(path, r) for r in named]
-        chosen = list(dict.fromkeys([*found, *_recorded_repos()]))
+        try:
+            recorded = mflib.kept.repos(mflib.layout.repos_file())
+        except mflib.kept.Broken as error:
+            print(f"review-metrics: {error}", file=sys.stderr)
+            recorded = []
+        held = (Path(line).resolve() for line in recorded)
+        kept = [repo for repo in held if mflib.layout.run_dir(repo).is_dir()]
+        chosen = list(dict.fromkeys([*found, *kept]))
     if not chosen:
         raise CannotRun(f"no repo named: looked for {path}")
     if out is None and page is None:
@@ -220,45 +197,14 @@ def session_folders(config: Path | None) -> list[Path]:
     return [_inside(path, text) for text in named]
 
 
-def _bullet(name: str) -> re.Pattern[str]:
-    """Return the pattern of a `- **<name>:** <value>` line, its value the group."""
-    return re.compile(rf"^[ \t]*- \*{{0,2}}{name}:\*{{0,2}}[ \t]*(.+)$", re.MULTILINE)
-
-
-_PRIORITY = _bullet("Priority")
-_VERDICT = _bullet("Verdict")
-_STATUS = _bullet("Status")
-_SEVERITY = _bullet("severity")
 _DENIED = re.compile(r"\b(?:no|not|none|never|without)\b[^,.;]*inconclusive")
 # why: a findings file's text is evidence; a terminal escape in it must not reach stdout
 _CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 _PRINTABLE = re.compile(r"[\w.\-:/ ]{1,64}")
-_EVENT = re.compile(
-    r"^(\d\d):(\d\d):(\d\d) · (?:round \S+ · )?([\w-]+) — (.*)$", re.MULTILINE
-)
-_TITLE = re.compile(r"- \*\*(\w+)")
 # `run.py`'s escape: a card repeating an earlier change's card.
 REPEAT = re.compile(r"repeat of `?(\d+)·(\w+)")
 # A `## Resolution log` line in verify's form. Why: 0097-cross-model design C5.
 _LOGGED = re.compile(r"^- \d{4}-\d\d-\d\d · (\w+) (\w+) → (\w+)", re.MULTILINE)
-
-
-def _word(text: str) -> str:
-    """Return the first word of `text`, lowered; e.g. "Nit — why" → "nit"."""
-    found = re.search(r"\w+", text)
-    return found.group().lower() if found else "unknown"
-
-
-def _split_front(text: str) -> tuple[dict[str, str], str]:
-    """Return a file's frontmatter keys, and its body with backticks stripped."""
-    found = re.match(r"---\n(.*?)\n---\n?", text, re.DOTALL)
-    block, body = (found.group(1), text[found.end() :]) if found else ("", text)
-    block = _CONTROL.sub("", block)
-    pairs = re.findall(
-        r"^(\w+):[ \t]*(?:([\"'])(.*)\2|(.*?))[ \t]*$", block, re.MULTILINE
-    )
-    front = {key: quoted or plain for key, _, quoted, plain in pairs}
-    return front, body.replace("`", "")
 
 
 def _section(body: str, heading: str) -> str | None:
@@ -271,26 +217,28 @@ def _section(body: str, heading: str) -> str | None:
     return found.group(1) if found else None
 
 
-def _priority(text: str) -> tuple[str, str | None]:
-    """Return a `Priority:` value's severity and category.
+def _category(value: str) -> str | None:
+    """Return a `Priority:` value's category: a name of `CATEGORIES`, else a bracket's.
 
-    e.g. "medium · security · stability — why" → ("medium", "stability")
+    e.g. "medium · security · stability — why" → "stability"
     """
-    fields = [field.strip() for field in text.partition(" — ")[0].split("·")]
-    bracket = re.search(r"\(([a-zA-Z]+)\)", fields[1]) if len(fields) > 1 else None
+    fields = [field.strip() for field in value.partition(" — ")[0].split("·")]
     third = fields[2].lower() if len(fields) > 2 else None
-    category = bracket.group(1).lower() if bracket else None
-    return _word(fields[0]), third if third in CATEGORIES else category
+    return third if third in CATEGORIES else mflib.eras.category(value)
 
 
 def _graded(
-    front: dict[str, str], body: str, cards: list[str], blocking: tuple[str, ...]
+    front: dict[str, str],
+    body: str,
+    cards: list[mflib.findings.Card],
+    blocking: tuple[str, ...],
 ) -> Record:
     """Return a file's severity and category counts, and its finding counts."""
-    priorities = [_priority(text) for card in cards for text in _PRIORITY.findall(card)]
-    grades = [grade for grade, _ in priorities] or [
-        _word(grade) for grade in _SEVERITY.findall(body)
+    priorities = [
+        (card.severity or "unknown", _category(card.fields["Priority"]))
+        for card in cards
     ]
+    grades = [grade for grade, _ in priorities] or mflib.eras.severities(body)
     severity = Counter(grades)
     readable = bool(grades) or front.get("verdict") == "clean"
     return {
@@ -301,22 +249,27 @@ def _graded(
     }
 
 
-def _verdicts(body: str, cards: list[str]) -> Record:
+def _refuted(body: str) -> list[str] | None:
+    """Return the entries of the `## Refuted` section, else the old `## Refused`'s."""
+    found = mflib.findings.refuted(body)
+    return found if found is not None else mflib.eras.refuted(body)
+
+
+def _verdicts(cards: list[mflib.findings.Card], refuted: list[str] | None) -> Record:
     """Return a file's verdict states; each a gap when no card carries `Verdict:`."""
     verdicts = [
-        (_word(found.group(1)), _word("".join(_STATUS.findall(card))))
+        (card.word("Verdict"), card.status)
         for card in cards
-        if (found := _VERDICT.search(card))
+        if "Verdict" in card.fields
     ]
     if not verdicts:
         return dict.fromkeys(VERDICT_FIELDS)
     words = [word for word, _ in verdicts]
-    refuted = _section(body, "Refuted") or ""
     return {
         "confirmed": words.count("confirmed"),
         "plausible": words.count("plausible"),
         "plausible_verified": verdicts.count(("plausible", "verified")),
-        "refuted": len(re.findall(r"^- ", refuted, re.MULTILINE)),
+        "refuted": len(refuted or []),
     }
 
 
@@ -351,82 +304,92 @@ def _first_verifies(body: str) -> Record:
     }
 
 
-def _confirmed_blockers(cards: list[str], blocking: tuple[str, ...]) -> int | None:
+def _confirmed_blockers(
+    cards: list[mflib.findings.Card], blocking: tuple[str, ...]
+) -> int | None:
     """Return the cards both `Verdict: confirmed` and blocking; None with no verdict."""
-    judged = [card for card in cards if _VERDICT.search(card)]
+    judged = [card for card in cards if "Verdict" in card.fields]
     if not judged:
         return None
     return sum(
-        _word(_VERDICT.findall(card)[0]) == "confirmed"
-        and _priority(_PRIORITY.findall(card)[0])[0] in blocking
+        card.word("Verdict") == "confirmed" and card.severity in blocking
         for card in judged
     )
 
 
-def _findings_file(path: Path, blocking: tuple[str, ...]) -> Record | None:
-    """Return what a findings file holds, or None when there is no file.
+def _findings_file(path: Path, role: str, blocking: tuple[str, ...]) -> Record | None:
+    """Return what a findings file holds, or None when it is missing or refused.
 
-    `blocking` names the grades that block on this file's scale. Its `repeats` are
+    `blocking` names the grades that block on `role`'s scale. Its `repeats` are
     each card's id and the earlier card it repeats.
     """
-    if not path.is_file():
+    try:
+        text = mflib.findings.read(path)
+    except OSError:
         return None
-    front, body = _split_front(path.read_text(encoding="utf-8", errors="replace"))
-    pieces = re.split(r"^(?=- \*\*|#)", body, flags=re.MULTILINE)
-    cards = [piece for piece in pieces if _PRIORITY.search(piece)]
-    outside = "".join(piece for piece in pieces if not _PRIORITY.search(piece))
+    if text is None:
+        return None
+    keys, body = mflib.findings.front(text)
+    front = {
+        key: mflib.findings.unquoted(_CONTROL.sub("", value))
+        for key, value in keys.items()
+    }
+    cards = [
+        card for card in mflib.findings.cards(body, role) if "Priority" in card.fields
+    ]
+    inside = Counter(line for card in cards for line in card.lines)
+    outside = (Counter(body.splitlines()) - inside).elements()
+    refuted = _refuted(body)
+    plain = body.replace("`", "")
     return {
         "front": front,
         **_graded(front, body, cards, blocking),
-        **_verdicts(body, cards),
-        **_resolutions(body),
-        **_first_verifies(body),
+        **_verdicts(cards, refuted),
+        **_resolutions(plain),
+        **_first_verifies(plain),
         "confirmed_blockers": _confirmed_blockers(cards, blocking),
         "repeats": [
-            (title[1], number, earlier)
+            (card.id, number, earlier)
             for card in cards
-            if (title := _TITLE.match(card))
-            for number, earlier in REPEAT.findall(card)
+            for number, earlier in REPEAT.findall("\n".join(card.lines))
         ],
         "inconclusive": (
             sum(
                 "inconclusive" in line and not _DENIED.search(line.lower())
-                for line in outside.splitlines()
+                for line in outside
             )
-            if _section(body, "Refuted") is not None
+            if refuted is not None
             else None
         ),
     }
 
 
-def _seconds(event: tuple[str, ...]) -> int:
-    """Return an event's time of day in seconds."""
-    return int(event[0]) * 3600 + int(event[1]) * 60 + int(event[2])
+def _dated(path: Path) -> list[mflib.statuslog.Dated] | None:
+    """Return a status log's runs with each event's clock and day, None when refused.
 
-
-def _run_seconds(run: str) -> int | None:
-    """Return the seconds a run took, across midnight too; its log is newest on top."""
-    events = _EVENT.findall(run)
-    if not events:
-        return None
-    return (_seconds(events[0]) - _seconds(events[-1])) % DAY_SECONDS
-
-
-def _role_tokens(detail: str) -> list[tuple[str, int | None]]:
-    """Return a `verdicts` line's tokens per role; `both` takes a shared figure.
-
-    Why: 0077-run-metrics design D5;
-    0095-converge-roles design D4.
+    Why: 0165-review-metrics design D5, D7.
     """
-    for pattern, scale in _TWO_ROLES:
-        if found := pattern.search(detail):
-            pairs = enumerate(OLD_ROLES, 1)
-            return [(role, int(found[n]) * scale) for n, role in pairs]
-    named = [role for role in (*ROLES, *OLD_ROLES) if re.search(rf"\b{role}\b", detail)]
-    if found := re.search(r"\btokens (\d+)(?:\s|$)", detail):
-        one = len(named) == 1 and detail.startswith(named[0])
-        return [(named[0] if one else "both", int(found[1]))]
-    return [(role, None) for role in named]
+    try:
+        return mflib.statuslog.dated(mflib.statuslog.read(path))
+    except mflib.statuslog.Refused:
+        return None
+
+
+def _role_tokens(
+    event: mflib.statuslog.Event,
+) -> tuple[list[tuple[str, int | None]], list[str | None]]:
+    """Return a `verdicts` event's tokens per role, and its executor, model and effort.
+
+    `both` takes a figure two roles share; `default` is no name.
+    Why: 0077-run-metrics design D5; 0165-review-metrics design D3, D8.
+    """
+    if new := mflib.statuslog.verdicts(event):
+        tokens, names = [(new.role, new.tokens)], (new.executor, new.model, new.effort)
+    elif old := mflib.eras.verdicts(event):
+        tokens, names = old.tokens, (old.executor, old.model, old.effort)
+    else:
+        return [], [None] * 3
+    return tokens, [None if name == "default" else name for name in names]
 
 
 def _utc(local: datetime) -> datetime:
@@ -438,22 +401,19 @@ def _utc(local: datetime) -> datetime:
     return local.replace(tzinfo=zone).astimezone(UTC)
 
 
-def _windows(heading: str, body: str) -> dict[str, tuple[datetime, datetime]]:
-    """Return each round's window in UTC; a heading with no date has none.
+def _windows(run: mflib.statuslog.Dated) -> dict[int, tuple[datetime, datetime]]:
+    """Return each round's window in UTC; a run with no date has none.
 
     e.g. a round 1 frozen at 16:02:32, its verdicts at 16:13:13 →
-    {"1": (16:02:32, 16:14:13)}
+    {1: (16:02:32, 16:14:13)}
     """
-    dated = re.match(r"## Run \d+ — (\d{4}-\d\d-\d\d \d\d:\d\d)", heading)
-    if not dated:
+    if run.date is None:
         return {}
-    last = datetime.strptime(dated[1], "%Y-%m-%d %H:%M")
-    lines: list[tuple[datetime, str, str]] = []
-    for time, round_, event, _ in reversed(_ROUND_EVENT.findall(body)):
-        clock = datetime.strptime(time, "%H:%M:%S").time()
-        at = datetime.combine(last.date(), clock)
-        last = at + timedelta(days=1) if last - at > HALF_DAY else at
-        lines.append((last, round_, event))
+    day = datetime.combine(run.date, datetime.min.time())
+    lines = [
+        (day + timedelta(days=m.days, seconds=m.clock), m.event.round, m.event.name)
+        for m in reversed(run.moments)
+    ]
     windows = {}
     for end, round_, event in lines:
         fan_outs = [
@@ -470,36 +430,26 @@ def _windows(heading: str, body: str) -> dict[str, tuple[datetime, datetime]]:
 def _round_records(path: Path) -> list[Record]:
     """Return a status log's tokens per run, round and role, with each round's window.
 
-    D1's tail names a record's executor, model and effort, else each is a gap.
+    A line's executor, model and effort, else each is a gap; a refused log has none.
     """
-    text = path.read_text(encoding="utf-8", errors="replace")
-    parts = re.split(r"^(## Run\b.*)$", text, flags=re.MULTILINE)[1:]
     records: list[Record] = []
-    for heading, body in zip(parts[::2], parts[1::2], strict=True):
-        numbered = re.match(r"## Run (\d+)", heading)
-        run = int(numbered[1]) if numbered else None
-        windows = _windows(heading, body)
-        for _, round_, event, detail in _ROUND_EVENT.findall(body):
-            tail = _TAIL.search(detail)
-            # `default` is no name known
-            names = (
-                [n if n != "default" else None for n in tail.groups()]
-                if tail
-                else [None] * 3
-            )
+    for run in _dated(path) or []:
+        windows = _windows(run)
+        for moment in run.moments:
+            event = moment.event
+            tokens, names = _role_tokens(event)
             records += [
                 {
-                    "run": run,
-                    "round": int(round_),
+                    "run": run.number,
+                    "round": event.round,
                     "role": role,
                     **dict(zip(("executor", "model", "effort"), names, strict=True)),
-                    "tokens": tokens,
+                    "tokens": figure,
                     "sessions": None,
                     "source": "status-log",
-                    "window": windows.get(round_),
+                    "window": windows.get(event.round),
                 }
-                for role, tokens in _role_tokens(detail)
-                if event == "verdicts"
+                for role, figure in tokens
             ]
     return records
 
@@ -644,24 +594,35 @@ def _filled(
 
 
 def _status_log(path: Path) -> Record:
-    """Return what a change's status log holds, every field a gap with no file."""
-    if not path.is_file():
+    """Return what a change's status log holds, every field a gap with no log read.
+
+    A run's seconds run from its oldest event to its newest, by their days.
+    """
+    runs = _dated(path)
+    if runs is None:
         return dict.fromkeys(("engine", "duration", "tokens", "capped", "to_backlog"))
-    text = path.read_text(encoding="utf-8", errors="replace")
-    runs = re.split(r"^## Run\b.*$", text, flags=re.MULTILINE)[1:]
-    events = [(name, detail) for *_, name, detail in _EVENT.findall(text)]
+    events = [moment.event for run in runs for moment in run.moments]
 
     def details(name: str, pattern: str) -> list[str]:
-        found = (re.search(pattern, d) for event, d in events if event == name)
+        found = (re.search(pattern, e.detail) for e in events if e.name == name)
         return [match.group(1) for match in found if match]
 
     engines = details("start", r"\bengine:? (\w[\w-]*)")
-    verdicts = [detail for event, detail in events if event == "verdicts"]
-    tokens = (figure for detail in verdicts for _, figure in _role_tokens(detail))
+    tokens = (figure for event in events for _, figure in _role_tokens(event)[0])
     cards = details("done", r"\b(\d+) cards? to (?:backlog|debt)")
+    spans = (
+        max(
+            0,
+            run.moments[0].days * DAY_SECONDS
+            + run.moments[0].clock
+            - run.moments[-1].clock,
+        )
+        for run in runs
+        if run.moments
+    )
     return {
         "engine": engines[0] if engines else None,
-        "duration": _held(_run_seconds(run) for run in runs),
+        "duration": _held(spans),
         "tokens": _held(tokens),
         "capped": int(bool(details("halt", r"\b(cap)\b"))),
         "to_backlog": _held(map(int, cards)),
@@ -793,22 +754,30 @@ def _station_logs(repo: Path, change: str, station: str) -> list[Path]:
     return [path for paths in found for path in sorted(paths) if path.is_file()]
 
 
+def _spawns(log: Path, change: str) -> list[str]:
+    """Return the detail of each spawn event of the change in a run log.
+
+    e.g. `10:00:06 · 0050-x · spawn — build · phase 1` → "build · phase 1"; a station
+    counts when its name opens the detail, then ` ·` or nothing.
+    """
+    return [
+        event.detail
+        for event in mflib.runlog.events(log)
+        if event.who == change and event.name == "spawn"
+    ]
+
+
 def _cost_logs(repo: Path, change: str) -> Record:
     """Return a change's cost, turns, tokens and seconds per station, over every run.
 
     Why: 0076-context-cost design D1;
     0096-codex-ready design D6; 0100-worker-diet design D12.
     """
-    runs = mflib.layout.runs_dir(repo)
-    spawn = re.compile(
-        rf"^\d\d:\d\d:\d\d · {re.escape(change)} · spawn — ({'|'.join(STATIONS)})"
-        r"(?: ·|$)",
-        re.MULTILINE,
-    )
     spawns = Counter(
-        found
-        for log in runs.glob("*.md")
-        for found in spawn.findall(log.read_text(encoding="utf-8", errors="replace"))
+        station
+        for log in mflib.runlog.logs(mflib.layout.runs_dir(repo))
+        for detail in _spawns(log, change)
+        if (station := detail.partition(" ·")[0]) in STATIONS
     )
     record: Record = {}
     for station in STATIONS:
@@ -831,24 +800,17 @@ def _phases(repo: Path, change: str) -> list[Record]:
     Why: 0148-run-fields design D5.
     """
     moved = _moved(repo, change)
-    spawn = re.compile(
-        rf"^\d\d:\d\d:\d\d · {re.escape(change)} · spawn — build"
-        r"(?: · (phase \d+|close|repair))?(?: · |$)",
-        re.MULTILINE,
-    )
+    runs = mflib.layout.runs_dir(repo)
+    listed = mflib.runlog.logs(runs)
     named: dict[str, list[str]] = {}
     rows: list[Record] = []
     for path in _station_logs(repo, change, "build"):
         before, _, after = path.name.removesuffix(".log").rpartition("build")
         stamp = before.removesuffix("-") if moved else path.parent.name
         if stamp not in named:
-            run = mflib.layout.runs_dir(repo) / f"{stamp}.md"
-            text = (
-                run.read_text(encoding="utf-8", errors="replace")
-                if run.is_file()
-                else ""
-            )
-            named[stamp] = spawn.findall(text)
+            run = runs / f"{stamp}.md"
+            builds = map(_BUILD.match, _spawns(run, change) if run in listed else [])
+            named[stamp] = [found[1] or "" for found in builds if found]
         count = after.removeprefix("-")
         ordinal = int(count) if count.isdecimal() else 1
         held = named[stamp]
@@ -1408,28 +1370,22 @@ def _plan_rows(spans: Sequence[Record], queued: Sequence[Record]) -> list[Record
 def _marks(repos: Sequence[Path], queued: Sequence[Record]) -> list[Record]:
     """Return the marks, oldest first: a queued id's call, a run-log line of a change.
 
-    A `removed` line is a mark with no change. Why: 0115-plan-metrics design D7.
+    A `removed` line is a mark with no change. Why: 0115-plan-metrics design D7;
+    0165-review-metrics design D5.
     """
     marks = [{"time": q["time"], "repo": q["repo"], "change": q["id"]} for q in queued]
     for repo in repos:
-        for log in sorted(mflib.layout.runs_dir(repo).glob("*.md")):
-            last, days = datetime.min, timedelta(0)
-            try:
-                text = log.read_text(encoding="utf-8", errors="replace")
-            except OSError:
-                continue
-            for clock, name, event in _MARK.findall(text):
-                try:
-                    at = datetime.strptime(f"{log.stem[:8]} {clock}", "%Y%m%d %H:%M:%S")
-                except ValueError:
-                    continue
-                if last - (at + days) > HALF_DAY:
-                    days += timedelta(days=1)
-                last = at + days
-                if _CHANGE_ID.fullmatch(name):
-                    change = None if event == "removed" else name
+        for log in mflib.runlog.logs(mflib.layout.runs_dir(repo)):
+            lines = [event.line for event in mflib.runlog.events(log)]
+            for event, seconds in mflib.runlog.timed(log.stem, lines):
+                if _CHANGE_ID.fullmatch(event.who):
+                    change = None if event.name == "removed" else event.who
                     marks.append(
-                        {"time": _utc(last), "repo": repo.name, "change": change}
+                        {
+                            "time": datetime.fromtimestamp(seconds, UTC),
+                            "repo": repo.name,
+                            "change": change,
+                        }
                     )
     return sorted(marks, key=lambda mark: mark["time"])
 
@@ -1508,10 +1464,10 @@ def _converge_workers(repo: Path, change: str) -> list[Record]:
     Why: 0100-worker-diet design D12;
     0108-converge-script design D10.
     """
-    status = _file(repo, change, "status_log.md")
+    status = _file(repo, change, mflib.layout.STATUS_LOG)
     windows = {
         (record["run"], record["round"], record["window"])
-        for record in (_round_records(status) if status.is_file() else [])
+        for record in _round_records(status)
         if record["window"]
     }
 
@@ -1668,33 +1624,50 @@ def _findings(repo: Path) -> Path:
     return mflib.layout.run_dir(repo) / "findings"
 
 
+def _old(repo: Path, change: str, name: str) -> list[Path]:
+    """Return the old paths of a change's file: its folder's old name, then `findings/`.
+
+    e.g. "0001-x", "conformance.md" → `changes/0001-x/review.md`, then
+    `findings/0001-x_review.md`
+    """
+    run = mflib.layout.run_dir(repo)
+    return [run / path for path in mflib.eras.old_names(change, name)]
+
+
 def _moved(repo: Path, change: str) -> bool:
     """Return whether the change's folder holds its files: it wins over the old ones.
 
     Why: 0080-minions-layout design D5.
     """
     folder = mflib.layout.change_dir(repo, change)
-    return any((folder / name).is_file() for name in FILES)
+    names = (*map(mflib.layout.findings_name, ROLES), mflib.layout.STATUS_LOG)
+    old = (path for name in names for path in _old(repo, change, name))
+    held = [*(folder / name for name in names), *(p for p in old if p.parent == folder)]
+    return any(path.is_file() for path in held)
 
 
 def _file(repo: Path, change: str, name: str) -> Path:
     """Return a change's file by its name in the change's folder, or its old path.
 
-    e.g. "review.md" → `changes/0001-x/review.md`, or `findings/0001-x_review.md`
+    e.g. "status_log.md" → `changes/0001-x/status_log.md`, or
+    `findings/0001-x_status_log.md`
     """
     if _moved(repo, change):
         return mflib.layout.change_dir(repo, change) / name
     return _findings(repo) / f"{change}_{name}"
 
 
-def _checker(repo: Path, change: str, role: str, old: str) -> Path:
+def _checker(repo: Path, change: str, role: str) -> Path:
     """Return a checker's findings file, by its name when it stands, else its old one.
 
-    e.g. ("0001-x", "conformance", "review") → `changes/0001-x/review.md` with no
-    `conformance.md`
+    e.g. ("0001-x", "conformance") → `changes/0001-x/review.md` with no `conformance.md`
     """
-    named = _file(repo, change, f"{role}.md")
-    return named if named.is_file() else _file(repo, change, f"{old}.md")
+    name = mflib.layout.findings_name(role)
+    named = _file(repo, change, name)
+    if named.is_file():
+        return named
+    old = _old(repo, change, name)
+    return old[0] if _moved(repo, change) else old[-1]
 
 
 def _changes(repo: Path) -> set[str]:
@@ -1703,13 +1676,11 @@ def _changes(repo: Path) -> set[str]:
     folders = changes.iterdir() if changes.is_dir() else ()
     moved = {path.name for path in folders if _moved(repo, path.name)}
     names = (path.name for path in _findings(repo).glob("*.md"))
-    return moved | {found[1] for name in names if (found := OLD_FILES.fullmatch(name))}
+    return moved | {found for name in names if (found := mflib.eras.old_change(name))}
 
 
 def _round_one(log: Path, role: str) -> str | None:
     """Return the executor a role's round 1 `verdicts` line names, its oldest run's."""
-    if not log.is_file():
-        return None
     named = [
         record
         for record in _round_records(log)
@@ -1759,16 +1730,16 @@ def _shadows(repo: Path, change: str) -> list[Record]:
     Why: 0097-cross-model design D12.
     """
     found: list[Record] = []
-    for role, (_, old, _) in CHECKED.items():
-        shade = _file(repo, change, f"shadow-{role}.md")
-        primary = _checker(repo, change, role, old)
-        if not shade.is_file() or not primary.is_file():
+    for role in CHECKED:
+        shade = _file(repo, change, mflib.layout.shadow_name(role))
+        primary = _checker(repo, change, role)
+        try:
+            held, cast = (mflib.findings.read(path) for path in (primary, shade))
+        except OSError:
+            continue
+        if held is None or cast is None:
             continue
         tools = _overlap()
-        held, cast = (
-            path.read_text(encoding="utf-8", errors="replace")
-            for path in (primary, shade)
-        )
         first = [card for card in tools["cards"](held) if tools["first_round"](card)]
         counts = tools["overlap"](first, tools["cards"](cast), tools["ROLES"][role])
         executors = {
@@ -1785,13 +1756,13 @@ def read_change(repo: Path, change: str) -> Record:
     Why: 0095-converge-roles design D4;
     0097-cross-model design D12.
     """
-    log = _file(repo, change, "status_log.md")
+    log = _file(repo, change, mflib.layout.STATUS_LOG)
     status = _status_log(log)
     files: list[Record] = []
     roles: list[Record] = []
-    for role, (blocking, old, _) in CHECKED.items():
-        path = _checker(repo, change, role, old)
-        if found := _findings_file(path, blocking):
+    for role, (blocking, _, _) in CHECKED.items():
+        path = _checker(repo, change, role)
+        if found := _findings_file(path, role, blocking):
             files.append(found)
             roles.append(_role(found, path.stem, log, status))
     fronts = [found["front"] for found in files]
@@ -1844,7 +1815,7 @@ def round_data(repo: Path) -> list[Record]:
     logs = {
         change: _round_records(path)
         for change in sorted(_changes(repo))
-        if (path := _file(repo, change, "status_log.md")).is_file()
+        if (path := _file(repo, change, mflib.layout.STATUS_LOG)).is_file()
     }
     windows = {
         change: [r["window"] for r in records if r["window"]]

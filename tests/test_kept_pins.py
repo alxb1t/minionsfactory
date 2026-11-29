@@ -2277,13 +2277,16 @@ def _viewer_lists(p: Path) -> list[Path]:
 
 
 def _metrics_lists(p: Path) -> list[Path]:
-    """Return the repos the metrics script's `_recorded_repos` reads."""
+    """Return the repos the metrics script's `settings` reads from the record."""
     spec = importlib.util.spec_from_file_location("review_metrics_pins", _METRICS)
     assert spec is not None
     assert spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return list(module._recorded_repos())
+    try:
+        return list(module.settings(None, [], p / "page.html")[0])
+    except module.CannotRun:
+        return []
 
 
 @pytest.mark.parametrize("reader", [_metrics_lists])
@@ -2294,7 +2297,7 @@ def test_write_the_readers_of_repos_take_a_list_with_a_bad_byte(
     _kept()
     layout.repos_file().write_bytes(b"\xff\xfe\n" + f"{p}\n".encode())
 
-    assert reader(p) == [p.resolve()]
+    assert reader(p) == []
 
 
 @pytest.mark.parametrize("reader", [_metrics_lists])

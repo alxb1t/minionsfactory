@@ -14,7 +14,7 @@ from types import ModuleType
 from typing import Any, cast
 
 import pytest
-from mflib import layout, prices
+from mflib import kept, layout, prices
 
 _REPO = Path(__file__).resolve().parent.parent
 _SCRIPT = _REPO / "skills" / "mf-review-metrics" / "scripts" / "review_metrics.py"
@@ -129,6 +129,53 @@ def test_every_repo_a_run_started_in(tmp_path: Path) -> None:
     config.write_text('out = "page.html"\n', encoding="utf-8")
     repos, _ = review_metrics.settings(config, [], None)
     assert repos == [named.resolve(), started.resolve()]
+
+
+def _plant_record(tmp_path: Path, kind: str) -> None:
+    """Write the record of repos as `kind` says: a link, a NUL line or one too long."""
+    record = layout.repos_file()
+    record.parent.mkdir()
+    if kind == "link":
+        target = tmp_path / "target"
+        target.write_text(f"{tmp_path}\n", encoding="utf-8")
+        record.symlink_to(target)
+    elif kind == "nul":
+        record.write_text(f"{tmp_path}\n\x00\n", encoding="utf-8")
+    elif kind == "bound":
+        record.write_text("x" * (kept.REPOS_BOUND + 1), encoding="utf-8")
+
+
+@pytest.mark.parametrize("kind", ["link", "nul", "bound"])
+def test_a_record_the_home_refuses_is_one_line_on_stderr_and_names_no_repo(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], kind: str
+) -> None:
+    named = tmp_path / "named"
+    (named / ".minions").mkdir(parents=True)
+    config = tmp_path / "config.toml"
+    config.write_text('repos = ["named"]\nout = "page.html"\n', encoding="utf-8")
+    _plant_record(tmp_path, kind)
+
+    repos, _ = review_metrics.settings(config, [], None)
+
+    assert repos == [named.resolve()]
+    shown = capsys.readouterr().err.splitlines()
+    assert len(shown) == 1
+    assert shown[0].startswith("review-metrics: ")
+    assert "cannot be read" in shown[0]
+
+
+def test_a_missing_record_says_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    named = tmp_path / "named"
+    (named / ".minions").mkdir(parents=True)
+    config = tmp_path / "config.toml"
+    config.write_text('repos = ["named"]\nout = "page.html"\n', encoding="utf-8")
+
+    repos, _ = review_metrics.settings(config, [], None)
+
+    assert repos == [named.resolve()]
+    assert capsys.readouterr().err == ""
 
 
 def test_the_config_and_the_record_stand_at_their_spelled_paths(
@@ -404,10 +451,9 @@ def test_tokens_are_read_per_role(
     rows = review_metrics.round_data(tmp_path)
     figures = [(r["run"], r["round"], r["role"], r["tokens"]) for r in rows]
     # Each role's figure is its own, under either era's name; a line naming both
-    # roles and one figure is recorded under `both`, credited to neither.
+    # roles and one figure is recorded under `both`, credited to neither. A line of
+    # today's roles with no `open_blocking` is the home's no `verdicts` line.
     assert figures == [
-        (2, 6, "adversarial", None),
-        (2, 6, "conformance", 11),
         (2, 5, "both", 5000),
         (2, 4, "review", 97960),
         (2, 4, "security", None),
@@ -421,16 +467,106 @@ def test_tokens_are_read_per_role(
         (1, 1, "security", 41346),
     ]
     # D1's tail names the executor, model and effort; `default` is a gap.
-    named = [(r["executor"], r["model"], r["effort"]) for r in rows[3:5]]
+    named = [(r["executor"], r["model"], r["effort"]) for r in rows[1:3]]
     assert named == [("claude", "opus", "high"), ("codex", None, None)]
     assert {(r["sessions"], r["source"]) for r in rows} == {(None, "status-log")}
     # The chart's tokens are the change's sum, each figure once.
-    assert _record(tmp_path, "0040-roles")[
-        "tokens"
-    ] == 11 + 5000 + 97960 + 15 + 115000 + (128126 + 115356 + 45426 + 41346)
+    assert _record(tmp_path, "0040-roles")["tokens"] == 5000 + 97960 + 15 + 115000 + (
+        128126 + 115356 + 45426 + 41346
+    )
     # With no `$TZ`, a window is the system's local time in UTC.
     local = review_metrics.datetime(2026, 11, 1, 0, 0, 30)
     assert review_metrics._utc(local) == local.astimezone(review_metrics.UTC)
+
+
+_STATUS = """# 0001-x — converge status
+
+## Run 1 — 2026-11-05 10:00
+10:20:00 · round 1 · halt — cap reached
+10:10:00 · round 1 · verdicts — conformance clean · open_blocking 0 · \
+executor codex · model m · effort low · tokens 7
+10:00:00 · round 1 · start — base a · head b · engine x
+"""
+_GAPS = dict.fromkeys(("engine", "duration", "tokens", "capped", "to_backlog"))
+
+
+def _status_fields(record: dict[str, object]) -> dict[str, object]:
+    return {key: record[key] for key in _GAPS}
+
+
+@pytest.mark.parametrize("kind", ["link", "folder"])
+def test_a_status_log_the_home_refuses_is_a_gap(tmp_path: Path, kind: str) -> None:
+    _findings(tmp_path, "0001-x_conformance.md", _front())
+    log = tmp_path / ".minions" / "changes" / "0001-x" / "status_log.md"
+    real = tmp_path / "real.md"
+    real.write_text(_STATUS, encoding="utf-8")
+    if kind == "link":
+        log.symlink_to(real)
+    else:
+        log.mkdir()
+
+    record = _record(tmp_path, "0001-x")
+
+    assert _status_fields(record) == _GAPS
+    roles = cast(list[dict[str, object]], record["roles"])
+    assert [(role["role"], role["executor"]) for role in roles] == [
+        ("conformance", None)
+    ]
+    assert review_metrics.round_data(tmp_path) == []
+
+
+def test_the_same_status_log_as_a_file_is_read(tmp_path: Path) -> None:
+    _findings(tmp_path, "0001-x_conformance.md", _front())
+    _findings(tmp_path, "0001-x_status_log.md", _STATUS)
+
+    record = _record(tmp_path, "0001-x")
+
+    assert _status_fields(record) == {
+        "engine": "x",
+        "duration": 1200,
+        "tokens": 7,
+        "capped": 1,
+        "to_backlog": None,
+    }
+    roles = cast(list[dict[str, object]], record["roles"])
+    assert [role["executor"] for role in roles] == ["codex"]
+    assert [row["tokens"] for row in review_metrics.round_data(tmp_path)] == [7]
+
+
+def test_an_event_of_no_round_counts_for_nothing(tmp_path: Path) -> None:
+    log = """# 0001-x — converge status
+
+## Run 1 — 2026-11-05 10:00
+10:50:00 · done — 4 cards to debt
+10:40:00 · halt — cap reached
+10:30:00 · verdicts — conformance clean · open_blocking 0 · tokens 9
+10:10:00 · round 1 · start — engine x
+10:00:00 · start — engine early
+"""
+    _findings(tmp_path, "0001-x_status_log.md", log)
+
+    assert _status_fields(_record(tmp_path, "0001-x")) == {
+        "engine": "x",
+        "duration": 0,
+        "tokens": None,
+        "capped": 0,
+        "to_backlog": None,
+    }
+    assert review_metrics.round_data(tmp_path) == []
+
+
+def test_a_run_whose_newest_event_is_seconds_before_its_oldest_has_no_negative_duration(
+    tmp_path: Path,
+) -> None:
+    log = """# 0001-x — converge status
+
+## Run 1 — 2026-11-05 10:00
+10:00:07 · round 1 · halt — cap
+10:00:17 · round 1 · start — engine x
+"""
+    _findings(tmp_path, "0001-x_status_log.md", log)
+
+    assert _status_fields(_record(tmp_path, "0001-x"))["duration"] == 0
 
 
 def _session(root: Path, name: str, meta: object, *lines: object) -> None:
@@ -542,7 +678,8 @@ def test_codex_sessions_fill_the_rounds(
     ):
         meta = _meta(f"2026-11-05T{started}Z", "/w", url, "/root/security_r", parent)
         _session(tmp_path, f"{name}.jsonl", meta, *_worked("g6", "low", total))
-    # A worker of the new era is matched by its name as written.
+    # A worker of the new era fills no round: its `verdicts` line has no
+    # `open_blocking`, so the home reads no record for it.
     adversarial = _meta("2026-11-05T09:42:00Z", "/w", url, "/root/adversarial_r3", "R")
     _session(tmp_path, "o-adversarial.jsonl", adversarial, *_worked("g7", "low", 80))
     reviewer = _meta("2026-11-05T09:05:00Z", "/x", other, "/root/review_round1")
@@ -578,20 +715,6 @@ def test_codex_sessions_fill_the_rounds(
         r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d", data["generated"]
     )
     assert data["records"] == [
-        {
-            "repo": "repo",
-            "change": "0001-x",
-            "run": 1,
-            "round": 3,
-            "role": "adversarial",
-            "executor": "codex",
-            "model": "g7",
-            "effort": "low",
-            "tokens": 80,
-            "sessions": 1,
-            "source": "codex-session",
-            "dollars": None,
-        },
         {
             "repo": "repo",
             "change": "0001-x",
@@ -714,7 +837,7 @@ def test_run_logs_give_cost_turns_and_tokens_per_station(
     _worker_log(tmp_path, "0050-x", conformance, spawn("gpt-5.5"), turn)
     _run_log(
         tmp_path,
-        "A.md",
+        "20261105-100000.md",
         "10:00:00 · 0050-x · spawn — converge · model default",
         "10:05:00 · 0050-x · finish — converge · exit 0 · 300s",
         "10:06:00 · 0050-x · spawn — converge · model default · effort high",
@@ -726,7 +849,11 @@ def test_run_logs_give_cost_turns_and_tokens_per_station(
     one = _result(0.25, 1, 1000, m=dict.fromkeys(review_metrics.TOKENS, 1))
     _worker_log(tmp_path, "0050-x", "B-converge.log", one)
     _worker_log(tmp_path, "0050-x", "B-release.log", "codex: a text log")
-    _run_log(tmp_path, "B.md", "11:00:00 · 0050-x · spawn — converge · model m")
+    _run_log(
+        tmp_path,
+        "20261105-110000.md",
+        "11:00:00 · 0050-x · spawn — converge · model m",
+    )
     # The cut and the supervisor are stations; a log's first turn ends its cell.
     # Why: 0100-worker-diet design D12.
     context = {
@@ -782,9 +909,10 @@ def test_run_logs_give_cost_turns_and_tokens_per_station(
     timed_out = tmp_path / "timed-out"
     _findings(timed_out, "0052-z_review.md", _front())
     _worker_log(timed_out, "0052-z", "A-converge.log", {"type": "assistant"})
-    _run_log(timed_out, "A.md", "10:00:00 · 0052-z · spawn — converge · model m")
+    first_run, second_run = "20261105-100000.md", "20261105-110000.md"
+    _run_log(timed_out, first_run, "10:00:00 · 0052-z · spawn — converge · model m")
     _worker_log(timed_out, "0052-z", "B-converge.log", one)
-    _run_log(timed_out, "B.md", "11:00:00 · 0052-z · spawn — converge · model m")
+    _run_log(timed_out, second_run, "11:00:00 · 0052-z · spawn — converge · model m")
     _, rows = review_metrics.cost_table([_record(timed_out, "0052-z")])
     assert rows[0][2] == "$0.25 · 1 turns · 4 tokens · 1 s · 1 of 2"
 
@@ -819,19 +947,19 @@ def _built(root: Path) -> None:
     one = _result(0.5, 3, 60000, m={"inputTokens": 10, "outputTokens": 20})
     two = _result(1.25, 4, 30000, m={"inputTokens": 100})
     opening = {"type": "assistant", "message": {"usage": {"input_tokens": 7}}}
-    _worker_log(root, "0050-x", "A-build.log", opening, one)
-    _worker_log(root, "0050-x", "A-build-2.log", two)
-    _worker_log(root, "0050-x", "A-build-3.log", two)
-    _worker_log(root, "0050-x", "B-build.log", one)
-    _worker_log(root, "0050-x", "C-build.log", "codex: a text log")
+    _worker_log(root, "0050-x", "20261105-100000-build.log", opening, one)
+    _worker_log(root, "0050-x", "20261105-100000-build-2.log", two)
+    _worker_log(root, "0050-x", "20261105-100000-build-3.log", two)
+    _worker_log(root, "0050-x", "20261105-110000-build.log", one)
+    _worker_log(root, "0050-x", "20261105-120000-build.log", "codex: a text log")
     _run_log(
         root,
-        "A.md",
+        "20261105-100000.md",
         "10:00:00 · 0050-x · spawn — build · phase 1 · model m · load 0.5",
         "10:01:00 · 0050-xy · spawn — build · phase 9 · model m",
         "10:05:00 · 0050-x · spawn — build · close · model m",
     )
-    _run_log(root, "B.md", "11:00:00 · 0050-x · spawn — build · model m")
+    _run_log(root, "20261105-110000.md", "11:00:00 · 0050-x · spawn — build · model m")
 
 
 def test_build_cost_is_booked_by_phase(tmp_path: Path) -> None:
@@ -857,11 +985,12 @@ def test_build_cost_is_booked_by_phase(tmp_path: Path) -> None:
     # A change no run has moved keeps its logs in the stamp's folder.
     old = tmp_path / "old"
     _log(old / ".minions" / "findings" / "0060-y_review.md", _front())
-    _log(old / ".minions" / "runs" / "A" / "0060-y_build.log", _result(2.0, 1, 1000))
-    _log(old / ".minions" / "runs" / "A" / "0060-y_build-2.log", _result(3.0, 1, 1000))
+    stamped = old / ".minions" / "runs" / "20261105-100000"
+    _log(stamped / "0060-y_build.log", _result(2.0, 1, 1000))
+    _log(stamped / "0060-y_build-2.log", _result(3.0, 1, 1000))
     _run_log(
         old,
-        "A.md",
+        "20261105-100000.md",
         "10:00:00 · 0060-y · spawn — build · phase 4 · model m",
         "10:01:00 · 0060-y · spawn — build · repair · model m",
     )
@@ -879,6 +1008,32 @@ def test_build_cost_is_booked_by_phase(tmp_path: Path) -> None:
     assert review_metrics.main(args) == 0
     data = json.loads(out.with_name("review-metrics.json").read_text())
     assert data["phases"] == json.loads(json.dumps(rows))
+
+
+def test_a_run_log_that_is_a_folder_is_passed_by(tmp_path: Path) -> None:
+    _built(tmp_path)
+    run = tmp_path / ".minions" / "runs" / "20261105-100000.md"
+    run.unlink()
+    run.mkdir()
+
+    assert [row["phase"] for row in _phase_rows(tmp_path, "0050-x")] == [None] * 5
+    assert _record(tmp_path, "0050-x")["spawns_build"] == 1
+
+
+def test_a_run_log_that_is_no_stamp_adds_no_spawn(tmp_path: Path) -> None:
+    _built(tmp_path)
+    before = _record(tmp_path, "0050-x")
+    _run_log(
+        tmp_path,
+        "notes.md",
+        "10:00:20 · 0050-x · spawn — build · model m",
+        "10:00:30 · 0050-x · spawn — build · phase 2 · model m",
+    )
+
+    after = _record(tmp_path, "0050-x")
+
+    assert after["spawns_build"] == before["spawns_build"]
+    assert after["phases"] == before["phases"]
 
 
 def test_the_phase_table_has_a_row_per_build_log(tmp_path: Path) -> None:
@@ -1144,13 +1299,15 @@ def test_workers_are_priced_per_round_and_role(tmp_path: Path) -> None:
     keys = ("role", "round", "run", "model", "tokens", "first", "source")
     shown = [tuple(w[k] for k in keys) for w in data["workers"]]
     # A subagent's tokens are a gap: its events hold no final output count, and
-    # its Agent result only its last turn's.
+    # its Agent result only its last turn's. A `verdicts` line with no
+    # `open_blocking` is the home's no line, so no round has a window and no
+    # worker a run.
     assert shown == [
-        ("conformance", 1, 1, sonnet, None, 1310, "subagent"),
-        ("adversarial", 1, 1, opus, None, 1_000_000, "subagent"),
+        ("conformance", 1, None, sonnet, None, 1310, "subagent"),
+        ("adversarial", 1, None, opus, None, 1_000_000, "subagent"),
         ("fix", 1, None, "claude-haiku-5-5", None, 7, "subagent"),
         (None, None, None, sonnet, None, 1, "subagent"),
-        ("conformance", 1, 2, sonnet, None, 3, "subagent"),
+        ("conformance", 1, None, sonnet, None, 3, "subagent"),
         ("conformance", None, None, "gpt-6.1-sol", 1100, 1000, "mailbox"),
         ("adversarial", None, None, sonnet, 3399, 14, "mailbox"),
         ("shadow-adversarial", None, None, sonnet, None, 14, "mailbox"),
@@ -1162,13 +1319,9 @@ def test_workers_are_priced_per_round_and_role(tmp_path: Path) -> None:
     assert dollars == [pytest.approx(d) if d else d for d in expected]
     assert {w["repo"] for w in data["workers"]} == {"repo"}
     assert {w["change"] for w in data["workers"]} == {"0001-x"}
-    # Each round and role's record holds its workers' dollars: here a gap each.
+    # Each round and role's record holds its workers' dollars: here no record.
     held = [(r["run"], r["role"], r["dollars"]) for r in data["records"]]
-    assert held == [
-        (2, "conformance", None),
-        (1, "adversarial", None),
-        (1, "conformance", None),
-    ]
+    assert held == []
     assert {s["station"]: s["first"] for s in data["stations"]} == {
         "converge": 20002,
         "converge-conformance": 1000,
@@ -1266,6 +1419,34 @@ def _blocker(card: str, affects: str, *fields: str) -> str:
     return "\n".join(lines) + "\n\n"
 
 
+@pytest.mark.parametrize("kind", ["folder", "link"])
+def test_a_findings_file_the_home_refuses_is_a_gap(tmp_path: Path, kind: str) -> None:
+    _findings(tmp_path, "0001-x_adversarial.md", _front())
+    folder = tmp_path / ".minions" / "changes" / "0001-x"
+    real = tmp_path / "real.md"
+    real.write_text(_front() + _card(1, "nit"), encoding="utf-8")
+    if kind == "folder":
+        (folder / "review.md").mkdir()
+    else:
+        (folder / "conformance.md").symlink_to(real)
+
+    record = _record(tmp_path, "0001-x")
+
+    assert [role["role"] for role in cast(list[Any], record["roles"])] == [
+        "adversarial"
+    ]
+
+
+def test_a_shadow_file_that_is_a_link_gives_its_role_no_shadow(tmp_path: Path) -> None:
+    _findings(tmp_path, "0001-x_conformance.md", _front() + _card(1, "nit"))
+    real = tmp_path / "real.md"
+    real.write_text(_front("changes-requested") + _card(1, "nit"), encoding="utf-8")
+    folder = tmp_path / ".minions" / "changes" / "0001-x"
+    (folder / "shadow-conformance.md").symlink_to(real)
+
+    assert _record(tmp_path, "0001-x")["shadow"] == []
+
+
 def test_the_cross_model_numbers(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -1304,7 +1485,7 @@ def test_the_cross_model_numbers(
     _worker_log(repo, "0010-a", "A-converge-conformance.log", spawn, turn)
     _run_log(
         repo,
-        "A.md",
+        "20261108-100000.md",
         "10:00:00 · 0010-a · spawn — converge · model m",
         "10:01:00 · 0010-a · spawn — converge-conformance · model gpt-6.1-sol",
     )
@@ -1486,10 +1667,9 @@ def test_both_layouts_are_read(tmp_path: Path) -> None:
         "0004-d": ("2026-01-04", None),
     }
     rounds = review_metrics.round_data(moved) + review_metrics.round_data(unmoved)
-    assert sorted({row["change"] for row in rounds}) == ["0001-a", "0002-b", "0004-d"]
-    assert {row["role"] for row in rounds if row["change"] == "0004-d"} == {
-        "conformance"
-    }
+    # 0004-d's line has no `open_blocking`: the home reads no `verdicts` in it.
+    assert sorted({row["change"] for row in rounds}) == ["0001-a", "0002-b"]
+    assert {row["role"] for row in rounds if row["change"] == "0004-d"} == set()
     assert sorted(tmp_path.rglob("*")) == before
 
 
@@ -2036,11 +2216,15 @@ def test_operator_work_is_booked_to_the_nearest_mark(
     (repo / ".minions" / "runs" / "20261105-120000.md").mkdir()
     # A log whose name is no stamp has no date, so no mark.
     _run_log(repo, "notes.md", "10:00:20 · 0006-q · spawn — build · model m")
+    _cut_log(repo, "0001-x", 30)
+    late = "2026-11-06T13:00:30Z"
     _written(
         tmp_path / "sessions",
         "s1",
         _used("mA", 0, 1),
         _plan_call("t1", 1),
+        _cut("tq", 2, "/b/x.md"),
+        _queue_answer("tq", "0001-x"),
         _used("mB", 2, 100),
         _write("t2", 3, "/b/x.md"),
         _used("mC", 5, 2),
@@ -2048,29 +2232,23 @@ def test_operator_work_is_booked_to_the_nearest_mark(
         _used("mD", 20, 4),
         _used("mE", 50, 8),
         _line("assistant", "2026-11-06T00:00:20Z", id="mF", usage={"input_tokens": 32}),
+        _line("assistant", late, id="mG", usage={"input_tokens": 64}),
+        _line(
+            "assistant", "2026-11-07T00:30:30Z", id="mH", usage={"input_tokens": 128}
+        ),
     )
     _subagent(tmp_path / "sessions", "s1", "a", "tL", _used("a1", 55, 16))
-    sessions = review_metrics._sessions([tmp_path / "sessions"], set())
-    spans = review_metrics._spans(sessions)
-    queued = [{"chain": 0, "id": "0001-x", "repo": "repo", "time": _when(2)}]
 
-    marks = review_metrics._marks([repo], queued)
+    booked = review_metrics.booked([repo], [tmp_path / "sessions"])
 
-    assert [(m["change"], m["time"]) for m in marks] == [
-        ("0001-x", _when(2)),
-        ("0002-y", _when(10)),
-        (None, _when(40)),
-        ("0004-w", datetime(2026, 11, 5, 23, 59, 50, tzinfo=UTC)),
-        ("0005-v", datetime(2026, 11, 6, 0, 0, 10, tzinfo=UTC)),
-        ("0007-t", datetime(2026, 11, 6, 13, 0, 0, tzinfo=UTC)),
-        ("0008-s", datetime(2026, 11, 7, 0, 30, 0, tzinfo=UTC)),
-    ]
-    rows = review_metrics._operator(sessions, spans, marks)
-    assert [(r["repo"], r["change"], r["station"], r["tokens"]) for r in rows] == [
-        (None, None, "operator", 9),
-        ("repo", "0001-x", "operator", 18),
-        ("repo", "0002-y", "operator", 4),
-        ("repo", "0005-v", "operator", 32),
+    rows = [row for row in booked if row["station"] == "operator"]
+    assert [(r["repo"], r["change"], r["tokens"]) for r in rows] == [
+        (None, None, 9),
+        ("repo", "0001-x", 18),
+        ("repo", "0002-y", 4),
+        ("repo", "0005-v", 32),
+        ("repo", "0007-t", 64),
+        ("repo", "0008-s", 128),
     ]
     assert all(r["seconds"] is None for r in rows)
 
@@ -2100,11 +2278,10 @@ def test_operator_work_is_booked_to_the_nearest_mark(
     for n, (session, cwd) in enumerate(heads.items()):
         head = {"type": "user", "timestamp": _at(0)} | ({"cwd": cwd} if cwd else {})
         status = _tool("t1", _at(31), "Bash", command="conduct.py status")
-        _written(folder, session, head, status, _used(f"m{n}", 30, 2**n))
-    both = review_metrics._marks([repo, other], queued)
+        _written(folder / session, session, head, status, _used(f"m{n}", 30, 2**n))
+    both = [repo, other]
     by_session = {
-        s["id"]: review_metrics._operator([s], [], both, [repo, other])
-        for s in review_metrics._sessions([folder], set())
+        session: review_metrics.booked(both, [folder / session]) for session in heads
     }
     booked = {
         session: [(r["repo"], r["change"]) for r in rows]
@@ -2121,31 +2298,31 @@ def test_operator_work_is_booked_to_the_nearest_mark(
         "stray": near,
         "missing": near,
     }
-    (equal,) = [
-        s for s in review_metrics._sessions([folder], set()) if s["id"] == "equal"
-    ]
+    (equal,) = review_metrics._sessions([folder / "equal"], set())
     assert equal["cwd"] == str(other)
-    (row,) = review_metrics._operator([equal], [], both)
+    marks = [
+        {"time": _when(5), "repo": "other", "change": "0009-o"},
+        {"time": _when(10), "repo": "repo", "change": "0002-y"},
+    ]
+    (row,) = review_metrics._operator([equal], [], marks)
     assert (row["repo"], row["change"]) == ("repo", "0002-y")
 
     nested = repo / "service"
     _run_log(
         nested, "20261105-100000.md", "10:00:05 · 0010-n · spawn — build · model m"
     )
-    nested_marks = review_metrics._marks([repo, nested], queued)
     for name, cwd in (("exact", nested), ("contained", nested / "sub")):
         _written(
-            tmp_path / "nested-sessions",
+            tmp_path / "nested-sessions" / name,
             name,
             {"type": "user", "timestamp": _at(0), "cwd": str(cwd)},
             _tool("nested-status", _at(31), "Bash", command="conduct.py status"),
             _used("nested-message", 30, 11),
         )
-    nested_sessions = review_metrics._sessions([tmp_path / "nested-sessions"], set())
-    assert {session["id"] for session in nested_sessions} == {"exact", "contained"}
     for configured in ([repo, nested], [nested, repo]):
-        for session in nested_sessions:
-            (row,) = review_metrics._operator([session], [], nested_marks, configured)
+        for name in ("exact", "contained"):
+            sessions = [tmp_path / "nested-sessions" / name]
+            (row,) = review_metrics.booked(configured, sessions)
             assert (row["repo"], row["change"], row["tokens"], row["turns"]) == (
                 "service",
                 "0010-n",

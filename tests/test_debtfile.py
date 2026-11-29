@@ -76,6 +76,9 @@ def test_debtfile_ids() -> None:
     assert debtfile.ids(text, "0000-z") == ["0000·R1"]
     assert debtfile.ids(text, "0002-b") == []
     assert debtfile.ids("- **0001·R1 — before any heading**\n", "0001-a") == []
+    # A form feed or U+2028 inside a line ends no line.
+    split = "## 0001-a\n- **0001·R1 — a ## 0000-z**\n- **0001·R2 — b**\n"
+    assert debtfile.ids(split, "0001-a") == ["0001·R1", "0001·R2"]
 
 
 def test_debtfile_title() -> None:
