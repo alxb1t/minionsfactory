@@ -48,7 +48,7 @@ The person settled these in the planning brief as Q288 and Q289: the patch resto
 
 ### D4
 
-A run's seconds are the days and clock of its newest event less the clock of its oldest. Where the sum is below zero by more than `DISORDER_SECONDS`, a named constant of 60, the run crossed a midnight the day rule could not see and `DAY_SECONDS` is added; by that or less its ends are out of order and it is 0, as v0.134.0 reads.
+A run's seconds are the days and clock of its newest event less the clock of its oldest. Where the sum is below zero by more than `DISORDER_SECONDS`, a named constant of 3600, the run crossed a midnight the day rule could not see and `DAY_SECONDS` is added; by that or less its ends are out of order, a clock set back an hour among them, and it is 0, as v0.134.0 reads.
 
 Cases: the oldest event at `19:11:43` and the newest at `08:10:24` give 46,721; the newest ten seconds before the oldest gives 0; a round's window keeps its reading.
 

@@ -87,8 +87,9 @@ OLDER = re.compile(
 # The events a worker's tokens are read from.
 WORKED = ('"task_started"', '"assistant"', '"turn.completed"', '"result"', '"mf.spawn"')
 DAY_SECONDS = 86400
-# A run whose ends are this far out of order or less reads 0 seconds, not a day.
-DISORDER_SECONDS = 60
+# A run whose ends are this far out of order or less reads 0 seconds, not a day:
+# an hour, the step of a clock set back at the end of summer time.
+DISORDER_SECONDS = 3600
 # A station log's `init` event is in its first lines. Why: 0115-plan-metrics design D4.
 INIT_LINES = 5
 # The line `conduct.py cut` prints for each version it queued.
