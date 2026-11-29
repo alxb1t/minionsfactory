@@ -5,7 +5,7 @@ The runner puts the folder of the tests' interpreter first on the tests' `PATH`,
 ## Progress
 
 - [x] 1 — The path · moderate
-- [ ] 2 — The record · moderate
+- [x] 2 — The record · moderate
 
 ## 1 — The path
 
@@ -22,5 +22,5 @@ The runner puts the folder of the tests' interpreter first on the tests' `PATH`,
 
 ## 2 — The record
 
-- [ ] 2.1 In `skills/mf-mutate/SKILL.md`, in the Run paragraph after the sentence on the interpreter, add a sentence: the folder of that interpreter, no link followed, leads the `PATH` of every test process, per [D6](design.md#d6).
+- [x] 2.1 In `skills/mf-mutate/SKILL.md`, in the Run paragraph after the sentence on the interpreter, add a sentence: the folder of that interpreter, no link followed, leads the `PATH` of every test process, per [D6](design.md#d6).
   Verify: `uv run pytest tests/test_skills.py tests/test_structure.py tests/test_mutate.py -n auto -q` exits `0`.

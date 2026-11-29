@@ -27,6 +27,7 @@ A flag wins over the row, the row over the default.
 
 `/mf-mutate <arguments>` runs `uv run --script <this package>/scripts/mutate.py <arguments>` from the target repository, or
 with `--repo`. The tests run under the target's interpreter: `--python`, else the settings' `python`, else `.venv/bin/python`.
+The folder of that interpreter, no link followed, leads the `PATH` of every test process.
 
 | exit | means |
 |---|---|
