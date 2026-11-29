@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.134.0] - 2026-11-29
+
+Gate: local 14m29s · CI not read under mf-ship · 0.133.1: local 8m38s · CI not read under mf-ship
+
 - `tests/test_review_metric_pins_findings.py`, `tests/test_review_metric_pins_status.py` and `tests/test_review_metric_pins_runs.py` pin what `review_metrics.py` answers on findings, status logs and run logs, before its sites read through the home modules (0165-review-metrics, phase 1).
 - `skills/mflib/statuslog.py` gains `dated`, `skills/mflib/findings.py` gains `unquoted`, and `skills/mflib/eras.py` gains `verdicts`, `severities`, `category`, `old_names` and `old_change`; no script calls them yet (0165-review-metrics, phase 2).
 - `skills/mf-review-metrics/scripts/review_metrics.py` reads the record of repositories through `kept.repos`, a findings file through `findings.read`, `front`, `cards` and `refuted`, and the old `severity` bullets, bracket category and `## Refused` through `eras`. A record the home refuses is one line on standard error; a findings or shadow file it refuses is a gap. A finding is a card with a `Priority` field, and the body keeps its backticks (0165-review-metrics, phase 3).
