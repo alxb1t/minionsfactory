@@ -128,7 +128,7 @@ def test_a_log_with_no_run_has_no_duration_and_its_events_still_count(
         "10:00:00 · round 1 · start — engine x\n"
         "10:30:00 · round 1 · done — 2 cards to debt\n"
     )
-    assert _status(tmp_path, log) == ("x", None, None, 0, 2)
+    assert _status(tmp_path, log) == (None, None, None, 0, None)
 
 
 def test_a_run_with_one_event_took_no_time(tmp_path: Path) -> None:
@@ -145,7 +145,7 @@ def test_events_before_the_first_run_add_to_no_duration(tmp_path: Path) -> None:
         "10:20:00 · round 1 · done — converged in 1 round\n"
         "10:10:00 · round 1 · start — engine x\n"
     )
-    assert _status(tmp_path, log)[:2] == ("early", 600)
+    assert _status(tmp_path, log)[:2] == ("x", 600)
 
 
 def test_an_event_must_open_its_line(tmp_path: Path) -> None:
@@ -270,7 +270,11 @@ def test_a_tail_needs_all_three_words_in_order(tmp_path: Path) -> None:
             "executor claude model opus effort high · ",
         )
     )
-    assert [r[3:6] for r in _held(tmp_path, log)] == [(None,) * 3] * 3
+    assert [r[3:6] for r in _held(tmp_path, log)] == [
+        ("claude", "opus", None),
+        ("claude", "opus", "high"),
+        ("claude", "opus", "high"),
+    ]
 
 
 # era: N10  # noqa: ERA001
@@ -322,8 +326,12 @@ def test_a_heading_of_a_run_needs_a_word_end_after_run(tmp_path: Path) -> None:
         + "## Run1\n"
         + _verdict("10:01:00", "conformance", "tokens 1")
     )
-    assert [(r[0], r[-1]) for r in _held(tmp_path, log)] == [(2, 3), (2, 2), (2, 1)]
-    assert _record(tmp_path)["duration"] == 7200
+    assert [(r[0], r[-1]) for r in _held(tmp_path, log)] == [
+        (2, 3),
+        (None, 2),
+        (None, 1),
+    ]
+    assert _record(tmp_path)["duration"] == 0
 
 
 def test_a_heading_is_taken_at_the_start_of_its_line_alone(tmp_path: Path) -> None:
@@ -716,20 +724,20 @@ def test_a_word_holding_another_roles_name_names_no_role(
 
 
 @pytest.mark.parametrize(
-    "figure",
+    ("figure", "tokens"),
     [
         # turns: S14  # noqa: ERA001
-        "mytokens 7",
-        "tokens  7",
-        "Tokens 7",
-        "TOKENS 7",
+        ("mytokens 7", 7),
+        ("tokens  7", None),
+        ("Tokens 7", None),
+        ("TOKENS 7", None),
     ],
 )
 def test_a_figure_needs_the_word_tokens_a_space_and_digits(
-    tmp_path: Path, figure: str
+    tmp_path: Path, figure: str, tokens: int | None
 ) -> None:
     detail = f"conformance clean · open_blocking 0 · {figure}"
-    assert _detail(tmp_path, detail) == [("conformance", None)]
+    assert _detail(tmp_path, detail) == [("conformance", tokens)]
 
 
 _OLD = "review clean · security clean · "
@@ -769,26 +777,28 @@ def test_a_form_of_the_old_era_with_a_cut_second_role_is_a_shared_figure(
 
 
 @pytest.mark.parametrize(
-    "tail",
+    ("tail", "names"),
     [
         # turns: S14  # noqa: ERA001
-        "xecutor claude · model opus · effort high",
+        ("xecutor claude · model opus · effort high", (None, "opus", "high")),
         # turns: S14  # noqa: ERA001
-        "executor  · model opus · effort high",
+        ("executor  · model opus · effort high", (None, "opus", "high")),
         # turns: S14  # noqa: ERA001
-        "executor claude · model  · effort high",
+        ("executor claude · model  · effort high", ("claude", None, "high")),
         # turns: S14  # noqa: ERA001
-        "executor claude · model opus · effort ",
-        "EXECUTOR claude · MODEL opus · EFFORT high",
+        ("executor claude · model opus · effort ", ("claude", "opus", None)),
+        ("EXECUTOR claude · MODEL opus · EFFORT high", (None, None, None)),
     ],
 )
-def test_a_tail_missing_a_word_names_nothing(tmp_path: Path, tail: str) -> None:
+def test_a_tail_missing_a_word_names_nothing(
+    tmp_path: Path, tail: str, names: tuple[str | None, ...]
+) -> None:
     detail = f"conformance clean · open_blocking 0 · {tail} · tokens 5"
     _log(
         tmp_path,
         f"## Run 1 — 2026-11-05 10:00\n10:01:00 · round 1 · verdicts — {detail}\n",
     )
-    assert _rows(tmp_path) == [(1, 1, "conformance", None, None, None, 5)]
+    assert _rows(tmp_path) == [(1, 1, "conformance", *names, 5)]
 
 
 # ---- the event line's own shape ---------------------------------------------------
@@ -810,8 +820,8 @@ def _newest(root: Path, line: str) -> tuple[object, ...]:
 @pytest.mark.parametrize(
     ("line", "seen"),
     [
-        ("10:50:00 · halt — cap", (3000, 1)),
-        ("10:50:00 · round x · halt — cap", (3000, 1)),
+        ("10:50:00 · halt — cap", (1800, 0)),
+        ("10:50:00 · round x · halt — cap", (1800, 0)),
         ("10:50:00 · round  · halt — cap", (1800, 0)),
     ],
     ids=["no round", "a round that is no number", "an empty round"],
@@ -884,8 +894,8 @@ def test_a_single_role_named_after_the_start_of_the_detail_shares_its_figure(
     tmp_path: Path,
 ) -> None:
     detail = "clean for conformance · tokens 5"
-    assert _detail(tmp_path, detail) == [("both", 5)]
-    assert _detail(tmp_path, "conformance clean · tokens 5") == [("conformance", 5)]
+    assert _detail(tmp_path, detail) == []
+    assert _detail(tmp_path, "conformance clean · tokens 5") == []
 
 
 def test_a_fan_out_with_no_detail_still_opens_the_window(

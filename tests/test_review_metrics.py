@@ -451,10 +451,9 @@ def test_tokens_are_read_per_role(
     rows = review_metrics.round_data(tmp_path)
     figures = [(r["run"], r["round"], r["role"], r["tokens"]) for r in rows]
     # Each role's figure is its own, under either era's name; a line naming both
-    # roles and one figure is recorded under `both`, credited to neither.
+    # roles and one figure is recorded under `both`, credited to neither. A line of
+    # today's roles with no `open_blocking` is the home's no `verdicts` line.
     assert figures == [
-        (2, 6, "adversarial", None),
-        (2, 6, "conformance", 11),
         (2, 5, "both", 5000),
         (2, 4, "review", 97960),
         (2, 4, "security", None),
@@ -468,16 +467,92 @@ def test_tokens_are_read_per_role(
         (1, 1, "security", 41346),
     ]
     # D1's tail names the executor, model and effort; `default` is a gap.
-    named = [(r["executor"], r["model"], r["effort"]) for r in rows[3:5]]
+    named = [(r["executor"], r["model"], r["effort"]) for r in rows[1:3]]
     assert named == [("claude", "opus", "high"), ("codex", None, None)]
     assert {(r["sessions"], r["source"]) for r in rows} == {(None, "status-log")}
     # The chart's tokens are the change's sum, each figure once.
-    assert _record(tmp_path, "0040-roles")[
-        "tokens"
-    ] == 11 + 5000 + 97960 + 15 + 115000 + (128126 + 115356 + 45426 + 41346)
+    assert _record(tmp_path, "0040-roles")["tokens"] == 5000 + 97960 + 15 + 115000 + (
+        128126 + 115356 + 45426 + 41346
+    )
     # With no `$TZ`, a window is the system's local time in UTC.
     local = review_metrics.datetime(2026, 11, 1, 0, 0, 30)
     assert review_metrics._utc(local) == local.astimezone(review_metrics.UTC)
+
+
+_STATUS = """# 0001-x — converge status
+
+## Run 1 — 2026-11-05 10:00
+10:20:00 · round 1 · halt — cap reached
+10:10:00 · round 1 · verdicts — conformance clean · open_blocking 0 · \
+executor codex · model m · effort low · tokens 7
+10:00:00 · round 1 · start — base a · head b · engine x
+"""
+_GAPS = dict.fromkeys(("engine", "duration", "tokens", "capped", "to_backlog"))
+
+
+def _status_fields(record: dict[str, object]) -> dict[str, object]:
+    return {key: record[key] for key in _GAPS}
+
+
+@pytest.mark.parametrize("kind", ["link", "folder"])
+def test_a_status_log_the_home_refuses_is_a_gap(tmp_path: Path, kind: str) -> None:
+    _findings(tmp_path, "0001-x_conformance.md", _front())
+    log = tmp_path / ".minions" / "changes" / "0001-x" / "status_log.md"
+    real = tmp_path / "real.md"
+    real.write_text(_STATUS, encoding="utf-8")
+    if kind == "link":
+        log.symlink_to(real)
+    else:
+        log.mkdir()
+
+    record = _record(tmp_path, "0001-x")
+
+    assert _status_fields(record) == _GAPS
+    roles = cast(list[dict[str, object]], record["roles"])
+    assert [(role["role"], role["executor"]) for role in roles] == [
+        ("conformance", None)
+    ]
+    assert review_metrics.round_data(tmp_path) == []
+
+
+def test_the_same_status_log_as_a_file_is_read(tmp_path: Path) -> None:
+    _findings(tmp_path, "0001-x_conformance.md", _front())
+    _findings(tmp_path, "0001-x_status_log.md", _STATUS)
+
+    record = _record(tmp_path, "0001-x")
+
+    assert _status_fields(record) == {
+        "engine": "x",
+        "duration": 1200,
+        "tokens": 7,
+        "capped": 1,
+        "to_backlog": None,
+    }
+    roles = cast(list[dict[str, object]], record["roles"])
+    assert [role["executor"] for role in roles] == ["codex"]
+    assert [row["tokens"] for row in review_metrics.round_data(tmp_path)] == [7]
+
+
+def test_an_event_of_no_round_counts_for_nothing(tmp_path: Path) -> None:
+    log = """# 0001-x — converge status
+
+## Run 1 — 2026-11-05 10:00
+10:50:00 · done — 4 cards to debt
+10:40:00 · halt — cap reached
+10:30:00 · verdicts — conformance clean · open_blocking 0 · tokens 9
+10:10:00 · round 1 · start — engine x
+10:00:00 · start — engine early
+"""
+    _findings(tmp_path, "0001-x_status_log.md", log)
+
+    assert _status_fields(_record(tmp_path, "0001-x")) == {
+        "engine": "x",
+        "duration": 0,
+        "tokens": None,
+        "capped": 0,
+        "to_backlog": None,
+    }
+    assert review_metrics.round_data(tmp_path) == []
 
 
 def _session(root: Path, name: str, meta: object, *lines: object) -> None:
@@ -589,7 +664,8 @@ def test_codex_sessions_fill_the_rounds(
     ):
         meta = _meta(f"2026-11-05T{started}Z", "/w", url, "/root/security_r", parent)
         _session(tmp_path, f"{name}.jsonl", meta, *_worked("g6", "low", total))
-    # A worker of the new era is matched by its name as written.
+    # A worker of the new era fills no round: its `verdicts` line has no
+    # `open_blocking`, so the home reads no record for it.
     adversarial = _meta("2026-11-05T09:42:00Z", "/w", url, "/root/adversarial_r3", "R")
     _session(tmp_path, "o-adversarial.jsonl", adversarial, *_worked("g7", "low", 80))
     reviewer = _meta("2026-11-05T09:05:00Z", "/x", other, "/root/review_round1")
@@ -625,20 +701,6 @@ def test_codex_sessions_fill_the_rounds(
         r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d", data["generated"]
     )
     assert data["records"] == [
-        {
-            "repo": "repo",
-            "change": "0001-x",
-            "run": 1,
-            "round": 3,
-            "role": "adversarial",
-            "executor": "codex",
-            "model": "g7",
-            "effort": "low",
-            "tokens": 80,
-            "sessions": 1,
-            "source": "codex-session",
-            "dollars": None,
-        },
         {
             "repo": "repo",
             "change": "0001-x",
@@ -1191,13 +1253,15 @@ def test_workers_are_priced_per_round_and_role(tmp_path: Path) -> None:
     keys = ("role", "round", "run", "model", "tokens", "first", "source")
     shown = [tuple(w[k] for k in keys) for w in data["workers"]]
     # A subagent's tokens are a gap: its events hold no final output count, and
-    # its Agent result only its last turn's.
+    # its Agent result only its last turn's. A `verdicts` line with no
+    # `open_blocking` is the home's no line, so no round has a window and no
+    # worker a run.
     assert shown == [
-        ("conformance", 1, 1, sonnet, None, 1310, "subagent"),
-        ("adversarial", 1, 1, opus, None, 1_000_000, "subagent"),
+        ("conformance", 1, None, sonnet, None, 1310, "subagent"),
+        ("adversarial", 1, None, opus, None, 1_000_000, "subagent"),
         ("fix", 1, None, "claude-haiku-5-5", None, 7, "subagent"),
         (None, None, None, sonnet, None, 1, "subagent"),
-        ("conformance", 1, 2, sonnet, None, 3, "subagent"),
+        ("conformance", 1, None, sonnet, None, 3, "subagent"),
         ("conformance", None, None, "gpt-6.1-sol", 1100, 1000, "mailbox"),
         ("adversarial", None, None, sonnet, 3399, 14, "mailbox"),
         ("shadow-adversarial", None, None, sonnet, None, 14, "mailbox"),
@@ -1209,13 +1273,9 @@ def test_workers_are_priced_per_round_and_role(tmp_path: Path) -> None:
     assert dollars == [pytest.approx(d) if d else d for d in expected]
     assert {w["repo"] for w in data["workers"]} == {"repo"}
     assert {w["change"] for w in data["workers"]} == {"0001-x"}
-    # Each round and role's record holds its workers' dollars: here a gap each.
+    # Each round and role's record holds its workers' dollars: here no record.
     held = [(r["run"], r["role"], r["dollars"]) for r in data["records"]]
-    assert held == [
-        (2, "conformance", None),
-        (1, "adversarial", None),
-        (1, "conformance", None),
-    ]
+    assert held == []
     assert {s["station"]: s["first"] for s in data["stations"]} == {
         "converge": 20002,
         "converge-conformance": 1000,
@@ -1561,10 +1621,9 @@ def test_both_layouts_are_read(tmp_path: Path) -> None:
         "0004-d": ("2026-01-04", None),
     }
     rounds = review_metrics.round_data(moved) + review_metrics.round_data(unmoved)
-    assert sorted({row["change"] for row in rounds}) == ["0001-a", "0002-b", "0004-d"]
-    assert {row["role"] for row in rounds if row["change"] == "0004-d"} == {
-        "conformance"
-    }
+    # 0004-d's line has no `open_blocking`: the home reads no `verdicts` in it.
+    assert sorted({row["change"] for row in rounds}) == ["0001-a", "0002-b"]
+    assert {row["role"] for row in rounds if row["change"] == "0004-d"} == set()
     assert sorted(tmp_path.rglob("*")) == before
 
 

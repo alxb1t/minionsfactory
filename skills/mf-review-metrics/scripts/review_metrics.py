@@ -35,6 +35,7 @@ import mflib.findings
 import mflib.kept
 import mflib.layout
 import mflib.prices
+import mflib.statuslog
 
 TIMEOUT_SECONDS = 600
 DATA = "review-metrics.json"
@@ -66,18 +67,6 @@ CHECKED = {
 }
 # The checkers' names before 0095-converge-roles, read as written.
 OLD_ROLES = ("review", "security")
-# The old era's forms a `verdicts` line names both roles' tokens in, and each one's
-# scale.
-_TWO_ROLES = (
-    (re.compile(r"\btokens review (\d+), security (\d+)"), 1),
-    (re.compile(r"\btokens (\d+) \+ (\d+)"), 1),
-    (re.compile(r"\(review (\d+)k, security (\d+)k\)"), 1000),
-    (re.compile(r"\btokens (\d+) review, (\d+) security"), 1),
-)
-_TAIL = re.compile(r"executor (\S+) · model (\S+) · effort (\S+)")
-_ROUND_EVENT = re.compile(
-    r"^(\d\d:\d\d:\d\d) · round (\d+) · ([\w-]+) — (.*)$", re.MULTILINE
-)
 # why: a clock set back an hour is no midnight
 HALF_DAY = timedelta(hours=12)
 TOKENS = (
@@ -221,9 +210,6 @@ _DENIED = re.compile(r"\b(?:no|not|none|never|without)\b[^,.;]*inconclusive")
 # why: a findings file's text is evidence; a terminal escape in it must not reach stdout
 _CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 _PRINTABLE = re.compile(r"[\w.\-:/ ]{1,64}")
-_EVENT = re.compile(
-    r"^(\d\d):(\d\d):(\d\d) · (?:round \S+ · )?([\w-]+) — (.*)$", re.MULTILINE
-)
 # `run.py`'s escape: a card repeating an earlier change's card.
 REPEAT = re.compile(r"repeat of `?(\d+)·(\w+)")
 # A `## Resolution log` line in verify's form. Why: 0097-cross-model design C5.
@@ -387,34 +373,32 @@ def _findings_file(path: Path, role: str, blocking: tuple[str, ...]) -> Record |
     }
 
 
-def _seconds(event: tuple[str, ...]) -> int:
-    """Return an event's time of day in seconds."""
-    return int(event[0]) * 3600 + int(event[1]) * 60 + int(event[2])
+def _dated(path: Path) -> list[mflib.statuslog.Dated] | None:
+    """Return a status log's runs with each event's clock and day, None when refused.
 
-
-def _run_seconds(run: str) -> int | None:
-    """Return the seconds a run took, across midnight too; its log is newest on top."""
-    events = _EVENT.findall(run)
-    if not events:
-        return None
-    return (_seconds(events[0]) - _seconds(events[-1])) % DAY_SECONDS
-
-
-def _role_tokens(detail: str) -> list[tuple[str, int | None]]:
-    """Return a `verdicts` line's tokens per role; `both` takes a shared figure.
-
-    Why: 0077-run-metrics design D5;
-    0095-converge-roles design D4.
+    Why: 0165-review-metrics design D5, D7.
     """
-    for pattern, scale in _TWO_ROLES:
-        if found := pattern.search(detail):
-            pairs = enumerate(OLD_ROLES, 1)
-            return [(role, int(found[n]) * scale) for n, role in pairs]
-    named = [role for role in (*ROLES, *OLD_ROLES) if re.search(rf"\b{role}\b", detail)]
-    if found := re.search(r"\btokens (\d+)(?:\s|$)", detail):
-        one = len(named) == 1 and detail.startswith(named[0])
-        return [(named[0] if one else "both", int(found[1]))]
-    return [(role, None) for role in named]
+    try:
+        return mflib.statuslog.dated(mflib.statuslog.read(path))
+    except mflib.statuslog.Refused:
+        return None
+
+
+def _role_tokens(
+    event: mflib.statuslog.Event,
+) -> tuple[list[tuple[str, int | None]], list[str | None]]:
+    """Return a `verdicts` event's tokens per role, and its executor, model and effort.
+
+    `both` takes a figure two roles share; `default` is no name.
+    Why: 0077-run-metrics design D5; 0165-review-metrics design D3, D8.
+    """
+    if new := mflib.statuslog.verdicts(event):
+        tokens, names = [(new.role, new.tokens)], (new.executor, new.model, new.effort)
+    elif old := mflib.eras.verdicts(event):
+        tokens, names = old.tokens, (old.executor, old.model, old.effort)
+    else:
+        return [], [None] * 3
+    return tokens, [None if name == "default" else name for name in names]
 
 
 def _utc(local: datetime) -> datetime:
@@ -426,22 +410,19 @@ def _utc(local: datetime) -> datetime:
     return local.replace(tzinfo=zone).astimezone(UTC)
 
 
-def _windows(heading: str, body: str) -> dict[str, tuple[datetime, datetime]]:
-    """Return each round's window in UTC; a heading with no date has none.
+def _windows(run: mflib.statuslog.Dated) -> dict[int, tuple[datetime, datetime]]:
+    """Return each round's window in UTC; a run with no date has none.
 
     e.g. a round 1 frozen at 16:02:32, its verdicts at 16:13:13 →
-    {"1": (16:02:32, 16:14:13)}
+    {1: (16:02:32, 16:14:13)}
     """
-    dated = re.match(r"## Run \d+ — (\d{4}-\d\d-\d\d \d\d:\d\d)", heading)
-    if not dated:
+    if run.date is None:
         return {}
-    last = datetime.strptime(dated[1], "%Y-%m-%d %H:%M")
-    lines: list[tuple[datetime, str, str]] = []
-    for time, round_, event, _ in reversed(_ROUND_EVENT.findall(body)):
-        clock = datetime.strptime(time, "%H:%M:%S").time()
-        at = datetime.combine(last.date(), clock)
-        last = at + timedelta(days=1) if last - at > HALF_DAY else at
-        lines.append((last, round_, event))
+    day = datetime.combine(run.date, datetime.min.time())
+    lines = [
+        (day + timedelta(days=m.days, seconds=m.clock), m.event.round, m.event.name)
+        for m in reversed(run.moments)
+    ]
     windows = {}
     for end, round_, event in lines:
         fan_outs = [
@@ -458,36 +439,26 @@ def _windows(heading: str, body: str) -> dict[str, tuple[datetime, datetime]]:
 def _round_records(path: Path) -> list[Record]:
     """Return a status log's tokens per run, round and role, with each round's window.
 
-    D1's tail names a record's executor, model and effort, else each is a gap.
+    A line's executor, model and effort, else each is a gap; a refused log has none.
     """
-    text = path.read_text(encoding="utf-8", errors="replace")
-    parts = re.split(r"^(## Run\b.*)$", text, flags=re.MULTILINE)[1:]
     records: list[Record] = []
-    for heading, body in zip(parts[::2], parts[1::2], strict=True):
-        numbered = re.match(r"## Run (\d+)", heading)
-        run = int(numbered[1]) if numbered else None
-        windows = _windows(heading, body)
-        for _, round_, event, detail in _ROUND_EVENT.findall(body):
-            tail = _TAIL.search(detail)
-            # `default` is no name known
-            names = (
-                [n if n != "default" else None for n in tail.groups()]
-                if tail
-                else [None] * 3
-            )
+    for run in _dated(path) or []:
+        windows = _windows(run)
+        for moment in run.moments:
+            event = moment.event
+            tokens, names = _role_tokens(event)
             records += [
                 {
-                    "run": run,
-                    "round": int(round_),
+                    "run": run.number,
+                    "round": event.round,
                     "role": role,
                     **dict(zip(("executor", "model", "effort"), names, strict=True)),
-                    "tokens": tokens,
+                    "tokens": figure,
                     "sessions": None,
                     "source": "status-log",
-                    "window": windows.get(round_),
+                    "window": windows.get(event.round),
                 }
-                for role, tokens in _role_tokens(detail)
-                if event == "verdicts"
+                for role, figure in tokens
             ]
     return records
 
@@ -632,24 +603,30 @@ def _filled(
 
 
 def _status_log(path: Path) -> Record:
-    """Return what a change's status log holds, every field a gap with no file."""
-    if not path.is_file():
+    """Return what a change's status log holds, every field a gap with no log read.
+
+    A run's seconds run from its oldest event to its newest, by their days.
+    """
+    runs = _dated(path)
+    if runs is None:
         return dict.fromkeys(("engine", "duration", "tokens", "capped", "to_backlog"))
-    text = path.read_text(encoding="utf-8", errors="replace")
-    runs = re.split(r"^## Run\b.*$", text, flags=re.MULTILINE)[1:]
-    events = [(name, detail) for *_, name, detail in _EVENT.findall(text)]
+    events = [moment.event for run in runs for moment in run.moments]
 
     def details(name: str, pattern: str) -> list[str]:
-        found = (re.search(pattern, d) for event, d in events if event == name)
+        found = (re.search(pattern, e.detail) for e in events if e.name == name)
         return [match.group(1) for match in found if match]
 
     engines = details("start", r"\bengine:? (\w[\w-]*)")
-    verdicts = [detail for event, detail in events if event == "verdicts"]
-    tokens = (figure for detail in verdicts for _, figure in _role_tokens(detail))
+    tokens = (figure for event in events for _, figure in _role_tokens(event)[0])
     cards = details("done", r"\b(\d+) cards? to (?:backlog|debt)")
+    spans = (
+        run.moments[0].days * DAY_SECONDS + run.moments[0].clock - run.moments[-1].clock
+        for run in runs
+        if run.moments
+    )
     return {
         "engine": engines[0] if engines else None,
-        "duration": _held(_run_seconds(run) for run in runs),
+        "duration": _held(spans),
         "tokens": _held(tokens),
         "capped": int(bool(details("halt", r"\b(cap)\b"))),
         "to_backlog": _held(map(int, cards)),
@@ -1499,7 +1476,7 @@ def _converge_workers(repo: Path, change: str) -> list[Record]:
     status = _file(repo, change, "status_log.md")
     windows = {
         (record["run"], record["round"], record["window"])
-        for record in (_round_records(status) if status.is_file() else [])
+        for record in _round_records(status)
         if record["window"]
     }
 
@@ -1696,8 +1673,6 @@ def _changes(repo: Path) -> set[str]:
 
 def _round_one(log: Path, role: str) -> str | None:
     """Return the executor a role's round 1 `verdicts` line names, its oldest run's."""
-    if not log.is_file():
-        return None
     named = [
         record
         for record in _round_records(log)

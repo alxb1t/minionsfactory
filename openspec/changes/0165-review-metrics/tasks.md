@@ -7,7 +7,7 @@ The phases: the pins, the home's functions, then the findings, the status log an
 - [x] 1 — The pins · moderate
 - [x] 2 — The home's functions · moderate
 - [x] 3 — The findings · moderate
-- [ ] 4 — The status log · hard
+- [x] 4 — The status log · hard
 - [ ] 5 — The run logs · moderate
 - [ ] 6 — The record · moderate
 
@@ -56,15 +56,15 @@ The phases: the pins, the home's functions, then the findings, the status log an
 
 ## 4 — The status log
 
-- [ ] 4.1 Read sites S16 (`skills/mf-review-metrics/scripts/review_metrics.py:470-504`), S15 (`skills/mf-review-metrics/scripts/review_metrics.py:441-467`, `skills/mf-review-metrics/scripts/review_metrics.py:75-79`) and S14 (`skills/mf-review-metrics/scripts/review_metrics.py:415-429`, `skills/mf-review-metrics/scripts/review_metrics.py:66-74`) through `statuslog.read`, `statuslog.dated`, `statuslog.verdicts` and `eras.verdicts`: a window comes from the run's date, clocks and days ([D5](design.md#d5)), `default` is no name, a log the module refuses is a gap. `_role_tokens` is still called with a detail by the status log's record; values that turn follow [D1](design.md#d1). **CORPUS** `review-metrics`
+- [x] 4.1 Read sites S16 (`skills/mf-review-metrics/scripts/review_metrics.py:470-504`), S15 (`skills/mf-review-metrics/scripts/review_metrics.py:441-467`, `skills/mf-review-metrics/scripts/review_metrics.py:75-79`) and S14 (`skills/mf-review-metrics/scripts/review_metrics.py:415-429`, `skills/mf-review-metrics/scripts/review_metrics.py:66-74`) through `statuslog.read`, `statuslog.dated`, `statuslog.verdicts` and `eras.verdicts`: a window comes from the run's date, clocks and days ([D5](design.md#d5)), `default` is no name, a log the module refuses is a gap. `_role_tokens` is still called with a detail by the status log's record; values that turn follow [D1](design.md#d1). **CORPUS** `review-metrics`
   Verify: `uv run pytest tests/test_review_metrics.py tests/test_review_metric_pins_status.py -n auto -q` exits `0`.
-- [ ] 4.2 Read sites S17 (`skills/mf-review-metrics/scripts/review_metrics.py:646-668`) and S13 (`skills/mf-review-metrics/scripts/review_metrics.py:402-412`) through the same reads: the engine, the cap and the cards to debt from the events of every run, a run's seconds from its newest and oldest moments, the tokens from the reader of site S14. Add cases for a status log that is a link and for one with an event of no round; values that turn follow [D1](design.md#d1). **CORPUS** `review-metrics`
+- [x] 4.2 Read sites S17 (`skills/mf-review-metrics/scripts/review_metrics.py:646-668`) and S13 (`skills/mf-review-metrics/scripts/review_metrics.py:402-412`) through the same reads: the engine, the cap and the cards to debt from the events of every run, a run's seconds from its newest and oldest moments, the tokens from the reader of site S14. Add cases for a status log that is a link and for one with an event of no round; values that turn follow [D1](design.md#d1). **CORPUS** `review-metrics`
   Verify: `uv run pytest tests/test_review_metrics.py tests/test_review_metric_pins_status.py -n auto -q` exits `0`.
-- [ ] 4.3 Read site S23 (`skills/mf-review-metrics/scripts/review_metrics.py:1511-1516`, `skills/mf-review-metrics/scripts/review_metrics.py:1709-1719`) through the same reads: a status log the module refuses gives the round records a missing file gives. Add a case for a status log that is a folder; values that turn follow [D1](design.md#d1). **CORPUS** `review-metrics`
+- [x] 4.3 Read site S23 (`skills/mf-review-metrics/scripts/review_metrics.py:1511-1516`, `skills/mf-review-metrics/scripts/review_metrics.py:1709-1719`) through the same reads: a status log the module refuses gives the round records a missing file gives. Add a case for a status log that is a folder; values that turn follow [D1](design.md#d1). **CORPUS** `review-metrics`
   Verify: `uv run pytest tests/test_review_metrics.py tests/test_review_metric_pins_status.py -n auto -q` exits `0`.
-- [ ] 4.4 Take out `_EVENT`, `_ROUND_EVENT`, `_TWO_ROLES`, `_TAIL`, `_seconds` and `_run_seconds` from `skills/mf-review-metrics/scripts/review_metrics.py`. Find the readers of each name with `git grep -nw` first, and re-point each one found.
+- [x] 4.4 Take out `_EVENT`, `_ROUND_EVENT`, `_TWO_ROLES`, `_TAIL`, `_seconds` and `_run_seconds` from `skills/mf-review-metrics/scripts/review_metrics.py`. Find the readers of each name with `git grep -nw` first, and re-point each one found.
   Verify: `uv run pytest tests/test_review_metrics.py tests/test_review_metric_pins_status.py tests/test_statuslog.py tests/test_eras.py -n auto -q` exits `0`.
-- [ ] 4.5 Change the map's row for the script in `docs/modules.md` to the modules it loads at the end of this phase, and take from the lists of `tests/test_structure.py` the entries the test's own message says this phase's sites left unspelled ([D11](design.md#d11)). Name each turned value in the build notes.
+- [x] 4.5 Change the map's row for the script in `docs/modules.md` to the modules it loads at the end of this phase, and take from the lists of `tests/test_structure.py` the entries the test's own message says this phase's sites left unspelled ([D11](design.md#d11)). Name each turned value in the build notes.
   Verify: `uv run pytest tests/test_review_metrics.py tests/test_review_metric_pins_status.py tests/test_statuslog.py tests/test_eras.py tests/test_structure.py -n auto -q` exits `0`.
 
 ## 5 — The run logs
