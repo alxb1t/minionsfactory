@@ -142,7 +142,7 @@ class Live:
         """Return a started test run, the leader of its own session, held in flight."""
         environment = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
         if self.lead:
-            caller = os.environ.get("PATH", "")
+            caller = os.environ.get("PATH", os.defpath)
             environment["PATH"] = os.pathsep.join(filter(None, (self.lead, caller)))
         with self.lock:
             if self.stopping:

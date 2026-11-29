@@ -27,7 +27,8 @@ A flag wins over the row, the row over the default.
 
 `/mf-mutate <arguments>` runs `uv run --script <this package>/scripts/mutate.py <arguments>` from the target repository, or
 with `--repo`. The tests run under the target's interpreter: `--python`, else the settings' `python`, else `.venv/bin/python`.
-The folder of that interpreter, no link followed, leads the `PATH` of every test process.
+The folder of that interpreter, no link followed, leads the `PATH` of every test process. A tool there that runs the target's installed code reads the original, not the
+scratch copy, so a mutant it alone exercises survives unseen.
 
 | exit | means |
 |---|---|

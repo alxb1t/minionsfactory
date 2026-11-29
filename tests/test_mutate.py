@@ -2080,6 +2080,21 @@ def only_git_on_path(bin_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("PATH", str(bin_dir))
 
 
+def test_a_runner_with_no_path_leaves_the_tests_the_default_path_after_the_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("PATH", raising=False)
+    live = MUTATE["Live"]()
+    live.lead = "/lead"
+
+    process = live.start([PY, "-c", "import os; print(os.environ['PATH'])"], tmp_path)
+    printed, _ = process.communicate()
+    live.end(process.pid)
+
+    assert printed.strip() == f"/lead{os.pathsep}{os.defpath}"
+
+
+@pytest.mark.slow
 def test_the_tests_path_opens_with_the_folder_of_the_interpreter(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -2094,6 +2109,7 @@ def test_the_tests_path_opens_with_the_folder_of_the_interpreter(
     assert (status, printed[-1:]) == (0, [ALL_KILLED]), refusal
 
 
+@pytest.mark.slow
 def test_the_folder_of_an_interpreter_given_as_a_link_is_the_links(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
