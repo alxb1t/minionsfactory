@@ -211,6 +211,16 @@ def front(text: str) -> tuple[dict[str, str], str]:
     return keys, text[found.end() :] if found else text
 
 
+def unquoted(value: str) -> str:
+    """Return the value with one pair of matching quotes off its two ends.
+
+    e.g. '"x"' → "x"; '""x""' → '"x"'
+    """
+    if len(value) > 1 and value[0] == value[-1] and value[0] in "\"'":
+        return value[1:-1]
+    return value
+
+
 def frontmatter(text: str, key: str) -> str | None:
     """Return a key's value in the text's leading block, or None."""
     return front(text)[0].get(key)

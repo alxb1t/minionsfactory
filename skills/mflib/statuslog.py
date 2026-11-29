@@ -9,7 +9,7 @@ import itertools
 import os
 import re
 from collections.abc import Iterator
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import NamedTuple
 
@@ -29,6 +29,8 @@ ENDS = ("done", "halt")
 FALLBACK = "fallback: codex usage limit"
 FAILED = "fallback: codex failed"
 _NUMBER = re.compile(r"## Run ([0-9]{1,18})(?![0-9])")
+_DATE = re.compile(r"## Run (?:[0-9]+ )?— ([0-9]{4}-[0-9]{2}-[0-9]{2})")
+_HALF_DAY = 12 * 3600
 _VERDICTS = re.compile(r"(conformance|adversarial) \S+ · open_blocking \d+ · (.*)")
 _SPENT = re.compile(r"(executor|model|effort|tokens) (\S+)")
 _ROLES = ("conformance ", "adversarial ")
@@ -61,6 +63,22 @@ class Section(NamedTuple):
     number: int | None
     mark: str | None
     events: list[Event]
+
+
+class Moment(NamedTuple):
+    """One event with its clock in seconds of the day and the days it is on."""
+
+    event: Event
+    clock: int
+    days: int
+
+
+class Dated(NamedTuple):
+    """One run with its heading's number and date, and its moments newest first."""
+
+    number: int | None
+    date: date | None
+    moments: list[Moment]
 
 
 class Verdicts(NamedTuple):
@@ -199,6 +217,57 @@ def runs(text: str) -> list[Section]:
         elif found and (event := parse_event(line)):
             found[-1].events.append(event)
     return found
+
+
+def _heading_date(line: str) -> date | None:
+    """Return the date a heading names, None with none or a date no calendar has.
+
+    e.g. "## Run 4 — 2026-11-05 10:04" → 2026-11-05
+    """
+    found = _DATE.match(line)
+    try:
+        return date.fromisoformat(found[1]) if found else None
+    except ValueError:
+        return None
+
+
+def _clock(line: str) -> int:
+    """Return the seconds of the day an event line opens with.
+
+    e.g. "00:03:10 · round 1 · fix" → 190
+    """
+    hours, minutes, seconds = (int(part) for part in line.strip()[:8].split(":"))
+    return hours * 3600 + minutes * 60 + seconds
+
+
+def _moments(lines: list[tuple[Event, int]]) -> list[Moment]:
+    """Return the events, newest first, with the days each is on from the oldest.
+
+    A day is on where a clock steps back by more than twelve hours from the one before.
+    """
+    found: list[Moment] = []
+    days, before = 0, None
+    for event, clock in reversed(lines):
+        if before is not None and before - clock > _HALF_DAY:
+            days += 1
+        found.append(Moment(event, clock, days))
+        before = clock
+    return found[::-1]
+
+
+def dated(text: str) -> list[Dated]:
+    """Return every run of the log's text, newest first, with each event's clock.
+
+    A line above the first heading belongs to no run. Why: 0165 design D4, D5.
+    """
+    found: list[tuple[int | None, date | None, list[tuple[Event, int]]]] = []
+    for line in text.splitlines():
+        if is_heading(line):
+            number = _NUMBER.match(line)
+            found.append((int(number[1]) if number else None, _heading_date(line), []))
+        elif found and (event := parse_event(line)):
+            found[-1][2].append((event, _clock(line)))
+    return [Dated(number, day, _moments(lines)) for number, day, lines in found]
 
 
 def spent(

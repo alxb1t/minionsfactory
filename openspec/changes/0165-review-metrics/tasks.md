@@ -5,7 +5,7 @@ The phases: the pins, the home's functions, then the findings, the status log an
 ## Progress
 
 - [x] 1 — The pins · moderate
-- [ ] 2 — The home's functions · moderate
+- [x] 2 — The home's functions · moderate
 - [ ] 3 — The findings · moderate
 - [ ] 4 — The status log · hard
 - [ ] 5 — The run logs · moderate
@@ -22,17 +22,17 @@ The phases: the pins, the home's functions, then the findings, the status log an
 
 ## 2 — The home's functions
 
-- [ ] 2.1 Add to `skills/mflib/statuslog.py` the function `dated(text)` of [D4](design.md#d4) and the `Dated` and `Moment` tuples it returns, counting days by [D5](design.md#d5)'s rule from the run's oldest event up. Add unit cases to `tests/test_statuslog.py`: under `## Run 1 — 2026-10-07 18:52` an event at `00:03:10` written after one at `23:58:00` is one day on, one at `17:20:07` written after one at `17:20:17` is on the same day, a heading with no date gives `None`, a line above the first heading belongs to no run.
+- [x] 2.1 Add to `skills/mflib/statuslog.py` the function `dated(text)` of [D4](design.md#d4) and the `Dated` and `Moment` tuples it returns, counting days by [D5](design.md#d5)'s rule from the run's oldest event up. Add unit cases to `tests/test_statuslog.py`: under `## Run 1 — 2026-10-07 18:52` an event at `00:03:10` written after one at `23:58:00` is one day on, one at `17:20:07` written after one at `17:20:17` is on the same day, a heading with no date gives `None`, a line above the first heading belongs to no run.
   Verify: `uv run pytest tests/test_statuslog.py -n auto -q` exits `0`.
-- [ ] 2.2 Add `unquoted(value)` to `skills/mflib/findings.py`: one pair of matching quotes off the two ends, nothing else. Add cases to `tests/test_findings.py` for `"x"`, `'x'`, `"x'`, `""x""`, an empty value and a lone quote.
+- [x] 2.2 Add `unquoted(value)` to `skills/mflib/findings.py`: one pair of matching quotes off the two ends, nothing else. Add cases to `tests/test_findings.py` for `"x"`, `'x'`, `"x'`, `""x""`, an empty value and a lone quote.
   Verify: `uv run pytest tests/test_findings.py -n auto -q` exits `0`.
-- [ ] 2.3 Add `verdicts(event)` to `skills/mflib/eras.py` as [D3](design.md#d3) gives it: the old token forms, each role's figure or `None`, the figure two roles share under `both`, and the line's executor, model and effort. Add cases to `tests/test_eras.py` for each form, `tokens 115k (review 63k, security 52k)` in thousands, a role named with no figure, a line of today's roles, and another event.
+- [x] 2.3 Add `verdicts(event)` to `skills/mflib/eras.py` as [D3](design.md#d3) gives it: the old token forms, each role's figure or `None`, the figure two roles share under `both`, and the line's executor, model and effort. Add cases to `tests/test_eras.py` for each form, `tokens 115k (review 63k, security 52k)` in thousands, a role named with no figure, a line of today's roles, and another event.
   Verify: `uv run pytest tests/test_eras.py -n auto -q` exits `0`.
-- [ ] 2.4 Add `severities(text)` and `category(value)` to `skills/mflib/eras.py` per [D3](design.md#d3). Add cases to `tests/test_eras.py`: `medium · security (integrity) — why` gives `integrity`, a value with no bracket gives `None`, a text with no `severity` bullet gives an empty list.
+- [x] 2.4 Add `severities(text)` and `category(value)` to `skills/mflib/eras.py` per [D3](design.md#d3). Add cases to `tests/test_eras.py`: `medium · security (integrity) — why` gives `integrity`, a value with no bracket gives `None`, a text with no `severity` bullet gives an empty list.
   Verify: `uv run pytest tests/test_eras.py -n auto -q` exits `0`.
-- [ ] 2.5 Add `old_names(change, name)` and `old_change(file)` to `skills/mflib/eras.py`, built from the old names the layout module holds, reading no disk, and say so in the module's docstring. Add cases to `tests/test_eras.py`: the old paths of `conformance.md` and `status_log.md` of a change, the change `0001-x_review.md` belongs to, an empty list for `shadow-conformance.md`, `None` for a file name of no old layout.
+- [x] 2.5 Add `old_names(change, name)` and `old_change(file)` to `skills/mflib/eras.py`, built from the old names the layout module holds, reading no disk, and say so in the module's docstring. Add cases to `tests/test_eras.py`: the old paths of `conformance.md` and `status_log.md` of a change, the change `0001-x_review.md` belongs to, an empty list for `shadow-conformance.md`, `None` for a file name of no old layout.
   Verify: `uv run pytest tests/test_eras.py -n auto -q` exits `0`.
-- [ ] 2.6 Change the map's row for `skills/mflib/eras.py` in `docs/modules.md` to the modules it loads now, and run the structure test over it.
+- [x] 2.6 Change the map's row for `skills/mflib/eras.py` in `docs/modules.md` to the modules it loads now, and run the structure test over it.
   Verify: `uv run pytest tests/test_statuslog.py tests/test_eras.py tests/test_findings.py tests/test_structure.py -n auto -q` exits `0`.
 
 ## 3 — The findings

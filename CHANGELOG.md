@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 - `tests/test_review_metric_pins_findings.py`, `tests/test_review_metric_pins_status.py` and `tests/test_review_metric_pins_runs.py` pin what `review_metrics.py` answers on findings, status logs and run logs, before its sites read through the home modules (0165-review-metrics, phase 1).
+- `skills/mflib/statuslog.py` gains `dated`, `skills/mflib/findings.py` gains `unquoted`, and `skills/mflib/eras.py` gains `verdicts`, `severities`, `category`, `old_names` and `old_change`; no script calls them yet (0165-review-metrics, phase 2).
 
 ## [0.133.1] - 2026-11-29
 

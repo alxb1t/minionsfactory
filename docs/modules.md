@@ -63,7 +63,7 @@ name `integrate.py`, `"run integrate.py"` names nothing. The `names` cell lists 
 | `skills/mflib/__init__.py` | home | — |
 | `skills/mflib/claim.py` | home | layout.py, statefile.py |
 | `skills/mflib/debtfile.py` | home | findings.py, statefile.py |
-| `skills/mflib/eras.py` | home | statuslog.py |
+| `skills/mflib/eras.py` | home | layout.py, statuslog.py |
 | `skills/mflib/findings.py` | home | layout.py, statefile.py |
 | `skills/mflib/kept.py` | home | layout.py, statefile.py |
 | `skills/mflib/layout.py` | home | — |
