@@ -136,16 +136,21 @@ class Live:
         self.lock = threading.Lock()
         self.groups: set[int] = set()
         self.stopping = False
+        self.lead = ""
 
     def start(self, command: Sequence[str], where: Path) -> subprocess.Popen[str]:
         """Return a started test run, the leader of its own session, held in flight."""
+        environment = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
+        if self.lead:
+            caller = os.environ.get("PATH", "")
+            environment["PATH"] = os.pathsep.join(filter(None, (self.lead, caller)))
         with self.lock:
             if self.stopping:
                 raise Stopped
             process = subprocess.Popen(
                 command,
                 cwd=where,
-                env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
+                env=environment,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
                 text=True,
@@ -242,6 +247,14 @@ def interpreter(root: Path, given: str | None) -> str:
             f"mutate.toml, or {root / VENV_PYTHON}"
         )
     return chosen
+
+
+def tools_folder(python: str) -> str:
+    """Return the folder of `python` made absolute, no link followed.
+
+    e.g. ".venv/bin/python" -> "<working folder>/.venv/bin"
+    """
+    return os.path.dirname(os.path.abspath(python))
 
 
 def is_str(value: object) -> bool:
@@ -1209,6 +1222,7 @@ def dispatch(argv: Sequence[str]) -> int:
         root = repo_root(args.repo)
         apply_settings(args, read_settings(root))
         python = interpreter(root, args.python)
+        LIVE.lead = tools_folder(python)
         if args.turns is not None:
             return run_turns(root, args, python)
         if args.edits is not None:
@@ -1240,6 +1254,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"mutate: refused: {type(failure).__name__}: {failure}", file=sys.stderr)
         return 2
     finally:
+        LIVE.lead = ""
         for number, handler in previous.items():
             signal.signal(number, handler or signal.SIG_DFL)
 

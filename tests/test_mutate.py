@@ -2023,3 +2023,89 @@ def test_a_timeout_does_not_wait_on_a_process_that_left_the_group(
 
     assert (code, output) == (None, "")
     assert time.monotonic() - started < 4
+
+
+SIGINT_TEST = """\
+import signal
+
+
+def test_sigint_is_not_ignored():
+    assert signal.getsignal(signal.SIGINT) is not signal.SIG_IGN
+"""
+
+PATH_TEST = """\
+import os
+
+
+def test_path_is_the_expected_one():
+    assert os.environ["PATH"] == os.environ["MUTATE_EXPECTED_PATH"]
+"""
+
+ALL_KILLED = "mutate: 4 killed, 0 survived, 0 invalid, 0 timeout, 0 skipped"
+
+ENV_RUN = (f"calc.py:{ADD_LINE}", "--tests", "tests/test_calc.py", "tests/test_env.py")
+
+
+def env_repo(path: Path, test_text: str) -> Path:
+    """Return `path`, the calc repository plus `tests/test_env.py` of `test_text`."""
+    build_repo(path)
+    (path / "tests" / "test_env.py").write_text(test_text)
+    _git(path, "add", "--", "tests/test_env.py")
+    _git(path, "commit", "-q", "-m", "env")
+    return path
+
+
+@pytest.mark.slow
+def test_a_test_process_starts_with_sigint_at_its_default(tmp_path: Path) -> None:
+    repo = env_repo(tmp_path / "repo", SIGINT_TEST)
+    ignoring = ["sh", "-c", 'trap "" INT; exec "$@"', "sh"]
+
+    done = subprocess.run(
+        [*ignoring, PY, str(_SCRIPT), *ENV_RUN, "--repo", str(repo), "--python", PY],
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.splitlines()[-1] == ALL_KILLED
+
+
+def only_git_on_path(bin_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Set the caller's `PATH` to `bin_dir`, which holds a link to `git` alone."""
+    git = shutil.which("git")
+    assert git is not None
+    bin_dir.mkdir()
+    (bin_dir / "git").symlink_to(git)
+    monkeypatch.setenv("PATH", str(bin_dir))
+
+
+def test_the_tests_path_opens_with_the_folder_of_the_interpreter(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = env_repo(tmp_path / "repo", PATH_TEST)
+    bin_dir = tmp_path / "bin"
+    only_git_on_path(bin_dir, monkeypatch)
+    expected = f"{Path(PY).parent}{os.pathsep}{bin_dir}"
+    monkeypatch.setenv("MUTATE_EXPECTED_PATH", expected)
+
+    status, printed, refusal = run(capsys, repo, *ENV_RUN)
+
+    assert (status, printed[-1:]) == (0, [ALL_KILLED]), refusal
+
+
+def test_the_folder_of_an_interpreter_given_as_a_link_is_the_links(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = env_repo(tmp_path / "repo", PATH_TEST)
+    bin_dir, link_dir = tmp_path / "bin", tmp_path / "linked-python"
+    only_git_on_path(bin_dir, monkeypatch)
+    link_dir.mkdir()
+    (link_dir / "python").symlink_to(PY)
+    monkeypatch.setenv("PYTHONPATH", str(Path(pytest.__file__).parent.parent))
+    monkeypatch.setenv("MUTATE_EXPECTED_PATH", f"{link_dir}{os.pathsep}{bin_dir}")
+
+    status = main([*ENV_RUN, "--repo", str(repo), "--python", str(link_dir / "python")])
+
+    captured = capsys.readouterr()
+    assert (status, captured.out.splitlines()[-1:]) == (0, [ALL_KILLED]), captured.err
