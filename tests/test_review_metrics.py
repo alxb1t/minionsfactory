@@ -823,7 +823,7 @@ def test_run_logs_give_cost_turns_and_tokens_per_station(
     _worker_log(tmp_path, "0050-x", conformance, spawn("gpt-5.5"), turn)
     _run_log(
         tmp_path,
-        "A.md",
+        "20261105-100000.md",
         "10:00:00 · 0050-x · spawn — converge · model default",
         "10:05:00 · 0050-x · finish — converge · exit 0 · 300s",
         "10:06:00 · 0050-x · spawn — converge · model default · effort high",
@@ -835,7 +835,11 @@ def test_run_logs_give_cost_turns_and_tokens_per_station(
     one = _result(0.25, 1, 1000, m=dict.fromkeys(review_metrics.TOKENS, 1))
     _worker_log(tmp_path, "0050-x", "B-converge.log", one)
     _worker_log(tmp_path, "0050-x", "B-release.log", "codex: a text log")
-    _run_log(tmp_path, "B.md", "11:00:00 · 0050-x · spawn — converge · model m")
+    _run_log(
+        tmp_path,
+        "20261105-110000.md",
+        "11:00:00 · 0050-x · spawn — converge · model m",
+    )
     # The cut and the supervisor are stations; a log's first turn ends its cell.
     # Why: 0100-worker-diet design D12.
     context = {
@@ -891,9 +895,10 @@ def test_run_logs_give_cost_turns_and_tokens_per_station(
     timed_out = tmp_path / "timed-out"
     _findings(timed_out, "0052-z_review.md", _front())
     _worker_log(timed_out, "0052-z", "A-converge.log", {"type": "assistant"})
-    _run_log(timed_out, "A.md", "10:00:00 · 0052-z · spawn — converge · model m")
+    first_run, second_run = "20261105-100000.md", "20261105-110000.md"
+    _run_log(timed_out, first_run, "10:00:00 · 0052-z · spawn — converge · model m")
     _worker_log(timed_out, "0052-z", "B-converge.log", one)
-    _run_log(timed_out, "B.md", "11:00:00 · 0052-z · spawn — converge · model m")
+    _run_log(timed_out, second_run, "11:00:00 · 0052-z · spawn — converge · model m")
     _, rows = review_metrics.cost_table([_record(timed_out, "0052-z")])
     assert rows[0][2] == "$0.25 · 1 turns · 4 tokens · 1 s · 1 of 2"
 
@@ -928,19 +933,19 @@ def _built(root: Path) -> None:
     one = _result(0.5, 3, 60000, m={"inputTokens": 10, "outputTokens": 20})
     two = _result(1.25, 4, 30000, m={"inputTokens": 100})
     opening = {"type": "assistant", "message": {"usage": {"input_tokens": 7}}}
-    _worker_log(root, "0050-x", "A-build.log", opening, one)
-    _worker_log(root, "0050-x", "A-build-2.log", two)
-    _worker_log(root, "0050-x", "A-build-3.log", two)
-    _worker_log(root, "0050-x", "B-build.log", one)
-    _worker_log(root, "0050-x", "C-build.log", "codex: a text log")
+    _worker_log(root, "0050-x", "20261105-100000-build.log", opening, one)
+    _worker_log(root, "0050-x", "20261105-100000-build-2.log", two)
+    _worker_log(root, "0050-x", "20261105-100000-build-3.log", two)
+    _worker_log(root, "0050-x", "20261105-110000-build.log", one)
+    _worker_log(root, "0050-x", "20261105-120000-build.log", "codex: a text log")
     _run_log(
         root,
-        "A.md",
+        "20261105-100000.md",
         "10:00:00 · 0050-x · spawn — build · phase 1 · model m · load 0.5",
         "10:01:00 · 0050-xy · spawn — build · phase 9 · model m",
         "10:05:00 · 0050-x · spawn — build · close · model m",
     )
-    _run_log(root, "B.md", "11:00:00 · 0050-x · spawn — build · model m")
+    _run_log(root, "20261105-110000.md", "11:00:00 · 0050-x · spawn — build · model m")
 
 
 def test_build_cost_is_booked_by_phase(tmp_path: Path) -> None:
@@ -966,11 +971,12 @@ def test_build_cost_is_booked_by_phase(tmp_path: Path) -> None:
     # A change no run has moved keeps its logs in the stamp's folder.
     old = tmp_path / "old"
     _log(old / ".minions" / "findings" / "0060-y_review.md", _front())
-    _log(old / ".minions" / "runs" / "A" / "0060-y_build.log", _result(2.0, 1, 1000))
-    _log(old / ".minions" / "runs" / "A" / "0060-y_build-2.log", _result(3.0, 1, 1000))
+    stamped = old / ".minions" / "runs" / "20261105-100000"
+    _log(stamped / "0060-y_build.log", _result(2.0, 1, 1000))
+    _log(stamped / "0060-y_build-2.log", _result(3.0, 1, 1000))
     _run_log(
         old,
-        "A.md",
+        "20261105-100000.md",
         "10:00:00 · 0060-y · spawn — build · phase 4 · model m",
         "10:01:00 · 0060-y · spawn — build · repair · model m",
     )
@@ -988,6 +994,16 @@ def test_build_cost_is_booked_by_phase(tmp_path: Path) -> None:
     assert review_metrics.main(args) == 0
     data = json.loads(out.with_name("review-metrics.json").read_text())
     assert data["phases"] == json.loads(json.dumps(rows))
+
+
+def test_a_run_log_that_is_a_folder_is_passed_by(tmp_path: Path) -> None:
+    _built(tmp_path)
+    run = tmp_path / ".minions" / "runs" / "20261105-100000.md"
+    run.unlink()
+    run.mkdir()
+
+    assert [row["phase"] for row in _phase_rows(tmp_path, "0050-x")] == [None] * 5
+    assert _record(tmp_path, "0050-x")["spawns_build"] == 1
 
 
 def test_the_phase_table_has_a_row_per_build_log(tmp_path: Path) -> None:
@@ -1439,7 +1455,7 @@ def test_the_cross_model_numbers(
     _worker_log(repo, "0010-a", "A-converge-conformance.log", spawn, turn)
     _run_log(
         repo,
-        "A.md",
+        "20261108-100000.md",
         "10:00:00 · 0010-a · spawn — converge · model m",
         "10:01:00 · 0010-a · spawn — converge-conformance · model gpt-6.1-sol",
     )
@@ -2170,11 +2186,15 @@ def test_operator_work_is_booked_to_the_nearest_mark(
     (repo / ".minions" / "runs" / "20261105-120000.md").mkdir()
     # A log whose name is no stamp has no date, so no mark.
     _run_log(repo, "notes.md", "10:00:20 · 0006-q · spawn — build · model m")
+    _cut_log(repo, "0001-x", 30)
+    late = "2026-11-06T13:00:30Z"
     _written(
         tmp_path / "sessions",
         "s1",
         _used("mA", 0, 1),
         _plan_call("t1", 1),
+        _cut("tq", 2, "/b/x.md"),
+        _queue_answer("tq", "0001-x"),
         _used("mB", 2, 100),
         _write("t2", 3, "/b/x.md"),
         _used("mC", 5, 2),
@@ -2182,29 +2202,23 @@ def test_operator_work_is_booked_to_the_nearest_mark(
         _used("mD", 20, 4),
         _used("mE", 50, 8),
         _line("assistant", "2026-11-06T00:00:20Z", id="mF", usage={"input_tokens": 32}),
+        _line("assistant", late, id="mG", usage={"input_tokens": 64}),
+        _line(
+            "assistant", "2026-11-07T00:30:30Z", id="mH", usage={"input_tokens": 128}
+        ),
     )
     _subagent(tmp_path / "sessions", "s1", "a", "tL", _used("a1", 55, 16))
-    sessions = review_metrics._sessions([tmp_path / "sessions"], set())
-    spans = review_metrics._spans(sessions)
-    queued = [{"chain": 0, "id": "0001-x", "repo": "repo", "time": _when(2)}]
 
-    marks = review_metrics._marks([repo], queued)
+    booked = review_metrics.booked([repo], [tmp_path / "sessions"])
 
-    assert [(m["change"], m["time"]) for m in marks] == [
-        ("0001-x", _when(2)),
-        ("0002-y", _when(10)),
-        (None, _when(40)),
-        ("0004-w", datetime(2026, 11, 5, 23, 59, 50, tzinfo=UTC)),
-        ("0005-v", datetime(2026, 11, 6, 0, 0, 10, tzinfo=UTC)),
-        ("0007-t", datetime(2026, 11, 6, 13, 0, 0, tzinfo=UTC)),
-        ("0008-s", datetime(2026, 11, 7, 0, 30, 0, tzinfo=UTC)),
-    ]
-    rows = review_metrics._operator(sessions, spans, marks)
-    assert [(r["repo"], r["change"], r["station"], r["tokens"]) for r in rows] == [
-        (None, None, "operator", 9),
-        ("repo", "0001-x", "operator", 18),
-        ("repo", "0002-y", "operator", 4),
-        ("repo", "0005-v", "operator", 32),
+    rows = [row for row in booked if row["station"] == "operator"]
+    assert [(r["repo"], r["change"], r["tokens"]) for r in rows] == [
+        (None, None, 9),
+        ("repo", "0001-x", 18),
+        ("repo", "0002-y", 4),
+        ("repo", "0005-v", 32),
+        ("repo", "0007-t", 64),
+        ("repo", "0008-s", 128),
     ]
     assert all(r["seconds"] is None for r in rows)
 
@@ -2234,11 +2248,10 @@ def test_operator_work_is_booked_to_the_nearest_mark(
     for n, (session, cwd) in enumerate(heads.items()):
         head = {"type": "user", "timestamp": _at(0)} | ({"cwd": cwd} if cwd else {})
         status = _tool("t1", _at(31), "Bash", command="conduct.py status")
-        _written(folder, session, head, status, _used(f"m{n}", 30, 2**n))
-    both = review_metrics._marks([repo, other], queued)
+        _written(folder / session, session, head, status, _used(f"m{n}", 30, 2**n))
+    both = [repo, other]
     by_session = {
-        s["id"]: review_metrics._operator([s], [], both, [repo, other])
-        for s in review_metrics._sessions([folder], set())
+        session: review_metrics.booked(both, [folder / session]) for session in heads
     }
     booked = {
         session: [(r["repo"], r["change"]) for r in rows]
@@ -2255,31 +2268,31 @@ def test_operator_work_is_booked_to_the_nearest_mark(
         "stray": near,
         "missing": near,
     }
-    (equal,) = [
-        s for s in review_metrics._sessions([folder], set()) if s["id"] == "equal"
-    ]
+    (equal,) = review_metrics._sessions([folder / "equal"], set())
     assert equal["cwd"] == str(other)
-    (row,) = review_metrics._operator([equal], [], both)
+    marks = [
+        {"time": _when(5), "repo": "other", "change": "0009-o"},
+        {"time": _when(10), "repo": "repo", "change": "0002-y"},
+    ]
+    (row,) = review_metrics._operator([equal], [], marks)
     assert (row["repo"], row["change"]) == ("repo", "0002-y")
 
     nested = repo / "service"
     _run_log(
         nested, "20261105-100000.md", "10:00:05 · 0010-n · spawn — build · model m"
     )
-    nested_marks = review_metrics._marks([repo, nested], queued)
     for name, cwd in (("exact", nested), ("contained", nested / "sub")):
         _written(
-            tmp_path / "nested-sessions",
+            tmp_path / "nested-sessions" / name,
             name,
             {"type": "user", "timestamp": _at(0), "cwd": str(cwd)},
             _tool("nested-status", _at(31), "Bash", command="conduct.py status"),
             _used("nested-message", 30, 11),
         )
-    nested_sessions = review_metrics._sessions([tmp_path / "nested-sessions"], set())
-    assert {session["id"] for session in nested_sessions} == {"exact", "contained"}
     for configured in ([repo, nested], [nested, repo]):
-        for session in nested_sessions:
-            (row,) = review_metrics._operator([session], [], nested_marks, configured)
+        for name in ("exact", "contained"):
+            sessions = [tmp_path / "nested-sessions" / name]
+            (row,) = review_metrics.booked(configured, sessions)
             assert (row["repo"], row["change"], row["tokens"], row["turns"]) == (
                 "service",
                 "0010-n",

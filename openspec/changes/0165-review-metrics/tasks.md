@@ -8,7 +8,7 @@ The phases: the pins, the home's functions, then the findings, the status log an
 - [x] 2 — The home's functions · moderate
 - [x] 3 — The findings · moderate
 - [x] 4 — The status log · hard
-- [ ] 5 — The run logs · moderate
+- [x] 5 — The run logs · moderate
 - [ ] 6 — The record · moderate
 
 ## 1 — The pins
@@ -69,17 +69,17 @@ The phases: the pins, the home's functions, then the findings, the status log an
 
 ## 5 — The run logs
 
-- [ ] 5.1 Read site S19 (`skills/mf-review-metrics/scripts/review_metrics.py:796-824`) through `runlog.logs` and `runlog.events`: a spawn line is an event of the change whose detail is the station's name followed by ` ·` or by nothing, as today, so `converge` counts no checker's spawn; a log whose name is no stamp or that the module refuses is passed by ([D7](design.md#d7)). In `tests/test_review_metrics.py` a fixture run log named by a letter gets a stamp's name where the name is not the test's point ([D10](design.md#d10)); values that turn follow [D1](design.md#d1). **CORPUS** `review-metrics`
+- [x] 5.1 Read site S19 (`skills/mf-review-metrics/scripts/review_metrics.py:796-824`) through `runlog.logs` and `runlog.events`: a spawn line is an event of the change whose detail is the station's name followed by ` ·` or by nothing, as today, so `converge` counts no checker's spawn; a log whose name is no stamp or that the module refuses is passed by ([D7](design.md#d7)). In `tests/test_review_metrics.py` a fixture run log named by a letter gets a stamp's name where the name is not the test's point ([D10](design.md#d10)); values that turn follow [D1](design.md#d1). **CORPUS** `review-metrics`
   Verify: `uv run pytest tests/test_review_metrics.py tests/test_review_metric_pins_runs.py -n auto -q` exits `0`.
-- [ ] 5.2 Read site S20 (`skills/mf-review-metrics/scripts/review_metrics.py:827-862`) through `runlog.logs` and `runlog.events`: the log its build log's name stamps is read only when `runlog.logs` lists it, and the phase word stays read by the script. A fixture named by a letter gets a stamp's name as in sub-task 5.1; add a case for a run log that is a folder; values that turn follow [D1](design.md#d1). **CORPUS** `review-metrics`
+- [x] 5.2 Read site S20 (`skills/mf-review-metrics/scripts/review_metrics.py:827-862`) through `runlog.logs` and `runlog.events`: the log its build log's name stamps is read only when `runlog.logs` lists it, and the phase word stays read by the script. A fixture named by a letter gets a stamp's name as in sub-task 5.1; add a case for a run log that is a folder; values that turn follow [D1](design.md#d1). **CORPUS** `review-metrics`
   Verify: `uv run pytest tests/test_review_metrics.py tests/test_review_metric_pins_runs.py -n auto -q` exits `0`.
-- [ ] 5.3 Read site S21 (`skills/mf-review-metrics/scripts/review_metrics.py:1408-1434`, `skills/mf-review-metrics/scripts/review_metrics.py:111-112`) through `runlog.logs`, `runlog.events` and `runlog.timed`, with the day rule of [D5](design.md#d5) for the run log; an event's epoch second comes back as a time in UTC by `datetime.fromtimestamp` with `UTC`, so a test that sets `TZ` holds. The direct calls of it in `tests/test_review_metrics.py` are re-pointed at `booked` ([D10](design.md#d10)); values that turn follow [D1](design.md#d1). **CORPUS** `review-metrics`
+- [x] 5.3 Read site S21 (`skills/mf-review-metrics/scripts/review_metrics.py:1408-1434`, `skills/mf-review-metrics/scripts/review_metrics.py:111-112`) through `runlog.logs`, `runlog.events` and `runlog.timed`, with the day rule of [D5](design.md#d5) for the run log; an event's epoch second comes back as a time in UTC by `datetime.fromtimestamp` with `UTC`, so a test that sets `TZ` holds. The direct calls of it in `tests/test_review_metrics.py` are re-pointed at `booked` ([D10](design.md#d10)); values that turn follow [D1](design.md#d1). **CORPUS** `review-metrics`
   Verify: `uv run pytest tests/test_review_metrics.py tests/test_review_metric_pins_runs.py -n auto -q` exits `0`.
-- [ ] 5.4 Read site S22 (`skills/mf-review-metrics/scripts/review_metrics.py:38-45`, `skills/mf-review-metrics/scripts/review_metrics.py:1661-1706`) through `eras.old_names` and `eras.old_change`; the new file names come from the layout module's path functions, so the script spells no file name of a state file, and the listing of the old findings folder stays the script's. Values that turn follow [D1](design.md#d1). **CORPUS** `review-metrics`
+- [x] 5.4 Read site S22 (`skills/mf-review-metrics/scripts/review_metrics.py:38-45`, `skills/mf-review-metrics/scripts/review_metrics.py:1661-1706`) through `eras.old_names` and `eras.old_change`; the new file names come from the layout module's path functions, so the script spells no file name of a state file, and the listing of the old findings folder stays the script's. Values that turn follow [D1](design.md#d1). **CORPUS** `review-metrics`
   Verify: `uv run pytest tests/test_review_metrics.py tests/test_review_metric_pins_runs.py tests/test_review_metric_pins_findings.py tests/test_eras.py -n auto -q` exits `0`.
-- [ ] 5.5 Take out `_MARK`, `OLD_FILES` and `HALF_DAY` from `skills/mf-review-metrics/scripts/review_metrics.py`. Find the readers of each name with `git grep -nw` first, and re-point each one found.
+- [x] 5.5 Take out `_MARK`, `OLD_FILES` and `HALF_DAY` from `skills/mf-review-metrics/scripts/review_metrics.py`. Find the readers of each name with `git grep -nw` first, and re-point each one found.
   Verify: `uv run pytest tests/test_review_metrics.py tests/test_review_metric_pins_runs.py -n auto -q` exits `0`.
-- [ ] 5.6 Change the map's row for the script in `docs/modules.md` to the modules it loads, and take from the lists of `tests/test_structure.py` the entries the test's own message says this phase's sites left unspelled ([D11](design.md#d11)). Name each turned value in the build notes.
+- [x] 5.6 Change the map's row for the script in `docs/modules.md` to the modules it loads, and take from the lists of `tests/test_structure.py` the entries the test's own message says this phase's sites left unspelled ([D11](design.md#d11)). Name each turned value in the build notes.
   Verify: `uv run pytest tests/test_review_metrics.py tests/test_review_metric_pins_runs.py tests/test_runlog.py tests/test_eras.py tests/test_structure.py -n auto -q` exits `0`.
 
 ## 6 — The record

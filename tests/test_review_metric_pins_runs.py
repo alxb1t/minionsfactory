@@ -482,11 +482,11 @@ def test_only_a_line_of_the_log_shape_marks_a_change(tmp_path: Path) -> None:
     booked = _bookings(tmp_path, {"20261105-100000.md": lines}, clocks)
 
     assert booked == {
-        None: [12, 13],
+        None: [13],
         "0001-aa": list(range(9)),
         "0009-ii-": [9],
         "0010-jj": [10],
-        "0011-kk": [11],
+        "0011-kk": [11, 12],
         "0014-nn": [14, 15, 16, 17, 18],
     }
 
@@ -547,7 +547,7 @@ def test_a_clock_stepping_back_by_exactly_half_a_day_stays_on_its_day(
 
     booked = _bookings(tmp_path, {"20261105-100000.md": lines}, clocks)
 
-    assert booked == {"0002-bb": [0], "0003-cc": [1], "0001-aa": [2, 3]}
+    assert booked == {None: [0, 1], "0001-aa": [2], "0002-bb": [3]}
 
 
 # turns: N7  # noqa: ERA001
@@ -572,13 +572,7 @@ def test_a_clock_stepping_back_by_under_half_a_day_stays_on_its_day(
 
     booked = _bookings(tmp_path, {"20261106-100000.md": lines}, clocks)
 
-    assert booked == {
-        "0004-dd": [0],
-        "0003-cc": [1],
-        "0005-ee": [2],
-        "0007-gg": [3],
-        "0006-ff": [4, 5],
-    }
+    assert booked == {None: [0], "0003-cc": [1, 2, 3, 4], "0005-ee": [5]}
 
 
 # turns: N7  # noqa: ERA001
@@ -595,7 +589,7 @@ def test_the_first_clock_of_a_log_is_on_the_day_of_its_stamp(tmp_path: Path) -> 
 
     booked = _bookings(tmp_path, {"20261107-230000.md": lines}, clocks)
 
-    assert booked == {"0006-ff": [0], "0007-gg": [1, 2]}
+    assert booked == {None: [0, 1], "0006-ff": [2]}
 
 
 # turns: R12  # noqa: ERA001
@@ -612,7 +606,7 @@ def test_marks_at_one_second_book_to_the_log_last_in_name_order(
 
     booked = _bookings(tmp_path, logs, ["10:00:30"])
 
-    assert booked == {"0001-aa": [0]}
+    assert booked == {"0002-aa": [0]}
 
 
 def test_a_bad_byte_in_a_run_log_is_read_past_by_the_marks(tmp_path: Path) -> None:

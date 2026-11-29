@@ -35,18 +35,11 @@ import mflib.findings
 import mflib.kept
 import mflib.layout
 import mflib.prices
+import mflib.runlog
 import mflib.statuslog
 
 TIMEOUT_SECONDS = 600
 DATA = "review-metrics.json"
-FILES = (
-    "conformance.md",
-    "adversarial.md",
-    "review.md",
-    "security.md",
-    "status_log.md",
-)
-OLD_FILES = re.compile(r"(.+)_(?:review|security|status_log)\.md")
 # The checkers an older converge's mailbox started are stations of their own here: a
 # cost cell.
 CHECKERS = (
@@ -67,8 +60,6 @@ CHECKED = {
 }
 # The checkers' names before 0095-converge-roles, read as written.
 OLD_ROLES = ("review", "security")
-# why: a clock set back an hour is no midnight
-HALF_DAY = timedelta(hours=12)
 TOKENS = (
     "inputTokens",
     "outputTokens",
@@ -100,7 +91,7 @@ DAY_SECONDS = 86400
 INIT_LINES = 5
 # The line `conduct.py cut` prints for each version it queued.
 _QUEUED = re.compile(r"^cut: queued (\d{4}-[a-z0-9-]+)", re.MULTILINE)
-_MARK = re.compile(r"^(\d\d:\d\d:\d\d) · (\S+) · (\w+)", re.MULTILINE)
+_BUILD = re.compile(r"build(?: · (phase \d+|close|repair))?(?: · |$)")
 _CHANGE_ID = re.compile(r"\d{4}-[a-z0-9-]+")
 CHARTS = {
     "rounds": "rounds",
@@ -758,22 +749,30 @@ def _station_logs(repo: Path, change: str, station: str) -> list[Path]:
     return [path for paths in found for path in sorted(paths) if path.is_file()]
 
 
+def _spawns(log: Path, change: str) -> list[str]:
+    """Return the detail of each spawn event of the change in a run log.
+
+    e.g. `10:00:06 · 0050-x · spawn — build · phase 1` → "build · phase 1"; a station
+    counts when its name opens the detail, then ` ·` or nothing.
+    """
+    return [
+        event.detail
+        for event in mflib.runlog.events(log)
+        if event.who == change and event.name == "spawn"
+    ]
+
+
 def _cost_logs(repo: Path, change: str) -> Record:
     """Return a change's cost, turns, tokens and seconds per station, over every run.
 
     Why: 0076-context-cost design D1;
     0096-codex-ready design D6; 0100-worker-diet design D12.
     """
-    runs = mflib.layout.runs_dir(repo)
-    spawn = re.compile(
-        rf"^\d\d:\d\d:\d\d · {re.escape(change)} · spawn — ({'|'.join(STATIONS)})"
-        r"(?: ·|$)",
-        re.MULTILINE,
-    )
     spawns = Counter(
-        found
-        for log in runs.glob("*.md")
-        for found in spawn.findall(log.read_text(encoding="utf-8", errors="replace"))
+        station
+        for log in mflib.runlog.logs(mflib.layout.runs_dir(repo))
+        for detail in _spawns(log, change)
+        if (station := detail.partition(" ·")[0]) in STATIONS
     )
     record: Record = {}
     for station in STATIONS:
@@ -796,24 +795,17 @@ def _phases(repo: Path, change: str) -> list[Record]:
     Why: 0148-run-fields design D5.
     """
     moved = _moved(repo, change)
-    spawn = re.compile(
-        rf"^\d\d:\d\d:\d\d · {re.escape(change)} · spawn — build"
-        r"(?: · (phase \d+|close|repair))?(?: · |$)",
-        re.MULTILINE,
-    )
+    runs = mflib.layout.runs_dir(repo)
+    listed = mflib.runlog.logs(runs)
     named: dict[str, list[str]] = {}
     rows: list[Record] = []
     for path in _station_logs(repo, change, "build"):
         before, _, after = path.name.removesuffix(".log").rpartition("build")
         stamp = before.removesuffix("-") if moved else path.parent.name
         if stamp not in named:
-            run = mflib.layout.runs_dir(repo) / f"{stamp}.md"
-            text = (
-                run.read_text(encoding="utf-8", errors="replace")
-                if run.is_file()
-                else ""
-            )
-            named[stamp] = spawn.findall(text)
+            run = runs / f"{stamp}.md"
+            builds = map(_BUILD.match, _spawns(run, change) if run in listed else [])
+            named[stamp] = [found[1] or "" for found in builds if found]
         count = after.removeprefix("-")
         ordinal = int(count) if count.isdecimal() else 1
         held = named[stamp]
@@ -1373,28 +1365,22 @@ def _plan_rows(spans: Sequence[Record], queued: Sequence[Record]) -> list[Record
 def _marks(repos: Sequence[Path], queued: Sequence[Record]) -> list[Record]:
     """Return the marks, oldest first: a queued id's call, a run-log line of a change.
 
-    A `removed` line is a mark with no change. Why: 0115-plan-metrics design D7.
+    A `removed` line is a mark with no change. Why: 0115-plan-metrics design D7;
+    0165-review-metrics design D5.
     """
     marks = [{"time": q["time"], "repo": q["repo"], "change": q["id"]} for q in queued]
     for repo in repos:
-        for log in sorted(mflib.layout.runs_dir(repo).glob("*.md")):
-            last, days = datetime.min, timedelta(0)
-            try:
-                text = log.read_text(encoding="utf-8", errors="replace")
-            except OSError:
-                continue
-            for clock, name, event in _MARK.findall(text):
-                try:
-                    at = datetime.strptime(f"{log.stem[:8]} {clock}", "%Y%m%d %H:%M:%S")
-                except ValueError:
-                    continue
-                if last - (at + days) > HALF_DAY:
-                    days += timedelta(days=1)
-                last = at + days
-                if _CHANGE_ID.fullmatch(name):
-                    change = None if event == "removed" else name
+        for log in mflib.runlog.logs(mflib.layout.runs_dir(repo)):
+            lines = [event.line for event in mflib.runlog.events(log)]
+            for event, seconds in mflib.runlog.timed(log.stem, lines):
+                if _CHANGE_ID.fullmatch(event.who):
+                    change = None if event.name == "removed" else event.who
                     marks.append(
-                        {"time": _utc(last), "repo": repo.name, "change": change}
+                        {
+                            "time": datetime.fromtimestamp(seconds, UTC),
+                            "repo": repo.name,
+                            "change": change,
+                        }
                     )
     return sorted(marks, key=lambda mark: mark["time"])
 
@@ -1473,7 +1459,7 @@ def _converge_workers(repo: Path, change: str) -> list[Record]:
     Why: 0100-worker-diet design D12;
     0108-converge-script design D10.
     """
-    status = _file(repo, change, "status_log.md")
+    status = _file(repo, change, mflib.layout.STATUS_LOG)
     windows = {
         (record["run"], record["round"], record["window"])
         for record in _round_records(status)
@@ -1633,33 +1619,50 @@ def _findings(repo: Path) -> Path:
     return mflib.layout.run_dir(repo) / "findings"
 
 
+def _old(repo: Path, change: str, name: str) -> list[Path]:
+    """Return the old paths of a change's file: its folder's old name, then `findings/`.
+
+    e.g. "0001-x", "conformance.md" → `changes/0001-x/review.md`, then
+    `findings/0001-x_review.md`
+    """
+    run = mflib.layout.run_dir(repo)
+    return [run / path for path in mflib.eras.old_names(change, name)]
+
+
 def _moved(repo: Path, change: str) -> bool:
     """Return whether the change's folder holds its files: it wins over the old ones.
 
     Why: 0080-minions-layout design D5.
     """
     folder = mflib.layout.change_dir(repo, change)
-    return any((folder / name).is_file() for name in FILES)
+    names = (*map(mflib.layout.findings_name, ROLES), mflib.layout.STATUS_LOG)
+    old = (path for name in names for path in _old(repo, change, name))
+    held = [*(folder / name for name in names), *(p for p in old if p.parent == folder)]
+    return any(path.is_file() for path in held)
 
 
 def _file(repo: Path, change: str, name: str) -> Path:
     """Return a change's file by its name in the change's folder, or its old path.
 
-    e.g. "review.md" → `changes/0001-x/review.md`, or `findings/0001-x_review.md`
+    e.g. "status_log.md" → `changes/0001-x/status_log.md`, or
+    `findings/0001-x_status_log.md`
     """
     if _moved(repo, change):
         return mflib.layout.change_dir(repo, change) / name
     return _findings(repo) / f"{change}_{name}"
 
 
-def _checker(repo: Path, change: str, role: str, old: str) -> Path:
+def _checker(repo: Path, change: str, role: str) -> Path:
     """Return a checker's findings file, by its name when it stands, else its old one.
 
-    e.g. ("0001-x", "conformance", "review") → `changes/0001-x/review.md` with no
-    `conformance.md`
+    e.g. ("0001-x", "conformance") → `changes/0001-x/review.md` with no `conformance.md`
     """
-    named = _file(repo, change, f"{role}.md")
-    return named if named.is_file() else _file(repo, change, f"{old}.md")
+    name = mflib.layout.findings_name(role)
+    named = _file(repo, change, name)
+    if named.is_file():
+        return named
+    old = _old(repo, change, name)
+    return old[0] if _moved(repo, change) else old[-1]
 
 
 def _changes(repo: Path) -> set[str]:
@@ -1668,7 +1671,7 @@ def _changes(repo: Path) -> set[str]:
     folders = changes.iterdir() if changes.is_dir() else ()
     moved = {path.name for path in folders if _moved(repo, path.name)}
     names = (path.name for path in _findings(repo).glob("*.md"))
-    return moved | {found[1] for name in names if (found := OLD_FILES.fullmatch(name))}
+    return moved | {found for name in names if (found := mflib.eras.old_change(name))}
 
 
 def _round_one(log: Path, role: str) -> str | None:
@@ -1722,9 +1725,9 @@ def _shadows(repo: Path, change: str) -> list[Record]:
     Why: 0097-cross-model design D12.
     """
     found: list[Record] = []
-    for role, (_, old, _) in CHECKED.items():
-        shade = _file(repo, change, f"shadow-{role}.md")
-        primary = _checker(repo, change, role, old)
+    for role in CHECKED:
+        shade = _file(repo, change, mflib.layout.shadow_name(role))
+        primary = _checker(repo, change, role)
         try:
             held, cast = (mflib.findings.read(path) for path in (primary, shade))
         except OSError:
@@ -1748,12 +1751,12 @@ def read_change(repo: Path, change: str) -> Record:
     Why: 0095-converge-roles design D4;
     0097-cross-model design D12.
     """
-    log = _file(repo, change, "status_log.md")
+    log = _file(repo, change, mflib.layout.STATUS_LOG)
     status = _status_log(log)
     files: list[Record] = []
     roles: list[Record] = []
-    for role, (blocking, old, _) in CHECKED.items():
-        path = _checker(repo, change, role, old)
+    for role, (blocking, _, _) in CHECKED.items():
+        path = _checker(repo, change, role)
         if found := _findings_file(path, role, blocking):
             files.append(found)
             roles.append(_role(found, path.stem, log, status))
@@ -1807,7 +1810,7 @@ def round_data(repo: Path) -> list[Record]:
     logs = {
         change: _round_records(path)
         for change in sorted(_changes(repo))
-        if (path := _file(repo, change, "status_log.md")).is_file()
+        if (path := _file(repo, change, mflib.layout.STATUS_LOG)).is_file()
     }
     windows = {
         change: [r["window"] for r in records if r["window"]]

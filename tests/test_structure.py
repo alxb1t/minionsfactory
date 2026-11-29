@@ -75,10 +75,6 @@ FORMAT_SITES: frozenset[tuple[str, str]] = frozenset(
         ("conduct.py", "- **"),
         # the spec template, no card
         ("cut_context.py", "- **"),
-        # the change files' names
-        ("review_metrics.py", "status_log.md"),
-        # the run log's reader, until the readers' version
-        ("review_metrics.py", r"\d\d:\d\d:\d\d"),
     }
 )
 _OS_WORDS = re.compile(r"\b(sandbox-exec|bwrap|caffeinate|sysctl|ps)\b")
