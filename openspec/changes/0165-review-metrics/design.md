@@ -67,7 +67,7 @@ Phase 2 adds `statuslog.dated(text)`, `findings.unquoted(value)` and the functio
 
 ### D5
 
-The status log counts a day on where the clock steps back by more than twelve hours from the event before it, reading from the run's oldest event up; the oldest event is on the heading's date whatever the heading's time. Some runs of a recorded project hold lines seconds out of order, and under any step back one of them reads a day more. The run log's marks take `runlog.timed`'s rule: any step back is a day on, and the first event is a day on when its clock is twelve hours or more before the stamp's time. No run log on disk differs by it.
+The status log counts a day on where the clock steps back by more than twelve hours from the event before it, reading from the run's oldest event up; the oldest event is on the heading's date whatever the heading's time. Some runs of a recorded project hold lines seconds out of order, and under any step back one of them reads a day more. The run log's marks take `runlog.timed`'s rule: any step back is a day on, and the first event is a day on when its clock is twelve hours or more before the stamp's time. No run log on disk differs by it. The rule is kept knowing its cost: the marks are local clock times, so a clock set back inside one run's life, at the end of daylight saving or by a time correction, dates every later mark of that log a day on, and the operator's spend near them is booked to the nearest wrong mark. The trigger is rare and the page is advisory; `runlog.timed` is the home's rule for its other readers, the viewer among them, and this change gives `runlog` nothing, so the rule stays as it stands and the adversarial card that names the cost goes to the debt.
 
 ### D6
 
@@ -124,7 +124,7 @@ None.
 
 ## Risks / Trade-offs
 
-- A run log's marks follow the module's day rule: a mark whose clock steps back by any amount reads a day on, where today only a step of over twelve hours does. No run log on disk differs by it.
+- A run log's marks follow the module's day rule: a mark whose clock steps back by any amount reads a day on, where today only a step of over twelve hours does. No run log on disk differs by it. A clock set back inside a run's life shifts that log's later marks a day, and the operator's spend near them goes to the wrong change; accepted under [D5](#d5), and carried as debt.
 - A findings file or a status log reached through a link is read today and is a gap after. No such file is on disk.
 - A line above a status log's first heading counts for nothing, where today it can give the engine, the cap or the cards to debt. No status log on disk has one.
 - A card with no priority is no finding. An old file of a recorded project holds such cards; they stay uncounted, as today.
