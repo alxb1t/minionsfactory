@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- `tests/test_review_metric_pins_findings.py`, `tests/test_review_metric_pins_status.py` and `tests/test_review_metric_pins_runs.py` pin what `review_metrics.py` answers on findings, status logs and run logs, before its sites read through the home modules (0165-review-metrics, phase 1).
+
 ## [0.133.1] - 2026-11-29
 
 Gate: local 8m38s · CI not read under mf-ship · 0.133.0: local 8m9s · CI not read under mf-ship

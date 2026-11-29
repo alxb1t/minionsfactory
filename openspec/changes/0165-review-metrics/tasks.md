@@ -4,7 +4,7 @@ The phases: the pins, the home's functions, then the findings, the status log an
 
 ## Progress
 
-- [ ] 1 — The pins · moderate
+- [x] 1 — The pins · moderate
 - [ ] 2 — The home's functions · moderate
 - [ ] 3 — The findings · moderate
 - [ ] 4 — The status log · hard
@@ -13,11 +13,11 @@ The phases: the pins, the home's functions, then the findings, the status log an
 
 ## 1 — The pins
 
-- [ ] 1.1 Copy `test_review_metric_pins_findings.py` with `cp` into `tests/` from the folder `mf-5e3-inputs` of the temporary folder at the filesystem root, changing nothing in it but what the format and lint steps of `make check` ask ([D2](design.md#d2)). No line of the script or of a module changes in this phase.
+- [x] 1.1 Copy `test_review_metric_pins_findings.py` with `cp` into `tests/` from the folder `mf-5e3-inputs` of the temporary folder at the filesystem root, changing nothing in it but what the format and lint steps of `make check` ask ([D2](design.md#d2)). No line of the script or of a module changes in this phase.
   Verify: `uv run pytest tests/test_review_metric_pins_findings.py -n auto -q` exits `0`.
-- [ ] 1.2 Copy `test_review_metric_pins_status.py` the same way from the same folder into `tests/`.
+- [x] 1.2 Copy `test_review_metric_pins_status.py` the same way from the same folder into `tests/`.
   Verify: `uv run pytest tests/test_review_metric_pins_status.py -n auto -q` exits `0`.
-- [ ] 1.3 Copy `test_review_metric_pins_runs.py` the same way from the same folder into `tests/`.
+- [x] 1.3 Copy `test_review_metric_pins_runs.py` the same way from the same folder into `tests/`.
   Verify: `uv run pytest tests/test_review_metric_pins_runs.py -n auto -q` exits `0`.
 
 ## 2 — The home's functions
