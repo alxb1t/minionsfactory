@@ -916,6 +916,7 @@ _SKILL_FIELDS = (
 )
 _REQUIRED_FIELDS = ("name", "description", "license", "compatibility")
 _FIELD_LIMITS = {"description": 1024, "compatibility": 500}
+_LICENSE = "Apache-2.0"
 _NAME_LIMIT = 64
 _BODY_LIMIT = 500
 _NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
@@ -924,8 +925,17 @@ _INDICATOR = re.compile(r"""["'`\[{>|*&!%@#?,]|-(?: |$)""")
 _FENCED = re.compile(
     r"^[ \t]*(`{3,}|~{3,}).*?^[ \t]*\1[ \t]*$", re.MULTILINE | re.DOTALL
 )
+_NON_TEXT = re.compile(
+    r"true|false|yes|no|on|off|y|n|null|~|[-+]?(?:\d[\d_]*\.?\d*|\.\d+)(?:e[-+]?\d+)?"
+    r"|0x[0-9a-f]+|0o[0-7]+|[-+]?\.(?:inf|nan)|\d{4}-\d\d-\d\d(?:[ tT].*)?",
+    re.IGNORECASE,
+)
 _SPAN = re.compile(r"`([^`\n]+)`")
-_LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
+_LINK = re.compile(
+    r"\[(?:[^\[\]]|\[[^\]]*\])*\]\(\s*<?([^)\s>]+)>?(?:\s+[\"'][^)]*)?\)"
+    r"|^ {0,3}\[[^\]]+\]:[ \t]*<?(\S+?)>?(?:[ \t].*)?$",
+    re.MULTILINE,
+)
 _PLACEHOLDER = re.compile(r"<[^<>]+>")
 _PACKAGED = ("references/", "scripts/", "assets/")
 
@@ -962,6 +972,8 @@ def _top_problem(key: str, value: str) -> str | None:
         return "not a field of the standard"
     if key == "metadata":
         return "a map of indented `key: value` lines, not a value" if value else None
+    if _NON_TEXT.fullmatch(value):
+        return "reads as a YAML bool, null, number or date"
     return _plain_problem(value)
 
 
@@ -1032,6 +1044,9 @@ def _field_problems(
                 f"{label}:{number}: {key}: {len(value)} characters, "
                 f"1 to {limit:,} wanted"
             )
+    number, value = fields.get("license", (0, None))
+    if value is not None and value != _LICENSE:
+        problems.append(f"{label}:{number}: license: `{value}` is not `{_LICENSE}`")
     number, name = fields.get("name", (0, None))
     if name is not None and (not _NAME.fullmatch(name) or len(name) > _NAME_LIMIT):
         problems.append(
@@ -1046,8 +1061,12 @@ def _field_problems(
 
 
 def _links(text: str) -> list[str]:
-    """Return the Markdown link targets of `text` outside code, anchors kept."""
-    return _LINK.findall(_SPAN.sub("", _FENCED.sub("", text)))
+    """Return the Markdown link targets of `text` outside code, anchors kept.
+
+    e.g. '[x](./references/a.md "t")' → ["references/a.md"]
+    """
+    found = _LINK.findall(_SPAN.sub("", _FENCED.sub("", text)))
+    return [re.sub(r"^(?:\./)+", "", inline or ref) for inline, ref in found]
 
 
 def _body_problems(base: Path, folder: Path, body: list[str]) -> list[str]:
@@ -1251,6 +1270,19 @@ def test_the_standard_scan_reports_each_breach(tmp_path: Path) -> None:
     spare = _front() + "allowed-tools: Bash\nmetadata:\n  version: 1.0\n"
     assert _scan(tmp_path, "spare", spare) == []
 
+    # The license is Apache-2.0, as D93 says.
+    for n, value in enumerate(("MIT", "")):
+        assert _scan(tmp_path, f"license-{n}", _front(license=value)) == [
+            f"{_WHERE}:4: license: `{value}` is not `Apache-2.0`"
+        ], value
+
+    # A top-level value that YAML loads as a bool, null, number or date is no text.
+    for n, value in enumerate(("true", "No", "null", "~", "123", "1.5", "2026-12-01")):
+        assert _scan(tmp_path, f"nontext-{n}", _front(description=value)) == [
+            f"{_WHERE}:3: description: reads as a YAML bool, null, number or date"
+        ], value
+    assert _scan(tmp_path, "nontext-ok", _front(description="Null of 2026")) == []
+
     # The name is a pattern and its folder's.
     shape = "is not 1 to 64 characters of a-z, 0-9 and single inner hyphens"
     names = {
@@ -1321,6 +1353,18 @@ def test_the_standard_scan_reports_each_breach(tmp_path: Path) -> None:
         f"{_WHERE}: references/sub/d.md: {deep}",
         f"{_WHERE}: references/g.md#x: {deep}",
         "skills/mf-x/references/a.md: b.md: the body does not link it",
+    ]
+
+    # A titled link, a nested-bracket label, a reference-style link and a `./` path
+    # are read as the plain form is.
+    forms = (
+        '[x](references/sub/t.md "title")\n[a [b]](references/sub/n.md)\n'
+        "[r]: references/sub/r.md\n[d](./references/sub/p.md)\n"
+    )
+    root = _plant_skill(tmp_path, "forms", _doc(_front(), forms))
+    assert _standard_problems(root) == [
+        f"{_WHERE}: references/sub/{name}: {deep}"
+        for name in ("t.md", "n.md", "r.md", "p.md")
     ]
 
     linked = body.splitlines()[0] + "\n[b](references/b.md#top)\n"
