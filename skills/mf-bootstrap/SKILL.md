@@ -18,8 +18,8 @@ None. The **target** is the current directory; the **name** is its basename.
 
 ## The files
 
-A template's **target path** is its path under `templates/`, beside this file, without `.tmpl`:
-`templates/openspec/config.yaml.tmpl` → `openspec/config.yaml`.
+A template's **target path** is its path under `assets/`, beside this file, without `.tmpl`:
+`assets/openspec/config.yaml.tmpl` → `openspec/config.yaml`.
 
 | target path | when it already exists |
 |---|---|

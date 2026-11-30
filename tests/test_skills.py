@@ -224,7 +224,7 @@ def test_the_card_scan_reports_an_empty_owner_and_a_second_carrier(
 # A new repo starts under the rules for tests and reads its standards: the bootstrap's
 # `AGENTS.md` states the one and links the other.
 # Why: 0026-test-cost design B13; 0039-repository-standards design D5.
-_AGENTS_TEMPLATE = "skills/mf-bootstrap/templates/AGENTS.md.tmpl"
+_AGENTS_TEMPLATE = "skills/mf-bootstrap/assets/AGENTS.md.tmpl"
 _TEMPLATE_TESTS = "## Tests"
 _TEMPLATE_LINKS = (
     "(CODING_STANDARDS.md)",
@@ -270,7 +270,7 @@ def test_the_template_tests_scan_reports_a_wrong_heading(tmp_path: Path) -> None
 # The bootstrap's templates cover D18's target layout, with `.minions/` as a
 # `.gitignore` line, and the gate template validates the specs.
 # Why: 0024-bootstrap design B11.
-_TEMPLATES = "skills/mf-bootstrap/templates"
+_TEMPLATES = "skills/mf-bootstrap/assets"
 _LAYOUT_ENTRY = re.compile(r"^[├└]── (\S+)")
 _RUN_OUTPUT = ".minions/"
 _ALSO_WRITTEN = (
@@ -303,7 +303,7 @@ def _layout_entries(base: Path) -> list[str]:
 def _layout_problems(base: Path) -> list[str]:
     """Return one line per breach of B11 by `base`'s bootstrap templates.
 
-    e.g. no `AGENTS.md.tmpl` → "…/templates: no template for `AGENTS.md`"
+    e.g. no `AGENTS.md.tmpl` → "…/assets: no template for `AGENTS.md`"
     """
     root = base / _TEMPLATES
     targets = {
@@ -413,6 +413,11 @@ def test_bundled_role_references_resolve() -> None:
     build = _REPO / "skills" / "mf-build" / "SKILL.md"
     assert "](../mf-simplify/SKILL.md)" in build.read_text()
     assert _file_problem(build.parent / "../mf-simplify/SKILL.md") is None
+
+    # why: mf-plan links the cut's models file by a sibling path the scan cannot match.
+    plan = _REPO / "skills" / "mf-plan" / "SKILL.md"
+    assert "](../mf-cut-change/references/models.md)" in plan.read_text()
+    assert _file_problem(plan.parent / "../mf-cut-change/references/models.md") is None
 
 
 def _packet(path: Path) -> list[str]:
@@ -642,6 +647,8 @@ def test_the_plan_scan_reports_a_missing_section(tmp_path: Path) -> None:
 _CUT = "mf-cut-change"
 _REVIEW = "## Step 8.5 — Plan review"
 _MODELS = "## Suggesting models"
+_CUT_MODELS = f"{_CUT}/references/models.md"
+_MODELS_FILE = f"skills/{_CUT_MODELS}"
 
 
 def _section_rows(path: Path, heading: str) -> list[list[str]]:
@@ -677,9 +684,12 @@ def _cut_review_problems(base: Path) -> list[str]:
             problems.append(f"{prefix}: the **{label}** review is not a fresh worker")
         if label == "second" and not row[1].startswith("only when"):
             problems.append(f"{prefix}: the **second** review is not conditional")
-    models = _section_rows(path, _MODELS)
+    models_path = base / _MODELS_FILE
+    if not models_path.is_file():
+        return [*problems, f"{_MODELS_FILE}: does not exist"]
+    models = _section_rows(models_path, _MODELS)
     if not any(row[-1].startswith("Sonnet 5.5 · high") for row in models):
-        problems.append(f"{prefix}: `{_MODELS}` names no Sonnet 5.5 · high build")
+        problems.append(f"{_MODELS_FILE}: `{_MODELS}` names no Sonnet 5.5 · high build")
     return problems
 
 
@@ -694,9 +704,9 @@ def test_the_plan_review_scan_reports_each_breach(tmp_path: Path) -> None:
         {
             _CUT: f"{_REVIEW}\n\n| review | runs | reviewer |\n|---|---|---|\n"
             "| **first** | always | the cutter |\n"
-            "| **second** | always | a message to the first |\n\n"
-            f"{_MODELS}\n\n| the change holds | build with |\n|---|---|\n"
-            "| prose | the strongest tier · medium |\n"
+            "| **second** | always | a message to the first |\n",
+            _CUT_MODELS: f"{_MODELS}\n\n| the change holds | build with |\n|---|---|\n"
+            "| prose | the strongest tier · medium |\n",
         },
     )
 
@@ -704,7 +714,7 @@ def test_the_plan_review_scan_reports_each_breach(tmp_path: Path) -> None:
         f"{prefix}: the **first** review is not a fresh worker",
         f"{prefix}: the **second** review is not a fresh worker",
         f"{prefix}: the **second** review is not conditional",
-        f"{prefix}: `{_MODELS}` names no Sonnet 5.5 · high build",
+        f"{_MODELS_FILE}: `{_MODELS}` names no Sonnet 5.5 · high build",
     ]
 
     # A row past its section's end must not count.
@@ -712,15 +722,24 @@ def test_the_plan_review_scan_reports_each_breach(tmp_path: Path) -> None:
         tmp_path,
         {
             _CUT: f"{_REVIEW}\n\n## Step 9\n\n"
-            "| **second** | only when | a fresh worker |\n\n"
-            f"{_MODELS}\n\n## Never\n\n| x | Sonnet 5.5 · high |\n"
+            "| **second** | only when | a fresh worker |\n",
+            _CUT_MODELS: f"{_MODELS}\n\n## Never\n\n| x | Sonnet 5.5 · high |\n",
         },
     )
 
     assert _cut_review_problems(tmp_path) == [
         f"{prefix}: `{_REVIEW}` has no **first** row",
         f"{prefix}: `{_REVIEW}` has no **second** row",
-        f"{prefix}: `{_MODELS}` names no Sonnet 5.5 · high build",
+        f"{_MODELS_FILE}: `{_MODELS}` names no Sonnet 5.5 · high build",
+    ]
+
+    # A body with no reference file is reported, not read as clean.
+    (tmp_path / _MODELS_FILE).unlink()
+
+    assert _cut_review_problems(tmp_path) == [
+        f"{prefix}: `{_REVIEW}` has no **first** row",
+        f"{prefix}: `{_REVIEW}` has no **second** row",
+        f"{_MODELS_FILE}: does not exist",
     ]
 
 
@@ -779,13 +798,12 @@ def _models_parts_problems(base: Path) -> list[str]:
 
     e.g. a section with no `[supervise]` → ["... has no `[supervise]`"].
     """
-    prefix = f"skills/{_CUT}/SKILL.md"
-    path = base / prefix
+    path = base / _MODELS_FILE
     if not path.is_file():
-        return [f"{prefix}: does not exist"]
+        return [f"{_MODELS_FILE}: does not exist"]
     section = path.read_text().partition(f"{_MODELS}\n")[2].partition("\n## ")[0]
     return [
-        f"{prefix}: `{_MODELS}` has no `{part}`"
+        f"{_MODELS_FILE}: `{_MODELS}` has no `{part}`"
         for part in _PARTS
         if part not in section
     ]
@@ -796,18 +814,23 @@ def test_the_skills_name_the_rescue_and_supervise_parts(tmp_path: Path) -> None:
     plan = (_REPO / "skills" / "mf-plan" / "SKILL.md").read_text()
     assert "rescue <model> <effort> · supervise <model> <effort> · shadow" in plan
 
-    prefix = f"skills/{_CUT}/SKILL.md"
-    _plant(tmp_path, {_CUT: f"{_MODELS}\n\n`[rescue]` [rescue]  # a\n"})
+    _plant(tmp_path, {_CUT_MODELS: f"{_MODELS}\n\n`[rescue]` [rescue]  # a\n"})
 
     assert _models_parts_problems(tmp_path) == [
-        f"{prefix}: `{_MODELS}` has no `{part}`"
+        f"{_MODELS_FILE}: `{_MODELS}` has no `{part}`"
         for part in ("`[supervise]`", "[supervise]  #")
     ]
 
     # A part past the section's end must not count.
-    _plant(tmp_path, {_CUT: f"{_MODELS}\n\n## Never\n\n{' '.join(_PARTS)}\n"})
+    _plant(tmp_path, {_CUT_MODELS: f"{_MODELS}\n\n## Never\n\n{' '.join(_PARTS)}\n"})
 
     assert len(_models_parts_problems(tmp_path)) == len(_PARTS)
+
+    # A body with no reference file is reported, not read as clean.
+    _plant(tmp_path, {_CUT: f"{_MODELS}\n\n{' '.join(_PARTS)}\n"})
+    (tmp_path / _MODELS_FILE).unlink()
+
+    assert _models_parts_problems(tmp_path) == [f"{_MODELS_FILE}: does not exist"]
 
 
 # No skill tells a worker to run a command substitution: the conductor's shell rules

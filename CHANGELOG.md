@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- The bootstrap's template folder and the viewer's page folder become `skills/mf-bootstrap/assets/` and `skills/mf-ui/assets/`, the standard's name for them, and each reader follows. The cut's `## Suggesting models` section moves to `skills/mf-cut-change/references/models.md`, linked from Step 6, Step 11 and `mf-plan`; the scans that read it read the file (0168-agent-skills, phase 1).
+
 ## [0.135.0] - 2026-11-30
 
 Gate: local 8m16s · CI not read under mf-ship · 0.134.1: local 7m57s · CI not read under mf-ship

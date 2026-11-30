@@ -166,7 +166,7 @@ hooks reshape the whole run, is on it.
 - `skills/*/scripts/*` — the bundled scripts, the conductor's among them, run on the operator's machine.
 - `skills/mflib/*` — the shared home: the port to the OS, the layout of the run directory and of the home folder, and the formats of the state files — the staged write, the status log, the findings files, `findings.py`, the debt cards under `.factory/debt/`, `debtfile.py`, the run log, `runlog.py`, the claim, `claim.py`, the models file, `modelsfile.py`, the marks of a change's folder, `marks.py`, the kept files, kept.py, the pin's files and the read of `ship.toml` among them, the price table, `prices.py`, and the home queue, `queue.py`, each following no link, and the old forms of a run, `eras.py`, which reads and writes nothing, reads `layout.py`'s old names and no disk, and which no station loads — loaded by the scripts that run on the operator's machine.
 - `scripts/*` — the metric scripts the gate and the collector run, and the setup script a cloud environment runs as root.
-- `skills/mf-bootstrap/templates/*` — what a new repo's gate, ignore list and threat model start from.
+- `skills/mf-bootstrap/assets/*` — what a new repo's gate, ignore list and threat model start from.
 - `skills/mf-ship/SKILL.md` — the unattended run's instructions, its merges and pushes.
 - `skills/mf-release/SKILL.md` — the merge and push on the person's yes.
 - `skills/mf-converge/references/generic-adversarial.md` — what adversarial checks.

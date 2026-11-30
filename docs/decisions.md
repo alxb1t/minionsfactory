@@ -664,7 +664,7 @@ install nothing ([D2](#d2--the-product-is-the-practice-and-its-skills)).**
 
 - **Why:** what travels between repos is a layout a reader can find, not a tool.
 - **Held in step by:** the layout scan in `tests/test_skills.py`: every entry of the tree has a template in
-  `skills/mf-bootstrap/templates/`.
+  `skills/mf-bootstrap/assets/`.
 
 ### D46 · A repo's own rules live in its coding standards and contribution guide
 

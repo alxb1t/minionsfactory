@@ -144,7 +144,7 @@ def test_betterleaks_finds_a_planted_key(tmp_path: Path) -> None:
     assert not any(key in report.read_text() for _, key in planted)
 
 
-_TEMPLATES = _REPO / "skills" / "mf-bootstrap" / "templates"
+_TEMPLATES = _REPO / "skills" / "mf-bootstrap" / "assets"
 
 
 def _ignored_sample(pattern: str) -> str:
