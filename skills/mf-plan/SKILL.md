@@ -1,6 +1,8 @@
 ---
 name: mf-plan
 description: Plan a version — read the target read-only at its default branch, run MF's checks, grill the person in numbered rounds over the frontier with a recommendation each, and write the brief after every round, ending on a settled table the person confirms. Use before mf-cut-change, when the next version's decisions are not settled yet, or to continue a brief with from=.
+license: Apache-2.0
+compatibility: Part of the MinionsFactory suite, installed whole by make install-skills and never alone. Needs uv, git, and Claude Code or Codex.
 ---
 
 # mf-plan — grill a version to settled decisions, and write the brief the cut reads

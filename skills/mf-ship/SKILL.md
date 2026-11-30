@@ -1,6 +1,8 @@
 ---
 name: mf-ship
 description: Take every cut version to the default branch unattended — build and converge them in parallel, then integrate, run the catch-up round and release each as it is ready, merging and pushing without asking. Use in the primary checkout once versions are planned and cut.
+license: Apache-2.0
+compatibility: Part of the MinionsFactory suite, installed whole by make install-skills and never alone. Needs uv, git, and Claude Code or Codex.
 ---
 
 # mf-ship — take every cut version to the default branch, unattended

@@ -1,6 +1,8 @@
 ---
 name: mf-release
 description: Finalize a built change — verify every release precondition, fold the spec delta into the living specs, archive the change, cut the changelog and tag, then on the person's yes merge into the default branch and push; under merge=yes from mf-ship, merge and leave the push to conduct.py. Use when the build is done and, if `mf-converge` ran, its verdicts are clean.
+license: Apache-2.0
+compatibility: Part of the MinionsFactory suite, installed whole by make install-skills and never alone. Needs uv, git, and Claude Code or Codex.
 ---
 
 # mf-release — verify, fold, archive, tag, then merge and push on a yes

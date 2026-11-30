@@ -1,6 +1,8 @@
 ---
 name: mf-simplify
 description: Simplify a built change's own lines, behaviour-preservingly, on any host — by fixed angles and closed edit kinds, held by the change's spec, design, decisions, standards and threat model, with make check after each angle; one commit, or "lean already" or "nothing kept". Use at the end of mf-build, which runs it, or on a built change before converge.
+license: Apache-2.0
+compatibility: Part of the MinionsFactory suite, installed whole by make install-skills and never alone. Needs uv, git, and Claude Code or Codex.
 ---
 
 # mf-simplify — make the change smaller, and nothing else

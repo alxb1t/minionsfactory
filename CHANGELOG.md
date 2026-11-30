@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 - The bootstrap's template folder and the viewer's page folder become `skills/mf-bootstrap/assets/` and `skills/mf-ui/assets/`, the standard's name for them, and each reader follows. The cut's `## Suggesting models` section moves to `skills/mf-cut-change/references/models.md`, linked from Step 6, Step 11 and `mf-plan`; the scans that read it read the file (0168-agent-skills, phase 1).
+- Each `skills/mf-*/SKILL.md` gains `license: Apache-2.0` and one `compatibility` line, and `mf-supervise`'s description loads as YAML; `LICENSE` holds the Apache-2.0 terms. `tests/test_skills.py` gains one scan of the Agent Skills standard (`_standard_problems`) over each frontmatter, body, link and `assets/` path, a planted case per rule and per misread, and prints each body's token estimate (0168-agent-skills, phase 2).
 
 ## [0.135.0] - 2026-11-30
 

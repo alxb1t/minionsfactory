@@ -1,6 +1,8 @@
 ---
 name: mf-ui
 description: Show every project's ship line as one live page on loopback — each version's stage and why, its phases, converge round, workers and liveness, what needs the person, and the queue — read from the run directories, worktrees and home queue of the recorded repos, in a state folder it alone writes. Use to watch several versions at once, or to start or stop the viewer; an operator tool, never part of a run.
+license: Apache-2.0
+compatibility: Part of the MinionsFactory suite, installed whole by make install-skills and never alone. Needs uv, git, and Claude Code or Codex.
 ---
 
 # mf-ui — one page for the ship line

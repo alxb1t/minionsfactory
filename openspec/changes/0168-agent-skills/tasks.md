@@ -5,7 +5,7 @@ The folders take the standard's names, the standard comes with its scan, the rec
 ## Progress
 
 - [x] 1 — The folders · moderate
-- [ ] 2 — The standard · hard
+- [x] 2 — The standard · hard
 - [ ] 3 — The record · moderate
 
 ## 1 — The folders
@@ -55,21 +55,21 @@ The folders take the standard's names, the standard comes with its scan, the rec
 
 ## 2 — The standard
 
-- [ ] 2.1 Add `LICENSE` at the root: once a `uv run` has synced `.venv`, copy `.venv/lib/python3.12/site-packages/coverage-7.17.2.dist-info/licenses/LICENSE.txt` to it with `cp`, byte for byte ([D4](design.md#d4)).
+- [x] 2.1 Add `LICENSE` at the root: once a `uv run` has synced `.venv`, copy `.venv/lib/python3.12/site-packages/coverage-7.17.2.dist-info/licenses/LICENSE.txt` to it with `cp`, byte for byte ([D4](design.md#d4)).
   Verify: `git hash-object LICENSE` prints `f433b1a53f5b830a205fd2df78e2b34974656c7b`.
-- [ ] 2.2 Add `license: Apache-2.0` and the `compatibility:` line of [D3](design.md#d3) after the `description:` line of each `skills/mf-*/SKILL.md`.
+- [x] 2.2 Add `license: Apache-2.0` and the `compatibility:` line of [D3](design.md#d3) after the `description:` line of each `skills/mf-*/SKILL.md`.
   Verify: `uv run pytest tests/test_skills.py -n auto -q` exits `0`.
-- [ ] 2.3 In `skills/mf-supervise/SKILL.md`, replace `Supervisor: and Decided-by: supervisor trailers` in the `description:` line with the wording of [D3](design.md#d3); every other word stays.
+- [x] 2.3 In `skills/mf-supervise/SKILL.md`, replace `Supervisor: and Decided-by: supervisor trailers` in the `description:` line with the wording of [D3](design.md#d3); every other word stays.
   Verify: `uv run pytest tests/test_skills.py -n auto -q` exits `0`.
-- [ ] 2.4 Add `_read_frontmatter` to `tests/test_skills.py`: the fence of [D1](design.md#d1) and the reader of [D2](design.md#d2), one breach line per refusal, the file read as `utf-8`.
+- [x] 2.4 Add `_read_frontmatter` to `tests/test_skills.py`: the fence of [D1](design.md#d1) and the reader of [D2](design.md#d2), one breach line per refusal, the file read as `utf-8`.
   Verify: `uv run pytest tests/test_skills.py -n auto -q` exits `0`.
-- [ ] 2.5 Add `_LIBRARY` and `_standard_problems` to `tests/test_skills.py`: the folder walk that skips `_LIBRARY`, which holds `mflib`, and the field, name, length, `metadata`, body, reference and `assets/` rules of [D1](design.md#d1), through `_read_frontmatter`.
+- [x] 2.5 Add `_LIBRARY` and `_standard_problems` to `tests/test_skills.py`: the folder walk that skips `_LIBRARY`, which holds `mflib`, and the field, name, length, `metadata`, body, reference and `assets/` rules of [D1](design.md#d1), through `_read_frontmatter`.
   Verify: `uv run pytest tests/test_skills.py -n auto -q` exits `0`.
-- [ ] 2.6 Add `test_every_skill_follows_the_agent_skills_standard` to `tests/test_skills.py`: it asserts `_standard_problems` empty on the repository and prints each body's estimate with `print` ([D7](design.md#d7)).
+- [x] 2.6 Add `test_every_skill_follows_the_agent_skills_standard` to `tests/test_skills.py`: it asserts `_standard_problems` empty on the repository and prints each body's estimate with `print` ([D7](design.md#d7)).
   Verify: `uv run pytest tests/test_skills.py -n auto -q -s` exits `0`.
-- [ ] 2.7 Add `test_the_standard_scan_reports_each_breach` to `tests/test_skills.py`: a planted skill per rule of [D1](design.md#d1)'s table, each asserted by its line, the doubled hyphen of a name among them, and each exemption planted as a pass, the anchor-only link among them.
+- [x] 2.7 Add `test_the_standard_scan_reports_each_breach` to `tests/test_skills.py`: a planted skill per rule of [D1](design.md#d1)'s table, each asserted by its line, the doubled hyphen of a name among them, and each exemption planted as a pass, the anchor-only link among them.
   Verify: `uv run pytest tests/test_skills.py -n auto -q` exits `0`.
-- [ ] 2.8 Add `test_the_standard_scan_reads_each_shape_as_yaml_does` to `tests/test_skills.py`: a planted skill per shape of [D2](design.md#d2)'s table, a CRLF line and a byte-order mark written with `write_bytes`.
+- [x] 2.8 Add `test_the_standard_scan_reads_each_shape_as_yaml_does` to `tests/test_skills.py`: a planted skill per shape of [D2](design.md#d2)'s table, a CRLF line and a byte-order mark written with `write_bytes`.
   Verify: `uv run pytest tests/test_skills.py tests/test_guardrails.py -n auto -q` exits `0`.
 
 ## 3 — The record

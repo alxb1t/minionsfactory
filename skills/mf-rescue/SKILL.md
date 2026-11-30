@@ -1,6 +1,8 @@
 ---
 name: mf-rescue
 description: Rescue a halted version — read its halt, then fix a plan halt with one amend commit to the change's tasks.md and design.md prose, or write a diagnosis to .minions/changes/<change-id>/rescue.md for the person; never code or a test, and a decision only under decide=recommended. Use when mf-ship's conductor starts it in a version's thread after a build, converge or integrate halt.
+license: Apache-2.0
+compatibility: Part of the MinionsFactory suite, installed whole by make install-skills and never alone. Needs uv, git, and Claude Code or Codex.
 ---
 
 # mf-rescue — amend the plan, or say why not

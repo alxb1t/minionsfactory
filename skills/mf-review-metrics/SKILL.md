@@ -1,6 +1,8 @@
 ---
 name: mf-review-metrics
 description: Draw one HTML page of review metrics — rounds, findings, verdicts, workers, duration and tokens, per role, executor and model, the headline numbers, and each station's cost, turns and tokens per change — and its data, review-metrics.json, from the .minions/changes — in a repo no run has moved, the .minions/findings and .minions/runs — of the repos ~/.config/minionsfactory/review-metrics.toml names and every repo a run started in, and the operator's Codex sessions, and the transcripts of the session folders its `sessions` key lists, booked as a `plan` and an `operator` station per change. Use to compare review models on data; an operator tool, never part of a run.
+license: Apache-2.0
+compatibility: Part of the MinionsFactory suite, installed whole by make install-skills and never alone. Needs uv, git, and Claude Code or Codex.
 ---
 
 # mf-review-metrics — what review found, and what it cost

@@ -1,6 +1,8 @@
 ---
 name: mf-cut-change
 description: Cut a new in-repo change from a settled grilling — create its version branch, write the OpenSpec artifacts to mf-build's input contract, check them, commit, and show the human. Use when the decisions for the next change are settled, in the conversation or a brief file, and its change directory does not exist yet.
+license: Apache-2.0
+compatibility: Part of the MinionsFactory suite, installed whole by make install-skills and never alone. Needs uv, git, and Claude Code or Codex.
 ---
 
 # mf-cut-change — write a change `mf-build` can run without guessing

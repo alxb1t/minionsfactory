@@ -1,6 +1,8 @@
 ---
 name: mf-converge
 description: Converge a built change through its conductor script — `conduct.py converge` freezes the diff, fans out conformance and adversarial as fresh read-only workers, reads their verdicts from disk, runs one fix pass and re-verifies, to a cap of three rounds. Use when every phase of a change is built and committed and the branch needs converging before release.
+license: Apache-2.0
+compatibility: Part of the MinionsFactory suite, installed whole by make install-skills and never alone. Needs uv, git, and Claude Code or Codex.
 ---
 
 # mf-converge — run the converge script

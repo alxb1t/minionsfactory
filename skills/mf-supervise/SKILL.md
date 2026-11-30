@@ -1,6 +1,8 @@
 ---
 name: mf-supervise
-description: Supervise a version its rescue left halted — under decide=recommended, answer the build or converge halt the rescue diagnosed or was spent on with one amend of the change directory, carrying Supervisor: and Decided-by: supervisor trailers, or settle an integrate note in spec or docs text for integrate to commit, or commit nothing and say why; never code, a test, any other path, a security critical or high card, a gate makefile approval, a risk the threat model does not accept, an integrate red gate or run-wide halt, a release, merge or push. Use when mf-ship's conductor starts it in a version's thread after its rescue diagnosed or was spent.
+description: Supervise a version its rescue left halted — under decide=recommended, answer the build or converge halt the rescue diagnosed or was spent on with one amend of the change directory, carrying the Supervisor trailer and the Decided-by trailer of supervisor, or settle an integrate note in spec or docs text for integrate to commit, or commit nothing and say why; never code, a test, any other path, a security critical or high card, a gate makefile approval, a risk the threat model does not accept, an integrate red gate or run-wide halt, a release, merge or push. Use when mf-ship's conductor starts it in a version's thread after its rescue diagnosed or was spent.
+license: Apache-2.0
+compatibility: Part of the MinionsFactory suite, installed whole by make install-skills and never alone. Needs uv, git, and Claude Code or Codex.
 ---
 
 # mf-supervise — answer the halt the rescue left

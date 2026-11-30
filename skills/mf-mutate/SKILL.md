@@ -1,6 +1,8 @@
 ---
 name: mf-mutate
 description: Say which lines of a Python region no test notices — make the mutants of a file or a line range by fixed operators, run each in a scratch copy against the tests named, and list the survivors, or replay an edits file, or list the tests a patch turns; no model anywhere in it. Use to probe a suite before a refactor or after a change; an operator tool, never part of a run.
+license: Apache-2.0
+compatibility: Part of the MinionsFactory suite, installed whole by make install-skills and never alone. Needs uv, git, and Claude Code or Codex.
 ---
 
 # mf-mutate — which lines no test notices
