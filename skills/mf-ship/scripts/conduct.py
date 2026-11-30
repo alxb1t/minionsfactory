@@ -46,6 +46,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import mflib.claim
 import mflib.debtfile
 import mflib.findings
+import mflib.judged
 import mflib.kept
 import mflib.layout
 import mflib.marks
@@ -64,7 +65,6 @@ PYPI_INDEX = "https://pypi.org/simple"
 PREFETCH_SECONDS = 600
 RETRIES = (0, 10, 30)
 PUSH_RETRIES = (0, 10)
-LOCK_STALE = 600
 REJOIN_POLL = 10
 # The most of a file a worker leaves that `_bounded` reads.
 READ_BYTES = 65536
@@ -1087,15 +1087,6 @@ def _is_event(line: str, event: str) -> bool:
     return mflib.statuslog.is_event(line, event)
 
 
-def _clear_stale_lock(primary: Path, name: str) -> int | None:
-    """Remove the lock `name` older than `LOCK_STALE`; return its age in seconds.
-
-    The break is `debtfile.break_stale`'s. Why: 0053-sandbox-patch design D3;
-    0139-debt design D6.
-    """
-    return mflib.debtfile.break_stale(primary / name, LOCK_STALE)
-
-
 def _fresh_tmp(primary: Path) -> str | None:
     """Leave `.minions/tmp/`, the Claude workers' `TMPDIR`, empty; return why to halt.
 
@@ -1190,6 +1181,42 @@ def _converge_halt(runs: Path, change: str) -> str | None:
     """Return the newest converge run's top event when it is a halt, else None."""
     end = _run_end(runs, change)
     return end if end and _is_event(end, "halt") else None
+
+
+def _pool_reads(primary: Path, tree: Path) -> bool:
+    """Return whether the worktree's folder and the old file read as a writer does.
+
+    A bad entry, or a card file `HEAD` does not hold, is not clean.
+    """
+    try:
+        found = mflib.debtfile.folder_cards(tree)
+        mflib.debtfile.old_cards(primary)
+    except mflib.debtfile.Unreadable:
+        return False
+    rel = mflib.layout.debt_rel()
+    listed = _git(tree, "ls-tree", "-r", "-z", "--name-only", "HEAD", rel)
+    held = mflib.debtfile.named(listed)
+    return not found.bad and not mflib.debtfile.untracked(found.cards, held)
+
+
+def _debt_resumes(primary: Path, tree: Path, halt: str) -> str | None:
+    """Return why converge resumes at Step 9 on a debt halt, else None.
+
+    An old lock halt resumes, a resumable one once the pool reads clean; another waits.
+    Why: 0167-factory-folder design D15.
+    """
+    if not mflib.statuslog.names_debt(halt):
+        return None
+    event = mflib.statuslog.parse_event(halt)
+    detail = event.detail if event else halt
+    plain, unreadable = mflib.statuslog.DEBT_STEP
+    if detail.startswith(plain):
+        return None
+    if not detail.startswith(unreadable):
+        return "halted on the debt lock: resumes at Step 9"
+    if _pool_reads(primary, tree):
+        return "halted on a debt entry that is gone: resumes at Step 9"
+    return None
 
 
 def _run_started(runs: Path, change: str) -> bool:
@@ -1298,28 +1325,27 @@ def _answered(runs: Path, tree: Path, change: str, halt: str) -> bool:
     """Return whether a commit answered a converge halt.
 
     Why: 0071-ship-fixes design D5; 0084-ship-fixes-2 design D1;
-    0092-amend-round design D2.
+    0092-amend-round design D2; 0167-factory-folder design D15.
     """
     found = HALT_HEAD.search(halt)
     halted = found and _maybe(
         tree, "rev-parse", "-q", "--verify", f"{found[1]}^{{commit}}"
     )
-    if not halted:
+    if not halted or mflib.statuslog.names_debt(halt):
         return False
     halted = halted.strip()
-    if halted == _git(tree, "rev-parse", "HEAD").strip():
+    if _judges(runs, tree, [halted], _git(tree, "rev-parse", "HEAD").strip()):
         return False
     if _before_round(runs, change, halt):
         return _ancestor(tree, halted, "HEAD")
     if any(_amends(tree, change, halted)):
         return True
+    heads: list[str] = []
     for role in ROLES:
         text = _findings(runs, change, role)
         judged = mflib.findings.frontmatter(text, "head") if text is not None else None
-        resolved = judged and _maybe(
-            tree, "rev-parse", "-q", "--verify", f"{judged}^{{commit}}"
-        )
-        if not resolved or resolved.strip() != halted:
+        heads.append(judged or "")
+        if not judged or not _judges(runs, tree, heads, halted):
             return False
     return _ancestor(tree, halted, "HEAD")
 
@@ -1363,6 +1389,25 @@ def _restamp(runs: Path, change: str, buried: str) -> int:
         os.close(fd)
 
 
+def _judges(runs: Path, tree: Path, heads: list[str], tip: str) -> bool:
+    """Return whether findings at `heads` judge `tip`, each head resolved in full first.
+
+    A head that names no commit judges nothing. Why: 0167-factory-folder design D8.
+    """
+
+    def run(args: list[str]) -> tuple[int, str]:
+        done = _run(tree, *args)
+        return done.returncode, done.stdout
+
+    full = set()
+    for each in heads:
+        resolved = _maybe(tree, "rev-parse", "-q", "--verify", f"{each}^{{commit}}")
+        if resolved is None:
+            return False
+        full.add(resolved.strip())
+    return mflib.judged.judged(run, full, tip, mflib.marks.record(runs.parent))
+
+
 def _unjudged(
     runs: Path,
     tree: Path,
@@ -1379,6 +1424,7 @@ def _unjudged(
         return None
     head = _git(tree, "rev-parse", rev).strip()
     front = mflib.findings.frontmatter
+    heads: list[str] = []
     for role in ROLES:
         file = mflib.layout.findings_file(runs.parent, change, role)
         try:
@@ -1390,8 +1436,8 @@ def _unjudged(
         if (verdict := front(text, "verdict")) != "clean":
             return f"{role}: verdict {verdict}"
         judged = front(text, "head") or ""
-        resolved = _maybe(tree, "rev-parse", "-q", "--verify", f"{judged}^{{commit}}")
-        if not judged or (resolved or "").strip() != head:
+        heads.append(judged)
+        if not judged or not _judges(runs, tree, heads, head):
             return f"{role}: judged {judged or 'no head'}, not {rev}"
     return None
 
@@ -1632,8 +1678,8 @@ def stage_of(
     # why: a skipped converge has no halt or run to read; 0105-converge-switches D2
     skipped = "converge" in _read_skips(runs, change, skips)
     if halt := None if skipped else _converge_halt(runs, change):
-        if mflib.statuslog.names_lock(halt):
-            return "converge", "halted on the debt lock: resumes at Step 9"
+        if why := _debt_resumes(primary, tree, halt):
+            return "converge", why
         if _rerun(runs, tree, change, halt):
             return "converge", RERUN
         if _answered(runs, tree, change, halt):
@@ -5093,6 +5139,20 @@ class Run:
             for step in ("finish", "merge")
         )
 
+    def commit_guard(self, tree: Path) -> str | None:
+        """Return the halt of a git config key a worker planted, else None.
+
+        Converge calls it before its card commit's `git add`, as `finish_release` checks
+        before the release. Why: 0167-factory-folder design D11.
+        """
+        try:
+            if changed := _config_changed(self.primary, self.git_state):
+                raise changed
+            _refuse_config_commands(tree)
+        except Stop as stop:
+            return str(stop)
+        return None
+
     def said(self, change: str) -> Callable[[str], None]:
         """Return a printer that logs each `<event> — <detail>` line as that event.
 
@@ -7043,60 +7103,6 @@ class Run:
                 return
             time.sleep(REJOIN_POLL)
 
-    def unlock(self, name: str) -> None:
-        """Remove the lock `name` when stale, logging its age."""
-        if (age := _clear_stale_lock(self.primary, name)) is not None:
-            self.log.event("run", "unlock", f"{name}, {age}s old")
-
-    def migrate_debt(self) -> str | None:
-        """Move an old `backlog.md` to `debt.md`; return why the run must halt.
-
-        Why: 0079-debt-rename design D3;
-        0088-paydown-2 design D1.
-        """
-        primary = self.primary
-        old, new = mflib.layout.backlog_file(primary), mflib.layout.debt_file(primary)
-        old_lock, lock = (
-            mflib.layout.backlog_lock(primary),
-            mflib.layout.debt_lock(primary),
-        )
-        old_name, new_name = (
-            str(old.relative_to(primary)),
-            str(new.relative_to(primary)),
-        )
-        old_lock_name = str(old_lock.relative_to(primary))
-        lock_name = str(lock.relative_to(primary))
-        both = f"{old_name} and {new_name} both stand: a person settles which to keep"
-        if old.is_file() and new.exists():
-            return both
-        self.unlock(old_lock_name)
-        if not os.path.lexists(old):
-            return None
-        if old.is_symlink():
-            # A link would make the debt a second name of the file it names.
-            return f"{old_name} is a link: a person settles what it names"
-        if not old.is_file():
-            # why: 0139-debt design D8
-            return f"{old_name} is no regular file: a person settles what it is"
-        if old_lock.is_dir():
-            return f"{old_lock_name} is held: a person or a hand-run writer holds it"
-        if old_lock.exists():
-            return f"{old_lock_name} is a file, not a lock: a person removes it"
-        self.unlock(lock_name)
-        if lock.is_symlink() or (lock.exists() and not lock.is_dir()):
-            return f"{lock_name} is a file, not a lock: a person removes it"
-        try:
-            with mflib.debtfile.lock(lock):
-                # A link never replaces: a debt file made since the check stands.
-                os.link(old, new)
-                old.unlink()
-        except mflib.debtfile.Held:
-            return f"{lock_name} is held: a person or a hand-run writer holds it"
-        except FileExistsError:
-            return both
-        self.log.event("run", "move", f"{old_name} → {new_name}")
-        return None
-
     def migrate_layout(self) -> str | None:
         """Move each change's old-layout files into its folder; return why to halt.
 
@@ -7205,11 +7211,10 @@ class Run:
             return 1
         if unkept := _keep_origin(self.primary):
             self.log.event("run", "unkept", unkept)
-        if why := self.migrate_debt() or self.migrate_layout():
+        if why := self.migrate_layout():
             self.halt("run", why)
             self.log.event("run", "halt", self.closing())
             return 1
-        self.unlock(str(mflib.layout.debt_lock(self.primary).relative_to(self.primary)))
         roots = [SKILLS_DIR, *_pin()["trees"]()]
         if why := (
             _fresh_tmp(self.primary)
@@ -9002,24 +9007,20 @@ def _merge_commit(primary: Path, version: Version) -> str | None:
     return None
 
 
-def _cards(debt: Path, change: str) -> list[str]:
-    """Return the ids of the cards under the change's debt heading.
+def _cards_part(tree: Path, primary: Path, change: str) -> str:
+    """Return the report's part for a change's debt cards, or why they cannot be read.
 
-    A debt it may not read raises `Unreadable`. e.g. "- **0016·R5 — a title**" →
-    "0016·R5"
-    """
-    return mflib.debtfile.ids(mflib.debtfile.read(debt), change)
-
-
-def _cards_part(debt: Path, change: str) -> str:
-    """Return the report's part for a change's debt cards, or why it may not read it.
-
-    e.g. "cards 0016·R5", "debt unreadable: it is a link". Why: 0139-debt design D9.
+    e.g. "cards 0016·R5 · bad entry <path>: <why>", "debt unreadable: <path>: <why>".
+    Why: 0139-debt design D9; 0167-factory-folder design D5 and D6.
     """
     try:
-        return f"cards {' '.join(_cards(debt, change)) or 'none'}"
+        found = mflib.debtfile.folder_cards(tree)
+        old = mflib.debtfile.old_cards(primary)
     except mflib.debtfile.Unreadable as unread:
         return f"debt unreadable: {unread.reason}"
+    mine = mflib.debtfile.change_cards(mflib.debtfile.pool(found.cards, old), change)
+    named = f"cards {' '.join(sorted(mine)) or 'none'}"
+    return " · ".join([named, *(f"bad entry {reason}" for reason in found.bad)])
 
 
 def _change_number(change: str) -> int:
@@ -9083,7 +9084,7 @@ def report(cwd: Path) -> str:
             else None
         )
         page = mflib.layout.metrics_page(primary, change)
-        cards = _cards_part(mflib.layout.debt_file(primary), change)
+        cards = _cards_part(version.tree or primary, primary, change)
         lines.append(
             " · ".join(
                 [

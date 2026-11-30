@@ -3,6 +3,7 @@
 import ast
 import fnmatch
 import re
+import tomllib
 from collections import Counter
 from pathlib import Path
 
@@ -82,6 +83,7 @@ _PORT = "skills/mflib/platform.py"
 _LAYOUT = "skills/mflib/layout.py"
 _STATE = ".minions"
 _STATE_PREFIX = ".minions/"
+_FACTORY = ".factory"
 _KEPT = ".mf-ship-origin"
 _XDG = ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME")
 _HOME = "skills/mflib/"
@@ -448,12 +450,17 @@ def check_layout(
         for file, text in spelled
         if (name := _home_name(text))
     }
+    folder = {
+        f"{file} spells {_FACTORY}: the debt folder's name outside layout.py"
+        for file, text in spelled
+        if _FACTORY in text
+    }
     found = {
         f"{file} spells {name}" for file, text in spelled if (name := _state_name(text))
     }
     shown = {f"{file} spells {name}" for file, name in listed if not _home_name(name)}
     state = _against(found, shown, "a state path outside layout.py", "LAYOUT_SITES")
-    return sorted(home) + state
+    return sorted(home) + sorted(folder) + state
 
 
 def _format_name(text: str) -> str:
@@ -1004,6 +1011,30 @@ def test_check_layout_fails_on_a_planted_prefix(tmp_path: Path) -> None:
     ]
 
 
+@pytest.mark.parametrize("text", [".factory", "x/.factory/debt/", "a.factoryb"])
+def test_a_string_constant_outside_the_layout_that_contains_the_folders_name_fails(
+    tmp_path: Path, text: str
+) -> None:
+    root = _plant(tmp_path, {"scripts/x.py": f'R = "{text}"\n'})
+    breach = ["x.py spells .factory: the debt folder's name outside layout.py"]
+    assert check_layout(root, listed=frozenset()) == breach
+    listed = check_layout(root, listed=frozenset({("x.py", ".factory")}))
+    assert breach[0] in listed
+
+
+def test_the_folders_name_is_free_in_the_layout_module_and_in_a_docstring(
+    tmp_path: Path,
+) -> None:
+    root = _plant(
+        tmp_path,
+        {
+            _LAYOUT: 'F = ".factory"\nD = ".factory/debt"\n',
+            "scripts/x.py": '""".factory"""\nX = "factory"\n',
+        },
+    )
+    assert check_layout(root, listed=frozenset()) == []
+
+
 def test_check_layout_passes_the_layout_module(tmp_path: Path) -> None:
     root = _plant(
         tmp_path,
@@ -1294,3 +1325,30 @@ def test_check_surfaces_passes_a_file_a_surface_matches(tmp_path: Path) -> None:
     )
     files = {_THREATS: threats, _STATION: "", "skills/mflib/h.py": ""}
     assert check_surfaces(_plant(tmp_path, files)) == []
+
+
+_SCANS = (".betterleaks.toml", "skills/mf-bootstrap/templates/.betterleaks.toml.tmpl")
+_CARD_PATH = ".factory/debt/0162-S3.md"
+_PLANTED = r"""[[allowlists]]
+description = "planted"
+paths = ['''(?:^|/)\.factory/''']
+"""
+
+
+def _allowlisted(text: str, path: str) -> list[str]:
+    """Return the descriptions of the allowlists whose path patterns match `path`."""
+    lists = tomllib.loads(text).get("allowlists", [])
+    return [
+        entry["description"]
+        for entry in lists
+        if any(re.search(pattern, path) for pattern in entry.get("paths", []))
+    ]
+
+
+@pytest.mark.parametrize("name", _SCANS)
+def test_the_secret_scan_allowlists_no_path_under_the_debt_folder(name: str) -> None:
+    assert _allowlisted((_REPO / name).read_text(encoding="utf-8"), _CARD_PATH) == []
+
+
+def test_an_allowlist_of_the_debt_folder_is_found() -> None:
+    assert _allowlisted(_PLANTED, _CARD_PATH) == ["planted"]

@@ -335,15 +335,15 @@ def test_conformance_counts_trailers_amends_and_minions(tmp_path: Path) -> None:
 def test_backlog_cards_are_unavailable_without_a_backlog(tmp_path: Path) -> None:
     _git(tmp_path, "init", "-q")
     debt = _load("debt")
-    assert debt.cards(tmp_path) is None
+    # turns: G24 — none standing is no card, so 0; a refusal is what gives no number.
+    assert debt.cards(tmp_path) == 0
     done = subprocess.run(
         [sys.executable, _SCRIPTS / "debt.py"],
         cwd=tmp_path,
         capture_output=True,
         text=True,
     )
-    assert done.returncode != 0 and done.stdout == ""
-    assert done.stderr.splitlines()[0] == "no .minions/debt.md"
+    assert (done.returncode, done.stdout, done.stderr) == (0, "0\n", "")
 
     _write(
         tmp_path,
@@ -353,6 +353,16 @@ def test_backlog_cards_are_unavailable_without_a_backlog(tmp_path: Path) -> None
         },
     )
     assert debt.cards(tmp_path) == 2
+    (tmp_path / ".minions" / "debt.md").unlink()
+    (tmp_path / ".minions" / "debt.md").mkdir()
+    done = subprocess.run(
+        [sys.executable, _SCRIPTS / "debt.py"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+    )
+    assert done.returncode != 0 and done.stdout == ""
+    assert done.stderr.splitlines()[0] == "no debt: .minions/debt.md: it is not a file"
 
 
 _RUN_A = """# Ship run 20261101-230000
@@ -846,7 +856,10 @@ def test_run_metrics_read_cost_and_review_yield(tmp_path: Path) -> None:
         "gap: no 0001-x/logs/20261102-090000-converge-2.log"
     )
     (tmp_path / ".minions/debt.md").unlink()
-    assert read("debt-added") == "gap: no .minions/debt.md"
+    # turns: new — none standing is no card, so 0 where the file's absence was a gap.
+    assert read("debt-added") == 0
+    (tmp_path / ".minions/debt.md").mkdir()
+    assert read("debt-added") == "gap: no debt: .minions/debt.md: it is not a file"
 
     # A Codex converge log: its turns' tokens, priced at its spawn line's model.
     prices = tmp_path / "prices.toml"
@@ -1015,3 +1028,7 @@ def test_the_backlog_is_read_from_the_primary_run_directory(tmp_path: Path) -> N
     _write(primary, {".minions/debt.md": "- **0023·a — x**\n- **0024·b — y**\n"})
 
     assert _load("debt").cards(worktree) == 2
+    # turns: G5 — the primary's folder joins the old file's, the worktree's does not.
+    _write(primary, {".factory/debt/0025-C1.md": "- **0025·C1 — z**\n"})
+    _write(worktree, {".factory/debt/0026-D1.md": "- **0026·D1 — w**\n"})
+    assert _load("debt").cards(worktree) == 3

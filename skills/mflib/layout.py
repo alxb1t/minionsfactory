@@ -19,6 +19,12 @@ CUTS = "cuts"
 GRANTS = "grants"
 STATUS_LOG = "status_log.md"
 MODELS = "models.toml"
+FACTORY = ".factory"
+DEBT = "debt"
+CARD_SUFFIX = ".md"
+# The old debt lock's paths, relative to a tree, as an old halt names them.
+# Why: 0167-factory-folder design D3 and D15.
+OLD_LOCKS = (".minions/debt.lock", ".minions/backlog.lock")
 # Each old-layout path of a change, by its name in the change's folder.
 # Why: 0080-minions-layout design D1, D4; 0095-converge-roles design D2.
 OLD_LAYOUT = {
@@ -147,24 +153,47 @@ def claim_file(primary: Path) -> Path:
     return runs_dir(primary) / "active"
 
 
+def debt_dir(tree: Path) -> Path:
+    """Return the tree's debt folder, one file a card.
+
+    e.g. <tree> → <tree>/.factory/debt
+    Why: 0167-factory-folder design D3.
+    """
+    return tree / FACTORY / DEBT
+
+
+def debt_rel() -> str:
+    """Return the debt folder's path relative to a tree.
+
+    e.g. → ".factory/debt"
+    """
+    return f"{FACTORY}/{DEBT}"
+
+
+def card_name(ident: str) -> str:
+    """Return the file name of the card `ident`: its middle dot a hyphen, `.md` after.
+
+    e.g. "0162·S3" → "0162-S3.md"
+    """
+    return f"{ident.replace('·', '-', 1)}{CARD_SUFFIX}"
+
+
+def card_ident(name: str) -> str:
+    """Return the id of the card file `name`, the inverse of `card_name`.
+
+    e.g. "0162-S3.md" → "0162·S3"
+    """
+    return name.removesuffix(CARD_SUFFIX).replace("-", "·", 1)
+
+
 def debt_file(primary: Path) -> Path:
     """Return the repo's debt file."""
     return run_dir(primary) / "debt.md"
 
 
-def debt_lock(primary: Path) -> Path:
-    """Return the lock a writer of the debt file holds."""
-    return run_dir(primary) / "debt.lock"
-
-
 def backlog_file(primary: Path) -> Path:
     """Return the debt file's old name, read when no debt file stands."""
     return run_dir(primary) / "backlog.md"
-
-
-def backlog_lock(primary: Path) -> Path:
-    """Return the debt lock's old name."""
-    return run_dir(primary) / "backlog.lock"
 
 
 def gate_dir(primary: Path) -> Path:

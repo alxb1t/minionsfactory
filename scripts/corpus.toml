@@ -21,11 +21,11 @@ argv = [
 
 [[case]]
 name = "debt-match"
-reads = "a frozen diff patch and the debt file, to the debt cards a worker reads"
+reads = "a frozen diff patch and the debt, to the debt cards a worker reads"
 each = ["changes/*/diff.patch"]
 argv = [
     "uv", "run", "--script", "skills/mf-converge/scripts/debt_match.py",
-    "{minions}/debt.md", "{input}", "{out}/debt-cards.md",
+    "{primary}/.factory/debt", "{minions}/debt.md", "{input}", "{out}/debt-cards.md",
 ]
 
 [[case]]

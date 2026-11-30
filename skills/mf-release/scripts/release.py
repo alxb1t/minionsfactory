@@ -18,10 +18,12 @@ import sys
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
+from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import mflib.debtfile
 import mflib.findings
+import mflib.judged
 import mflib.layout
 import mflib.marks
 import mflib.modelsfile
@@ -42,7 +44,6 @@ NEXT_TAG = Path(__file__).with_name("next_tag.py")
 METRICS = Path(__file__).resolve().parents[2] / "mf-build" / "scripts" / "metrics.py"
 UV = ("uv",)
 GH = ("gh",)
-DEBT_WAIT = 600
 PREVIOUS = re.compile(r"^## \[([^\]]+)\][^\n]*\n(.*?)(?=^## |\Z)", re.M | re.S)
 PRIOR_GATE = re.compile(r"^Gate: (.*?)(?: · \d[\w.-]*: .*)?$", re.M)
 PROJECT = re.compile(r"^\[project\][ \t]*\n(.*?)(?=^\[|\Z)", re.M | re.S)
@@ -305,12 +306,29 @@ def _unmark(primary: Path, change: str) -> None:
             raise halt(f"{name} cannot be removed: {error.strerror}") from None
 
 
+def _uncopy(git: Git, primary: Path) -> None:
+    """Take out the untracked card files whose ids the old file holds.
+
+    They are the copies a dead release left, which the next copy writes again.
+    Why: 0167-factory-folder design D12.
+    """
+    old = _old(primary)
+    rel = mflib.layout.debt_rel()
+    untracked = git.out("ls-files", "--others", "--exclude-standard", "-z", "--", rel)
+    try:
+        for ident in sorted(mflib.debtfile.named(untracked) & old.keys()):
+            mflib.debtfile.take_out(git.cwd, ident)
+    except mflib.debtfile.Unwritten as failed:
+        raise cannot(f"debt: {failed.reason}") from None
+
+
 def _restore(git: Git, primary: Path, change: str) -> None:
     """Put a dead release's derived work back to `HEAD`, and remove its marks.
 
     A dirty path outside the derived set leaves the tree as it is; `_save` keeps all.
     Why: 0152-release-script design D8.
     """
+    _uncopy(git, primary)
     paths = _dirty(git)
     if paths and all(_derived(path, change) for path in paths):
         _save(git, primary, change)
@@ -375,7 +393,42 @@ def _skips(primary: Path, change: str) -> list[str]:
     return [f"{role}: skipped" for role, read in found if read.mode == "skipped"]
 
 
-def _converge(primary: Path, change: str, head: str) -> None:
+def _runner(git: Git) -> mflib.judged.Git:
+    """Return the judged module's git: a call in the checkout, to exit and output."""
+
+    def run(args: list[str]) -> tuple[int, str]:
+        done = git.result(*args)
+        return done.returncode, done.stdout
+
+    return run
+
+
+def _judges(git: Git, primary: Path, heads: list[str], tip: str) -> bool:
+    """Return whether findings at `heads` judge `tip`, each head resolved in full first.
+
+    A head that names no commit judges nothing. Why: 0167-factory-folder design D8.
+    """
+    run = _runner(git)
+    full = set()
+    for each in heads:
+        code, sha = run(["rev-parse", "--verify", "-q", f"{each}^{{commit}}"])
+        if code != 0:
+            return False
+        full.add(sha.strip())
+    return mflib.judged.judged(run, full, tip, mflib.marks.record(primary))
+
+
+def _foreign(git: Git, primary: Path, default: str) -> None:
+    """Halt when a commit of `default..HEAD` changes the debt folder, no script's own.
+
+    Why: 0167-factory-folder design D9.
+    """
+    record = mflib.marks.record(primary)
+    if why := mflib.judged.foreign(_runner(git), default, "HEAD", record):
+        raise halt(why)
+
+
+def _converge(git: Git, primary: Path, change: str, head: str) -> None:
     """Check that converge ran clean at `head`, or was skipped; else halt."""
     folder = mflib.layout.change_dir(primary, change)
     paths = {role: mflib.layout.findings_file(primary, change, role) for role in ROLES}
@@ -394,12 +447,19 @@ def _converge(primary: Path, change: str, head: str) -> None:
         _ok(f"{role}: " + ("skipped" if found.mode == "skipped" else "clean"))
         judged.append((role, found))
     _ok("converge: ran")
-    for role, found in judged:
-        if found.head != head:
-            raise halt(
-                f"{role}: head {found.head[:8]} is not HEAD {head[:8]}"
-                f" — run /mf-converge: its catch-up round judges {found.head[:8]}..HEAD"
-            )
+    if not _judges(git, primary, [found.head for _, found in judged], head):
+        role, found = next(
+            (
+                pair
+                for pair in judged
+                if not _judges(git, primary, [pair[1].head], head)
+            ),
+            judged[-1],
+        )
+        raise halt(
+            f"{role}: head {found.head[:8]} is not HEAD {head[:8]}"
+            f" — run /mf-converge: its catch-up round judges {found.head[:8]}..HEAD"
+        )
     _ok(f"head · {head[:8]}")
 
 
@@ -491,8 +551,8 @@ def _read_mark(primary: Path, change: str, missing: str) -> dict[str, str]:
 def _released(git: Git, primary: Path, change: str) -> dict[str, str] | None:
     """Return `release.pre`'s keys when `HEAD` is the release commit, else None.
 
-    A release subject with no mark, another tag, another parent, or a path
-    outside the derived set halts. Why: 0152-release-script design D8.
+    A halt: no mark, another tag, no script's commit, another parent, a code path.
+    Why: 0152-release-script design D8; 0167-factory-folder design D12.
     """
     subject = git.out("log", "-1", "--format=%s", "HEAD").strip()
     if (said := RELEASE_SUBJECT.fullmatch(subject)) is None:
@@ -501,7 +561,14 @@ def _released(git: Git, primary: Path, change: str) -> dict[str, str] | None:
     keys = _read_mark(primary, change, f"HEAD is {subject}, and {pre} is missing")
     if said[1] != keys["tag"]:
         raise halt(f"release commit: HEAD says {said[1]}, {pre} says {keys['tag']}")
-    parents = git.out("rev-list", "--parents", "-n", "1", "HEAD").split()[1:]
+    sha, *parents = git.out("rev-list", "--parents", "-n", "1", "HEAD").split()
+    tree = git.out("rev-parse", "HEAD^{tree}").strip()
+    record = mflib.marks.record(primary)
+    if not mflib.marks.scripts_commit(record, sha, (parents or [""])[0], tree):
+        raise halt(
+            f"release commit: {sha[:8]} is none the scripts made — a person resets"
+            f" it by hand to {pre}'s {keys['head'][:8]}"
+        )
     if parents != [keys["head"]]:
         raise halt(f"release commit: its parent is not {pre}'s {keys['head'][:8]}")
     changed = git.out(
@@ -527,7 +594,7 @@ def _again(
         if dirty := _dirty(git):
             raise halt(f"tree: dirty at {dirty[0]}")
         _ok("tree · clean")
-        _converge(primary, change, keys["head"])
+        _converge(git, primary, change, keys["head"])
         return f"release: resume — {tag}"
     _ok(f"base · {default} moved past HEAD")
     head = git.out("rev-parse", "HEAD").strip()
@@ -564,12 +631,13 @@ def pre(cwd: Path, change: str, run: bool, given: str | None = None) -> str:
     if dirty := _dirty(git):
         raise halt(f"tree: dirty at {dirty[0]}")
     _ok("tree · clean")
+    default = origin.default
+    _foreign(git, primary, default)
     seconds = _gate(git)
     head = git.out("rev-parse", "HEAD").strip()
-    _converge(primary, change, head)
+    _converge(git, primary, change, head)
     keys = _proposal(git, change)
     tag = _tag(git, keys, origin)
-    default = origin.default
     _entries(git)
     _planned(git, change, default)
     _shipped(git, change, keys, default)
@@ -604,17 +672,21 @@ def _mark(primary: Path, change: str, head: str) -> dict[str, str]:
 def _workers(git: Git) -> list[str]:
     """Return the worker's paths: those under `openspec/specs/` and Markdown files.
 
-    Any other path, and a rename, halts naming it. Why: 0152-release-script design D5.
+    Any other path, a rename, and a path of the debt folder halt naming it.
+    Why: 0152-release-script design D5; 0167-factory-folder design D9.
     """
     status = git.out("status", "--porcelain", "-z", "--untracked-files=all")
     fields = iter(status.split("\0"))
     paths = []
+    root = mflib.layout.FACTORY.casefold()
     for entry in fields:
         if not entry:
             continue
         code, path = entry[:2], entry[3:]
         if "R" in code or "C" in code:
             raise halt(f"paths: {next(fields, '')} → {path} is a rename")
+        if path.casefold() == root or path.casefold().startswith(f"{root}/"):
+            raise halt(f"paths: {path} is uncommitted, and only the scripts write it")
         if not (path.startswith("openspec/specs/") or path.endswith(".md")):
             raise halt(f"paths: {path} is no spec and no Markdown file")
         paths.append(path)
@@ -836,12 +908,124 @@ def _metrics(git: Git, change: str, default: str, version: str, gate: str) -> li
     return [out]
 
 
-def _committed(
-    git: Git, paths: list[str], change: str, tag: str, skips: list[str]
-) -> None:
-    """Stage by name, gate fresh, then commit once; a tree the gate did not judge halts.
+class Cards(NamedTuple):
+    """What the card step did: the ids it wrote and took out, and its staged paths."""
 
-    Why: 0152-release-script design D7.
+    wrote: list[str]
+    took: list[str]
+    paths: list[str]
+
+
+def _old(primary: Path) -> dict[str, str]:
+    """Return the old file's cards by id; one that cannot be read halts.
+
+    Why: 0167-factory-folder design D5, D6.
+    """
+    try:
+        return mflib.debtfile.old_cards(primary)
+    except mflib.debtfile.Unreadable as unread:
+        raise halt(f"debt: {unread.reason}") from None
+
+
+def _held(git: Git) -> set[str]:
+    """Return the ids of the cards `HEAD` holds in its debt folder."""
+    rel = mflib.layout.debt_rel()
+    listing = git.out("ls-tree", "-r", "-z", "--name-only", "HEAD", rel)
+    return mflib.debtfile.named(listing)
+
+
+def _deleted(git: Git, default: str) -> set[str]:
+    """Return the ids of the card files the default branch held and no longer holds."""
+    named = mflib.debtfile.named
+    rel = f"{mflib.layout.debt_rel()}/"
+    listed = ("log", "--format=", "--name-only", "-z", "--diff-filter=D")
+    now = named(git.out("ls-tree", "-r", "-z", "--name-only", default, "--", rel))
+    return named(git.out(*listed, default, "--", rel)) - now
+
+
+def _skip(git: Git, primary: Path, default: str) -> frozenset[str]:
+    """Return the writer's skip set: the ids the old file must not bring back.
+
+    Why: 0167-factory-folder design D5.
+    """
+    rel = f"{mflib.layout.debt_rel()}/"
+    listed = ("log", "--format=", "--name-only", "-z", "--diff-filter=A")
+    added = git.out(*listed, "HEAD", "--", rel)
+    commits = git.out("log", "--format=%P%x00%T", f"{default}..HEAD")
+    pairs = (line.split("\0") for line in commits.splitlines())
+    branch = {(parents, tree) for parents, tree in pairs if len(parents.split()) == 1}
+    taken = mflib.marks.taken_out(mflib.marks.record(primary), branch)
+    named = mflib.debtfile.named(added)
+    return mflib.debtfile.skip_set(named, _deleted(git, default), taken)
+
+
+def _cards(git: Git, primary: Path, keys: dict[str, str], default: str) -> Cards:
+    """Run the card step: the copy, then the paid and the dropped card files out.
+
+    A `debt:` id with no card is `not found`; a card the default branch deleted goes.
+    Why: 0167-factory-folder design D12, D13.
+    """
+    named = keys["debt"] if "debt" in keys else keys.get("backlog")
+    paid = list(dict.fromkeys(mflib.findings.listed(named or "[]")))
+    old, held = _old(primary), _held(git)
+    dropped = sorted((held & _deleted(git, default)) - set(paid))
+    skip = _skip(git, primary, default) | set(paid)
+    leaving = [ident for ident in dict.fromkeys([*paid, *dropped]) if ident in held]
+    try:
+        if bad := mflib.debtfile.folder_cards(git.cwd).bad:
+            raise halt(f"debt: {'; '.join(bad)}")
+        wrote = mflib.debtfile.copy(git.cwd, old, skip)
+        for ident in leaving:
+            mflib.debtfile.take_out(git.cwd, ident)
+    except mflib.debtfile.Unreadable as unread:
+        raise halt(f"debt: {unread.reason}") from None
+    except mflib.debtfile.Unwritten as failed:
+        raise cannot(f"debt: {failed.reason}") from None
+    cleared = [ident for ident in paid if ident in held or ident in old]
+    for ident in wrote:
+        _ok(f"debt: {ident} copied")
+    for ident in paid:
+        _ok(f"debt: {ident} " + ("cleared" if ident in cleared else "not found"))
+    for ident in dropped:
+        _ok(f"debt: {ident} dropped — {default} no longer holds it")
+    if not paid:
+        _ok("debt: none")
+    rel = mflib.layout.debt_rel()
+    files = dict.fromkeys([*wrote, *leaving])
+    paths = [f"{rel}/{mflib.layout.card_name(ident)}" for ident in files]
+    return Cards(wrote, [*dict.fromkeys([*cleared, *dropped])], paths)
+
+
+def _record(primary: Path, change: str, line: str) -> None:
+    """Append a line to the change's `debt.record`; a failure stops, naming the mark.
+
+    Why: 0167-factory-folder design D7.
+    """
+    try:
+        mflib.marks.append(primary, change, mflib.marks.DEBT_RECORD, line)
+    except mflib.marks.Unwritten as error:
+        said = f"{error.name} could not be written: {error.cause.strerror}"
+        raise cannot(said) from None
+
+
+def _sealed(git: Git, primary: Path, change: str) -> None:
+    """Append the sha of the release commit just made to the record."""
+    sha = git.out("rev-parse", "HEAD").strip()
+    _record(primary, change, mflib.marks.record_sha(sha))
+
+
+def _committed(
+    git: Git,
+    primary: Path,
+    paths: list[str],
+    change: str,
+    tag: str,
+    skips: list[str],
+    cards: Cards,
+) -> None:
+    """Stage by name, gate fresh, record and commit once; an unjudged tree halts.
+
+    Why: 0152-release-script design D7; 0167-factory-folder design D7.
     """
     git.out("add", "--", *paths)
     _gate(git, fresh=True)
@@ -855,46 +1039,16 @@ def _committed(
         raise halt(f"tree: {untracked[0]} is untracked — nothing is committed")
     body = "".join(f"{line}\n" for line in skips)
     message = f"chore(release): {tag}\n\n" + (f"{body}\n" if body else "")
+    parent, tree = git.out("rev-parse", "HEAD").strip(), git.out("write-tree").strip()
+    wrote, took = cards.wrote, cards.took
+    _record(
+        primary, change, mflib.marks.record_commit("release", parent, tree, wrote, took)
+    )
     git.out("commit", "-q", "-m", f"{message}Change: {change}")
+    _sealed(git, primary, change)
     if dirty := git.out("status", "--porcelain"):
         raise halt(f"tree: dirty after the commit — {dirty.splitlines()[0].strip()}")
     _ok(f"commit · chore(release): {tag}")
-
-
-def _debt(primary: Path, keys: dict[str, str]) -> None:
-    """Clear the paid cards that `debt:`, else `backlog:`, names from the debt file.
-
-    Why: 0152-release-script design D7; 0139-debt design D12.
-    """
-    named = keys["debt"] if "debt" in keys else keys.get("backlog")
-    ids = list(dict.fromkeys(mflib.findings.listed(named or "[]")))
-    if not ids:
-        _ok("debt: none")
-        return
-    old = mflib.layout.backlog_file(primary)
-    if os.path.lexists(old):
-        raise halt(
-            f"{old.relative_to(primary)} is the old debt file: /mf-ship moves it"
-        )
-    path, lock = mflib.layout.debt_file(primary), mflib.layout.debt_lock(primary)
-    debt = path.relative_to(primary)
-    try:
-        with mflib.debtfile.lock(lock, DEBT_WAIT):
-            text = mflib.debtfile.read(path)
-            held = set(mflib.debtfile.ids(text))
-            paid = [ident for ident in ids if ident in held]
-            if paid:
-                mflib.debtfile.write(path, mflib.debtfile.clear(text, paid))
-    except mflib.debtfile.Held:
-        waited = DEBT_WAIT // 60
-        raise halt(f"{lock.relative_to(primary)} held for {waited} minutes") from None
-    except mflib.debtfile.Unreadable as unread:
-        raise halt(f"{debt} cannot be read: {unread.reason}") from None
-    except mflib.statefile.WriteFailed as failed:
-        why = failed.error.strerror
-        raise cannot(f"{debt} could not be written: {why}") from None
-    for ident in ids:
-        _ok(f"debt: {ident} " + ("cleared" if ident in paid else "not found"))
 
 
 def _resumed(git: Git, tag: str, origin: Origin) -> None:
@@ -915,15 +1069,19 @@ def _resumed(git: Git, tag: str, origin: Origin) -> None:
 def _cut(
     git: Git, primary: Path, change: str, keys: dict[str, str], origin: Origin
 ) -> None:
-    """Archive, cut the changelog, bump, gate, commit once and tag.
+    """Archive, move the cards, cut the changelog, bump, gate, commit once and tag.
 
-    Why: 0152-release-script design D5, D6, D7 and D9.
+    Why: 0152-release-script design D5, D6, D7 and D9; 0167-factory-folder design D12.
     """
     tag, version, gate = keys["tag"], keys["version"], keys["gate"]
     if (at := _tag_commit(git, tag)) is not None:
         _own(git, tag, at, origin)
     workers = _workers(git)
     archived = _archive(git, change, version)
+    proposal = git.cwd / archived / "proposal.md"
+    cards = _cards(
+        git, primary, mflib.findings.front(_text(proposal))[0], origin.default
+    )
     _changelog(git, tag, int(gate), _ci(git, origin.default))
     number = tag.removeprefix("v")
     bumped = _pyproject(git, number) + _package(git, number)
@@ -932,12 +1090,13 @@ def _cut(
     moved = f"openspec/changes/{change}/"
     kept = [path for path in workers if not path.startswith(moved)]
     paths = [*dict.fromkeys([*kept, archived, "CHANGELOG.md", *bumped, *data])]
-    _committed(git, paths, change, tag, _skips(primary, change))
+    paths += cards.paths
+    _committed(git, primary, paths, change, tag, _skips(primary, change), cards)
     _tag_at(git, tag, at)
 
 
 def finish(cwd: Path, change: str, run: bool, given: str | None = None) -> str:
-    """Archive, cut the changelog, bump, gate, commit once and tag; clear the debt.
+    """Archive, cut the changelog, bump, gate, commit once and tag; pay the cards.
 
     At a release commit, resume at the tag. Why: 0152-release-script design D4…D9.
     """
@@ -949,14 +1108,46 @@ def finish(cwd: Path, change: str, run: bool, given: str | None = None) -> str:
         keys = _mark(primary, change, git.out("rev-parse", "HEAD").strip())
         _cut(git, primary, change, keys, origin)
     tag = keys["tag"]
-    proposal = git.cwd / "openspec" / "changes" / "archive" / change / "proposal.md"
-    _debt(primary, mflib.findings.front(_text(proposal))[0])
     flag = mflib.layout.change_dir(primary, change) / mflib.marks.RELEASE_FLAG
     if os.path.lexists(flag):
         raise halt(
             f"{flag.relative_to(primary)} stands — read the prose it names, then merge"
         )
     return f"release: ok — {tag} committed and tagged"
+
+
+def _old_file(git: Git, primary: Path, default: str) -> tuple[list[Path], str]:
+    """Return the old debt files standing, and why they stay, "" when none need to.
+
+    Why: 0167-factory-folder design D12.
+    """
+    names = (mflib.layout.debt_file(primary), mflib.layout.backlog_file(primary))
+    standing = [path for path in names if os.path.lexists(path)]
+    if not standing:
+        return [], ""
+    try:
+        old = mflib.debtfile.old_cards(primary)
+    except mflib.debtfile.Unreadable as unread:
+        return standing, unread.reason
+    accounted = _held(git) | _skip(git, primary, default)
+    left = [ident for ident in old if ident not in accounted]
+    return standing, (
+        f"{', '.join(left)} on no card file, taken out by no record" if left else ""
+    )
+
+
+def _take_old(primary: Path, standing: list[Path], kept: str) -> None:
+    """Take out the old debt files `_old_file` found, or say why they stay."""
+    if kept:
+        _ok(f"old debt file · kept — {kept}")
+        return
+    for path in standing:
+        try:
+            path.unlink()
+        except OSError as error:
+            where = path.relative_to(primary)
+            raise cannot(f"{where} cannot be removed: {error.strerror}") from None
+        _ok(f"old debt file · {path.relative_to(primary)} taken out")
 
 
 def merge(cwd: Path, change: str, run: bool, _given: str | None = None) -> str:
@@ -994,11 +1185,13 @@ def merge(cwd: Path, change: str, run: bool, _given: str | None = None) -> str:
         there.out("switch", "-q", default)
     elif (on := there.out("branch", "--show-current").strip()) != default:
         raise halt(f"primary: on {on or 'no branch'}, not {default}")
+    standing, kept = _old_file(git, primary, default)
     message = ("-m", f"Merge branch '{branch}'", "-m", f"Change: {change}")
     there.out("merge", "-q", "--no-ff", *message, branch)
     if not there.ok("diff", "--quiet", branch, default):
         raise halt(f"merge: {default}'s tree is not {branch}'s")
     _ok(f"trees · {default} equals {branch}")
+    _take_old(primary, standing, kept)
     return f"release: ok — {branch} merged into {default}"
 
 

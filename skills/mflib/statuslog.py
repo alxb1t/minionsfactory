@@ -19,13 +19,14 @@ HEADING = "## Run"
 EVENT = re.compile(
     r"^\d\d:\d\d:\d\d · round (\d+) · (by rule|[a-z-]+)(?: —(?: (.*))?)?$"
 )
-LINE_BREAKS = re.compile(r"[\r\n]+")
+LINE_BREAKS = re.compile("[\r\n\x0b\x0c\x1c-\x1e\x85  ]+")
 WORKER = re.compile(r" worker exit -?\d+| timed out after ")
 NAMES = (
     *("start", "freeze", "fan-out", "verdicts", "shadow", "fix", "verify"),
     *("pickup", "catch-up", "by rule", "debt", "halt", "done"),
 )
 ENDS = ("done", "halt")
+DEBT_STEP = ("debt step —", "debt step · unreadable —")
 FALLBACK = "fallback: codex usage limit"
 FAILED = "fallback: codex failed"
 _NUMBER = re.compile(r"## Run ([0-9]{1,18})(?![0-9])")
@@ -334,14 +335,17 @@ def blocking(event: Event) -> int | None:
     return int(found[0]) if found else None
 
 
-def names_lock(text: str) -> bool:
-    """Return whether a halt names the debt lock or its old name.
+def names_debt(text: str) -> bool:
+    """Return whether a halt is converge's debt step, or names an old lock's path.
 
-    e.g. "waited for .minions/debt.lock" → True; "waited for debt.lock" → False
+    The detail of an event line, or `text` itself, opens a `DEBT_STEP` lead.
+    e.g. "debt step · unreadable — a.md: it is a link" → True. Why: design D15.
     """
-    here = Path()
-    locks = (layout.debt_lock(here), layout.backlog_lock(here))
-    return any(str(lock) in text for lock in locks)
+    event = parse_event(text)
+    detail = event.detail if event else text
+    return detail.startswith(DEBT_STEP) or any(
+        lock in text for lock in layout.OLD_LOCKS
+    )
 
 
 def names_worker(text: str) -> bool:
@@ -379,7 +383,7 @@ def insert(
     if ended := next((e for e in map(ends, written[:-1]) if e), None):
         raise Refused(f"{ended} goes last in a call")
     top = next(iter(block.lines), "")
-    if (ended := ends(top)) and not (ended == "halt" and names_lock(top)):
+    if (ended := ends(top)) and not (ended == "halt" and names_debt(top)):
         raise Refused(f"the run ends on {ended}: open a {HEADING} for a new event")
     return [*lines[: at + 1], *reversed(written), *lines[at + 1 :]], written
 

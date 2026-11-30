@@ -54,7 +54,7 @@ Read the target only at `<ref>`, never its working tree: the tree may be a build
 
 | allowed | never |
 |---|---|
-| `git show <ref>:<path>` · `git grep <pattern> <ref>` · `git log <ref>` · `git ls-tree <ref>` · `git diff <a> <b>` · `git rev-parse` · reading `.minions/debt.md`, else an old `.minions/backlog.md`, from disk | `switch` · `checkout` · `stash` · `reset` · `commit` · `branch` · `merge` · `rebase` · editing a file in the target · `make gate` · a metric collection |
+| `git show <ref>:<path>` · `git grep <pattern> <ref>` · `git log <ref>` · `git ls-tree <ref>` · `git diff <a> <b>` · `git rev-parse` · reading `.minions/debt.md`, else an old `.minions/backlog.md`, from disk, beside the cards `git ls-tree` and `git show` read from `.factory/debt/` at `<ref>` | `switch` · `checkout` · `stash` · `reset` · `commit` · `branch` · `merge` · `rebase` · editing a file in the target · `make gate` · a metric collection |
 
 The *never* list has one exception: [Step 6](#step-6--close)'s `conduct.py cut`. It writes the run directory and the
 home folder's queue, never the checkout.
@@ -77,8 +77,8 @@ Before the first round, report each as a fact. The checks are independent: with 
 
 | check | how |
 |---|---|
-| triggered cards | each card's **Trigger** in `.minions/debt.md` against the version; matches proposed as `debt: [<ids>]` |
-| the paydown line | more than ten `- **<4 digits>·` lines (`grep -cE '^- \*\*[0-9]{4}·' .minions/debt.md`) → recommend a paydown version first |
+| triggered cards | each card's **Trigger** in the pool against the version; matches proposed as `debt: [<ids>]` |
+| the paydown line | more than ten cards in the pool → recommend a paydown version first |
 | the bump | `minor` or `patch`, a patch against what root `AGENTS.md` says one may hold; a mismatch goes to the person |
 | decisions touched | `docs/decisions.md` at `<ref>`, when present: each decision the version adds or overturns, named |
 | a split | a version whose one diff would be too large for review is proposed as two |
@@ -87,8 +87,9 @@ Before the first round, report each as a fact. The checks are independent: with 
 | parallel with | when the person names versions to run side by side: their briefs' `## Facts` paths and `## Phases` files compared; a pair touching a file in common is warned of, naming the file; `after:` is proposed only when one needs a symbol, decision or requirement the other adds, else `beside:`, the default (D69) |
 | packages | each package the phases would add, by exact name and version constraint, read from the target's manifests at `<ref>` |
 
-No `.minions/debt.md` → read an old `.minions/backlog.md` a run has not moved yet, in its place; neither → say so,
-and skip the debt checks.
+The **pool** is the cards of `.factory/debt/` at `<ref>` (`git ls-tree <ref> .factory/debt/`, each file by `git show
+<ref>:.factory/debt/<name>`) and the cards of `.minions/debt.md` on disk, by id, the committed card winning. No
+`.minions/debt.md` → read an old `.minions/backlog.md` in its place; no card and no old file → say so, and skip the debt checks.
 
 ## Step 4 — The rounds
 

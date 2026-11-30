@@ -20,7 +20,7 @@ from typing import Any, NamedTuple, Protocol, TextIO
 
 import mflib.findings
 import pytest
-from mflib import debtfile, statuslog
+from mflib import debtfile, layout, marks, statuslog
 from old_layout import ENTRIES, LOG, ROLES, plant
 
 _SCRIPTS = Path(__file__).resolve().parent.parent / "skills" / "mf-converge" / "scripts"
@@ -58,6 +58,30 @@ def _commit(cwd: Path, files: dict[str, str], message: str) -> str:
     _git(cwd, "add", *files)
     _git(cwd, "commit", "-q", "-m", message)
     return _git(cwd, "rev-parse", "HEAD")
+
+
+def _recorded(
+    primary: Path, cwd: Path, files: dict[str, str], message: str = "chore: cards"
+) -> str:
+    """Commit `files` as a card commit of the scripts, recorded in `debt.record`."""
+    for name, text in files.items():
+        path = cwd / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+    _git(cwd, "add", *files)
+    parent, tree = _git(cwd, "rev-parse", "HEAD"), _git(cwd, "write-tree")
+    ids = [layout.card_ident(Path(name).name) for name in files]
+    line = marks.record_commit("converge", parent, tree, ids, [])
+    marks.append(primary, _CHANGE, marks.DEBT_RECORD, line)
+    _git(cwd, "commit", "-q", "-m", message)
+    sha = _git(cwd, "rev-parse", "HEAD")
+    marks.append(primary, _CHANGE, marks.DEBT_RECORD, marks.record_sha(sha))
+    return sha
+
+
+def _cards_of(tree: Path) -> dict[str, str]:
+    """Return the cards the tree's debt folder holds, by id."""
+    return debtfile.folder_cards(tree).cards
 
 
 class Checked(NamedTuple):
@@ -150,9 +174,17 @@ class Host:
         self.sandbox: bool | Exception = True
         # The run-log lines converge writes through `logged`: change, event, detail.
         self.logs: list[tuple[str, str, str]] = []
+        # The repo's own git config at the start, as the conductor's guard holds it.
+        self.config = _git(tree, "config", "--local", "--list")
 
     def logged(self, change: str, event: str, detail: str) -> None:
         self.logs.append((change, event, detail))
+
+    def commit_guard(self, tree: Path) -> str | None:
+        """Refuse a commit once the repo's own git config differs from the start."""
+        if _git(tree, "config", "--local", "--list") != self.config:
+            return "the repo's git config changed: a worker planted a key"
+        return None
 
     def folder(self) -> Path:
         return self.primary / ".minions" / "changes" / _CHANGE
@@ -277,6 +309,8 @@ def host(tmp_path: Path) -> Host:
     primary = tmp_path / "primary"
     primary.mkdir()
     _git(primary, "init", "-q", "-b", "main")
+    _git(primary, "config", "user.name", "mf")
+    _git(primary, "config", "user.email", "mf@example.invalid")
     folder = f"openspec/changes/{_CHANGE}"
     _commit(
         primary,
@@ -577,6 +611,58 @@ def test_a_freeze_reads_the_cards_of_a_lone_backlog(host: Host) -> None:
     (host.primary / ".minions" / "debt.md").write_text("# Debt\n")
     converge["freeze"](context, base, head)
     assert "0000·R1" not in cards.read_text()
+    # The tree's folder is read beside the old file, and a bad entry is named.
+    folder = host.tree / ".factory" / "debt"
+    folder.mkdir(parents=True)
+    (folder / "0000-R1.md").write_text(
+        "- **0000·R1 — The folder's card**\n  - **What it affects:** `src/a.py:1`\n"
+    )
+    (folder / "0000-r2.md").write_text("x\n")
+    converge["freeze"](context, base, head)
+    assert "The folder's card" in cards.read_text()
+
+
+@pytest.mark.slow
+def test_a_catch_up_patch_holds_no_line_of_a_card_an_integrate_merge_brought(
+    host: Host,
+) -> None:
+    converge = _converge()
+    card = ".factory/debt/0166-R1.md"
+    judged = _head(host)
+    _git(host.tree, "checkout", "-q", "-b", "side")
+    _recorded(host.primary, host.tree, {card: "- **0166·R1 — side**\n"})
+    _git(host.tree, "checkout", "-q", _CHANGE)
+    _recorded(host.primary, host.tree, {card: "- **0166·R1 — ours**\n"})
+    # The card conflicts, so the merge's own diff holds its lines.
+    merging = subprocess.run(
+        ["git", "-c", "user.name=mf", "-c", "user.email=mf@example.invalid"]
+        + ["merge", "-q", "--no-ff", "--no-commit", "side"],
+        cwd=host.tree,
+        capture_output=True,
+        check=False,
+    )
+    assert merging.returncode == 1
+    # The merge takes the card whole from one parent, as integrate settles it.
+    (host.tree / card).write_text("- **0166·R1 — side**\n")
+    _git(host.tree, "add", card)
+    _git(host.tree, "commit", "-q", "-m", "chore(integrate): merge main")
+    merged = _head(host)
+    late = _commit(host.tree, {"src/late.py": "L = 1\n"}, "feat(0001-a): late")
+    parents = _git(host.tree, "rev-list", "--parents", "-n", "1", merged).split()[1:]
+    context = converge["Context"](host, _CHANGE, host.tree, _WORKERS, 1e12)
+    converge["open_run"](context)
+    chosen = [(merged, parents), (late, [merged])]
+
+    frozen = converge["scoped"](context, judged, chosen)
+
+    patch = (host.folder() / "diff.patch").read_text()
+    assert "0166" not in patch and ".factory" not in patch
+    assert f"commit {late}\n" in patch
+    assert (frozen.commits, frozen.files) == (2, 1)
+    # Twin: the same merge shown without the pathspec holds the card's lines.
+    plain = _git(host.tree, "show", "--remerge-diff", merged)
+    # turns: new — D9 halts a hand-merged card: the merge takes `side` whole.
+    assert "0166·R1 — ours" in plain
 
 
 def test_the_freeze_writes_the_patch_the_bundle_and_the_debt_cards(host: Host) -> None:
@@ -589,6 +675,8 @@ def test_the_freeze_writes_the_patch_the_bundle_and_the_debt_cards(host: Host) -
         "  - **What it affects:** `src/b.py`\n"
     )
     _commit(host.tree, {"src/b.txt": "b\n"}, "feat(0001-a): two")
+    held = "- **0000·R3 — Held**\n  - **What it affects:** `src/b.txt`\n"
+    _recorded(host.primary, host.tree, {".factory/debt/0000-R3.md": held})
     base = _git(host.tree, "merge-base", "main", "HEAD")
     head = _git(host.tree, "rev-parse", "HEAD")
     context = converge["Context"](host, _CHANGE, host.tree, _WORKERS, 1e12)
@@ -604,7 +692,11 @@ def test_the_freeze_writes_the_patch_the_bundle_and_the_debt_cards(host: Host) -
         2,
     )
     patch = (folder / "diff.patch").read_text()
-    assert patch == _git(host.tree, "diff", "--binary", base, head) + "\n"
+    # A card in the range is no line of the patch, no commit and no file of the counts.
+    assert ".factory" not in patch
+    exclude = ":(exclude).factory/debt/"
+    shown = _git(host.tree, "diff", "--binary", base, head, "--", exclude)
+    assert patch == shown + "\n"
     bundle = (folder / "bundle.md").read_text()
     assert bundle.startswith(f"# {_CHANGE} — bundle")
     assert "### D1 · One rule" in bundle
@@ -676,6 +768,39 @@ def test_the_freeze_writes_the_patch_the_bundle_and_the_debt_cards(host: Host) -
 
     assert _ran(host) == ["plan_check.py"]
     assert "## Stale-claim candidates\nNone.\n" in (folder / "evidence.md").read_text()
+
+
+@pytest.mark.slow
+def test_a_builders_commit_that_touches_a_card_halts_the_freeze(host: Host) -> None:
+    card = {".factory/debt/0157-S2.md": "- **0157·S2 — a card**\n"}
+    foreign = _commit(host.tree, card, "feat(0001-a): a card")
+
+    assert run(host) == 1
+
+    halt = _halted(host)
+    assert halt.startswith(
+        f"commit {foreign} changes .factory/debt/0157-S2.md, and no script made it"
+    )
+    assert halt.endswith("a revert does not answer it")
+    assert not any(" · freeze — " in line for line in events(host))
+
+    # Twin: the same card in a commit the record names passes the freeze.
+    _git(host.tree, "reset", "-q", "--hard", "HEAD^")
+    _recorded(host.primary, host.tree, card)
+
+    assert run(host) == 0
+
+
+@pytest.mark.slow
+def test_integrates_merge_bringing_a_card_passes_the_freeze(host: Host) -> None:
+    card = {".factory/debt/0166-R1.md": "- **0166·R1 — main's card**\n"}
+    _commit(host.primary, card, "chore(release): v0.2.0")
+    _git(host.tree, "merge", "-q", "--no-ff", "-m", "chore(integrate): merge", "main")
+
+    assert run(host) == 0
+
+    assert any(" · freeze — " in line for line in events(host))
+    assert set(_cards_of(host.tree)) == {"0166·R1"}
 
 
 def _plan_check_section(folder: Path) -> str:
@@ -1755,7 +1880,8 @@ def test_a_granted_round_goes_one_past_the_cap(host: Host) -> None:
 
     assert run(host, grant=True) == 0
 
-    fixed = _head(host)
+    # The fix commit, below converge's own card commit.
+    fixed = _git(host.tree, "rev-parse", "HEAD^")
     span = f"{first[:7]}..{fixed[:7]}"
     assert heading(host).endswith(" · grant")
     assert [station for station, *_ in host.fixed] == ["converge-fix-r3"]
@@ -2088,6 +2214,82 @@ def test_a_merge_only_catch_up_is_by_rule(host: Host) -> None:
     ]
 
 
+_A_CARD = {".factory/debt/0001-R5.md": "- **0001·R5 — a card**\n"}
+
+
+@pytest.mark.slow
+def test_behind_gives_no_catch_up_at_converges_own_card_commit(host: Host) -> None:
+    host.answers["converge-conformance-r1"] = answer(
+        host, "conformance", _card("R2 nit", size=_DESIGN)
+    )
+
+    assert run(host) == 0
+
+    judged = _git(host.tree, "rev-parse", "HEAD^")
+    converge = _converge()
+    context = _pin_context(converge, host)
+    assert converge["behind"](context) is None
+
+    assert run(host) == 0
+
+    assert not heading(host).endswith(" · catch-up")
+    # Twin: a commit past the card commit leaves the files behind.
+    _commit(host.tree, {"src/late.py": "L = 1\n"}, "feat(0001-a): late")
+    context = _pin_context(converge, host)
+    host.write("conformance", findings("conformance", judged))
+    host.write("adversarial", findings("adversarial", judged))
+    assert converge["behind"](context) == judged
+
+
+@pytest.mark.slow
+def test_a_card_commit_neither_answers_a_halt_nor_stops_an_answer(host: Host) -> None:
+    converge = _converge()
+    context = _pin_context(converge, host)
+    halted = _head(host)
+    host.write("conformance", findings("conformance", halted))
+    host.write("adversarial", findings("adversarial", halted))
+    card = _recorded(host.primary, host.tree, _A_CARD)
+
+    def capped(at: str) -> statuslog.Run:
+        return statuslog.Run(
+            None,
+            [
+                statuslog.Event(2, "halt", f"cap reached, R1 open · head {at}"),
+                statuslog.Event(1, "start", "x"),
+            ],
+        )
+
+    assert converge["answered"](context, capped(halted)) is None
+
+    _commit(host.tree, {"src/b.py": "B = 1\n"}, "feat(0001-a): two")
+
+    assert converge["answered"](context, capped(halted)) == halted
+    # A halt at the card commit: the files at its parent judge it, a commit answers.
+    assert converge["answered"](context, capped(card)) == halted
+    # A range git cannot list halts, naming the call.
+    with pytest.raises(converge["Halt"], match=r"^git log "):
+        converge["_card_commits"](context, "nowhere..HEAD")
+
+
+@pytest.mark.slow
+def test_a_catch_up_over_a_card_commit_and_a_merge_is_merges_only(host: Host) -> None:
+    assert run(host) == 0
+
+    judged = _head(host)
+    _recorded(host.primary, host.tree, _A_CARD)
+    merged = _merge_main(host, "moved")
+    host.checks.clear()
+
+    assert run(host) == 0
+
+    assert events(host)[0] == (
+        f"round 1 · catch-up — judged head {judged[:7]} · HEAD {merged[:7]}"
+        " · its own count"
+    )
+    assert "round 2 · by rule — clean, no conflict" in events(host)
+    assert host.checks == []
+
+
 @pytest.mark.slow
 def test_a_shadow_round_runs_the_other_host_and_drives_nothing(host: Host) -> None:
     shadowed = {**_WORKERS, "shadow": True}
@@ -2349,103 +2551,255 @@ def _debt(host: Host) -> Path:
     return path
 
 
+_RECORD = marks.DEBT_RECORD
+
+
+def _names(host: Host, rev: str = "HEAD") -> list[str]:
+    """Return the paths the commit `rev` changes."""
+    return _git(
+        host.tree, "diff-tree", "--no-commit-id", "--name-only", "-r", rev
+    ).split()
+
+
+def _halted(host: Host) -> str:
+    """Return the newest event's halt detail, its head cut off."""
+    return events(host)[-1].partition(" · halt — ")[2].rpartition(" · head ")[0]
+
+
 @pytest.mark.slow
-def test_the_debt_is_written_once_under_its_lock(
-    host: Host, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    debt = _debt(host)
-    held = _filed(_card("R3 nit", size=_DESIGN))
-    other = _filed(_card("R1 nit"), "0000")
-    debt.write_text(f"# Debt\n\n*Deferred.*\n\n## 0001-a\n\n{held}## 0000-z\n\n{other}")
+def test_the_debt_step_commits_the_cards_once(host: Host) -> None:
     cards = [_card("R2 nit", size=_DESIGN), _card("R3 nit", size=_DESIGN)]
-    host.answers["converge-conformance-r1"] = answer(host, "conformance", *cards)
-    host.answers["converge-adversarial-r1"] = answer(
-        host, "adversarial", _card("S1 low", size=_DESIGN)
-    )
-    lock = host.primary / ".minions" / "debt.lock"
+    low = _card("S1 low", size=_DESIGN)
+    stale = host.tree / ".factory" / "debt" / "0001-R2.md"
+
+    def leaving(head: str) -> None:
+        # An earlier try's untracked file at one of the step's own ids.
+        answer(host, "conformance", *cards)(head)
+        stale.parent.mkdir(parents=True)
+        stale.write_text("- **0001·R2 — an earlier try**\n")
+
+    host.answers["converge-conformance-r1"] = leaving
+    host.answers["converge-adversarial-r1"] = answer(host, "adversarial", low)
+    judged = _head(host)
 
     assert run(host) == 0
 
-    added = _filed(cards[0]) + _filed(_card("S1 low", size=_DESIGN))
-    text = debt.read_text()
-    assert text == (
-        f"# Debt\n\n*Deferred.*\n\n## 0001-a\n\n{held}{added}\n## 0000-z\n\n{other}"
+    committed = _head(host)
+    assert _git(host.tree, "rev-parse", "HEAD^") == judged
+    assert _names(host) == [
+        ".factory/debt/0001-R2.md",
+        ".factory/debt/0001-R3.md",
+        ".factory/debt/0001-S1.md",
+    ]
+    said = _git(host.tree, "log", "-1", "--format=%s%n%(trailers:key=Change,valueonly)")
+    assert said == f"chore({_CHANGE}): file the debt cards\n{_CHANGE}"
+    assert _git(host.tree, "status", "--porcelain", "--untracked-files=all") == ""
+    assert _cards_of(host.tree) == {
+        "0001·R2": _filed(cards[0]),
+        "0001·R3": _filed(cards[1]),
+        "0001·S1": _filed(low),
+    }
+    tree = _git(host.tree, "rev-parse", "HEAD^{tree}")
+    assert marks.read(host.primary, _CHANGE, _RECORD) == (
+        f"commit converge parent {judged} tree {tree}"
+        " wrote 0001·R2,0001·R3,0001·S1 took -\n"
+        f"sha {committed}\n"
     )
     assert events(host)[-2:] == [
-        "round 1 · debt — written 0001·R2, 0001·S1",
-        "round 1 · done — converged in 1 round · 2 cards to debt",
+        "round 1 · debt — written 0001·R2, 0001·R3, 0001·S1",
+        "round 1 · done — converged in 1 round · 3 cards to debt",
     ]
-    assert not lock.exists()
+    host.answers["converge-conformance-r1"] = answer(host, "conformance", *cards)
 
     assert run(host) == 0
 
-    assert debt.read_text() == text
+    assert _head(host) == committed
+    assert events(host)[-2] == "round 1 · debt — none"
+    assert not heading(host).endswith(" · catch-up")
+
+
+@pytest.mark.slow
+def test_a_config_key_planted_mid_run_halts_the_commit_before_git_add(
+    host: Host, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def planting(head: str) -> None:
+        answer(host, "conformance", _card("R2 nit", size=_DESIGN))(head)
+        _git(host.tree, "config", "core.pager", "less")
+
+    host.answers["converge-conformance-r1"] = planting
+    before = _head(host)
+
+    assert run(host) == 1
+
+    assert events(host)[-2] == "round 1 · debt — written 0001·R2"
+    assert _halted(host) == (
+        "debt step — the repo's git config changed: a worker planted a key"
+    )
+    assert _git(host.tree, "diff", "--cached", "--name-only") == ""
+    untracked = _git(host.tree, "status", "--porcelain", "--untracked-files=all")
+    assert untracked == "?? .factory/debt/0001-R2.md"
+    assert marks.read(host.primary, _CHANGE, _RECORD) is None
+    assert _head(host) == before
+
+    # Twin: with the key gone, the run resumes at its `debt` event and commits.
+    _git(host.tree, "config", "--unset", "core.pager")
+
+    assert run(host) == 0
+
+    assert _names(host) == [".factory/debt/0001-R2.md"]
+    assert events(host)[-1] == "round 1 · done — converged in 1 round · 1 card to debt"
+    assert sum(" · debt — " in line for line in events(host)) == 1
+
+    # A hand run's host that gives no guard is refused before `git add`.
+    converge = _converge()
+    context = _pin_context(converge, host)
+    monkeypatch.setattr(host, "commit_guard", None)
+    with pytest.raises(converge["Halt"], match=r"^debt step — the host gives no guard"):
+        converge["_commit"](context, ["0001·R9"], [], [])
+
+
+@pytest.mark.slow
+def test_a_cleared_id_only_the_old_file_holds_is_not_copied_back(host: Host) -> None:
+    debt = _debt(host)
+    debt.write_text(
+        f"# Debt\n\n## 0000-z\n\n{_filed(_card('R1 nit', still='`true`'), '0000')}"
+    )
+    held = debt.read_text()
+    host.exits["true"] = 1
+    host.answers["converge-conformance-r1"] = answer(
+        host,
+        "conformance",
+        _card("R3 nit", status="verified", related="repeat of `0000·R1`."),
+    )
+    before = _head(host)
+
+    assert run(host) == 0
+
+    assert events(host)[-2] == "round 1 · debt — cleared 0000·R1"
+    assert _cards_of(host.tree) == {}
+    assert _head(host) == before
+    assert marks.read(host.primary, _CHANGE, _RECORD) == "cleared converge 0000·R1\n"
+    assert debt.read_text() == held
+
+    host.answers.clear()
+
+    assert run(host) == 0
+
+    assert _cards_of(host.tree) == {}
     assert events(host)[-2] == "round 1 · debt — none"
 
-    old = host.primary / ".minions" / "backlog.md"
-    old.write_text("# Backlog\n")
-    late = _card("R4 nit", size=_DESIGN)
-    host.answers["converge-conformance-r1"] = answer(host, "conformance", *cards, late)
-
-    assert run(host) == 1
-
-    assert events(host)[-1] == (
-        "round 1 · halt — .minions/debt.lock not taken — an old .minions/backlog.md"
-        f" stands; /mf-ship moves it at a run's start · head {_head(host)}"
-    )
-    assert not lock.exists()
-    assert debt.read_text() == text
-    runs = (host.folder() / "status_log.md").read_text().count("\n## Run")
-    old.unlink()
+    # Twin: with no `cleared` line, the copy brings the card in.
+    (host.folder() / _RECORD).unlink()
 
     assert run(host) == 0
 
-    assert (host.folder() / "status_log.md").read_text().count("\n## Run") == runs
-    assert events(host)[-2] == "round 1 · debt — written 0001·R4"
-    assert _filed(late) in debt.read_text()
+    assert set(_cards_of(host.tree)) == {"0000·R1"}
+    assert _names(host) == [".factory/debt/0000-R1.md"]
 
-    sleeps: list[float] = []
-    monkeypatch.setattr(time, "sleep", sleeps.append)
-    lock.mkdir()
-    host.answers["converge-conformance-r1"] = answer(
-        host, "conformance", _card("R5 nit", size=_DESIGN)
-    )
 
-    assert run(host) == 1
+@pytest.mark.slow
+def test_a_bad_card_halts_with_the_resumable_lead_and_names_its_file(
+    host: Host,
+) -> None:
+    bad = host.tree / ".factory" / "debt" / "0000-r1.md"
 
-    assert events(host)[-1] == (
-        f"round 1 · halt — .minions/debt.lock held for 10 minutes · head {_head(host)}"
-    )
-    # A timed `subprocess` wait sleeps too: count the lock's naps alone.
-    assert [nap for nap in sleeps if nap == 5] == [5] * 120
-    assert lock.is_dir()
-    assert "0001·R5" not in debt.read_text()
-    _commit(host.tree, {"src/late.py": "L = 1\n"}, "feat(0001-a): late")
+    def planting(head: str) -> None:
+        answer(host, "conformance", _card("R2 nit", size=_DESIGN))(head)
+        bad.parent.mkdir(parents=True, exist_ok=True)
+        bad.write_text("x\n")
+
+    host.answers["converge-conformance-r1"] = planting
 
     assert run(host) == 1
 
-    assert events(host)[-1] == (
-        "round 1 · halt — conformance.md is not clean at HEAD: the debt write cannot"
-        f" go on · head {_head(host)}"
-    )
-
-    lock.rmdir()
-    (lock.parent / "debt.md.tmp").mkdir()
+    lead = "debt step · unreadable — .factory/debt/0000-r1.md: it is not a card's name"
+    assert _halted(host) == lead
+    assert statuslog.names_debt(_halted(host))
+    assert not any(" · debt — " in line for line in events(host))
 
     assert run(host) == 1
 
-    assert events(host)[-1].startswith("round 2 · halt — .minions/debt.md cannot be")
-    assert not lock.exists()
+    assert _halted(host) == lead
 
-    debt.unlink()
-    debt.symlink_to(debt.with_name("debt.md.tmp"))
+    bad.unlink()
+
+    assert run(host) == 0
+
+    assert events(host)[-2:] == [
+        "round 1 · debt — written 0001·R2",
+        "round 1 · done — converged in 1 round · 1 card to debt",
+    ]
+    assert _names(host) == [".factory/debt/0001-R2.md"]
+
+
+@pytest.mark.slow
+def test_a_failed_commit_carries_no_resumable_lead(host: Host) -> None:
+    lock = host.tree / _git(host.tree, "rev-parse", "--git-path", "index.lock")
+
+    def planting(head: str) -> None:
+        answer(host, "conformance", _card("R2 nit", size=_DESIGN))(head)
+        lock.write_text("")
+
+    host.answers["converge-conformance-r1"] = planting
 
     assert run(host) == 1
 
-    assert events(host)[-1] == (
-        "round 1 · halt — debt_match.py exited 2 — the debt cannot be matched"
-        f" · head {_head(host)}"
+    detail = _halted(host)
+    assert detail.startswith("debt step — git add failed: ")
+    assert "index.lock" in detail
+    assert statuslog.names_debt(detail)
+    assert events(host)[-2] == "round 1 · debt — written 0001·R2"
+
+    lock.unlink()
+
+    assert run(host) == 0
+
+    assert _names(host) == [".factory/debt/0001-R2.md"]
+
+    # An index holding another path halts the commit, the plain lead too.
+    cards = [_card("R2 nit", size=_DESIGN), _card("R3 nit", size=_DESIGN)]
+
+    def staging(head: str) -> None:
+        answer(host, "conformance", *cards)(head)
+        (host.tree / "src" / "x.py").write_text("X = 1\n")
+        _git(host.tree, "add", "src/x.py")
+
+    host.answers["converge-conformance-r1"] = staging
+
+    assert run(host) == 1
+
+    assert _halted(host) == (
+        "debt step — the index holds src/x.py, no path of the card commit"
     )
+
+    _git(host.tree, "rm", "-q", "--cached", "src/x.py")
+    (host.tree / "src" / "x.py").unlink()
+
+    assert run(host) == 0
+
+    assert _names(host) == [".factory/debt/0001-R3.md"]
+
+    # A record that cannot be written halts before the commit.
+    record = host.folder() / _RECORD
+    kept = record.read_text()
+
+    def blocking(head: str) -> None:
+        answer(host, "conformance", *cards, _card("R4 nit", size=_DESIGN))(head)
+        record.unlink()
+        record.mkdir()
+
+    host.answers["converge-conformance-r1"] = blocking
+
+    assert run(host) == 1
+
+    assert _halted(host).startswith(f"debt step — {_RECORD} cannot be written: ")
+
+    record.rmdir()
+    record.write_text(kept)
+
+    assert run(host) == 0
+
+    assert _names(host) == [".factory/debt/0001-R4.md"]
 
 
 def test_a_still_true_command_runs_sandboxed_and_a_prose_card_goes_unchecked(
@@ -2472,10 +2826,11 @@ def test_a_still_true_command_runs_sandboxed_and_a_prose_card_goes_unchecked(
 
     assert run(host) == 0
 
-    text = _debt(host).read_text()
+    # turns: G2 — each card is a file of its own, not a line of one debt file.
+    held = _cards_of(host.tree)
     for ident in ("R2", "R4", "R5", "R6", "R7"):
-        assert _filed(cards[ident]) in text
-    assert "R3" not in text
+        assert held[f"0001·{ident}"] == _filed(cards[ident])
+    assert "0001·R3" not in held
     assert events(host)[-2] == (
         "round 1 · debt — written 0001·R2, 0001·R4, 0001·R5, 0001·R6, 0001·R7 · moot R3"
     )
@@ -2494,21 +2849,21 @@ def test_an_amend_card_halts_the_debt(host: Host) -> None:
     )
     host.answers["converge-conformance-r1"] = answer(host, "conformance", amend)
     host.exits["false"] = 0
-    debt = _debt(host)
 
     assert run(host) == 1
 
     written = events(host)
     assert written[-1] == f"round 1 · halt — amend needed — R2 · head {_head(host)}"
     assert not any(" · debt — " in line for line in written)
-    assert not debt.exists()
+    # turns: G4 — the cards are files of the version's tree, none written.
+    assert _cards_of(host.tree) == {}
 
     host.exits["false"] = 1
 
     assert run(host) == 0
 
     assert events(host)[-2] == "round 1 · debt — moot R2"
-    assert "0001·R2" not in debt.read_text()
+    assert "0001·R2" not in _cards_of(host.tree)
 
     host.exits["false"] = 0
 
@@ -2523,7 +2878,7 @@ def test_an_amend_card_halts_the_debt(host: Host) -> None:
 
     assert heading(host).endswith(" · amend")
     assert events(host)[-2] == "round 2 · debt — written 0001·R2"
-    assert _filed(amend) in debt.read_text()
+    assert _cards_of(host.tree)["0001·R2"] == _filed(amend)
 
     assert run(host) == 0
 
@@ -2552,10 +2907,15 @@ def test_a_fixed_repeats_old_card_is_cleared(
         _card("R5 nit", status="verified", related="repeat of 0000·R9."),
     )
 
+    held = debt.read_text()
+
     assert run(host) == 0
 
-    assert debt.read_text() == (
-        f"# Debt\n\n*Deferred.*\n\n## 0000-y\n\n{sibling}\n## 0000-z\n\n{kept}"
+    # turns: G18 — the old file stands; its cards are copied, the cleared one is not.
+    assert debt.read_text() == held
+    assert _cards_of(host.tree) == {"0000·R6": sibling, "0000·R2": kept}
+    assert (marks.read(host.primary, _CHANGE, _RECORD) or "").endswith(
+        "cleared converge 0000·R1\n"
     )
     assert events(host)[-2] == "round 1 · debt — cleared 0000·R1"
     assert "; cleared 0000·R1 (`true` exited 1); " in capsys.readouterr().out
@@ -3016,10 +3376,11 @@ def test_a_malformed_file_gets_a_rewrite_then_a_debt_card(host: Host) -> None:
         "round 1 · debt — written 0001·M1",
         "round 1 · done — converged in 1 round · 1 card to debt",
     ]
-    text = _debt(host).read_text()
-    assert (
+    # turns: G2 — the spoiled card is its own file.
+    text = _cards_of(host.tree)["0001·M1"]
+    assert text.startswith(
         "- **0001·M1 — conformance's findings file was malformed after a rewrite**\n"
-    ) in text
+    )
     assert f"  - **Evidence:** {why} · read.\n" in text
     assert host.fixed == []
 
@@ -3209,6 +3570,9 @@ def test_the_report_names_the_verdicts(
         "To the debt 0001·R2; the debt holds 2 cards; the gate exits 0.\n"
         "Next: /mf-release, in a fresh session.\n"
     )
+    # turns: G29 — converge's one commit copies 0000·R1 in beside the R2 it files.
+    assert set(_cards_of(host.tree)) == {"0000·R1", "0001·R2"}
+    assert _names(host) == [".factory/debt/0000-R1.md", ".factory/debt/0001-R2.md"]
 
     host.answers.clear()
     host.fixers.clear()
@@ -3300,7 +3664,7 @@ def test_case_m_latest_reads_the_newest_run_to_a_blank_line_or_a_heading(
 def test_case_n_halted_is_anchored_at_the_end_and_locked_needs_the_run_folder() -> None:
     # Why: 0136-status-log design, the pin.
     converge = _converge()
-    halted, locked = converge["HALTED"], statuslog.names_lock
+    halted, locked = converge["HALTED"], statuslog.names_debt
     assert halted.sub("", "red · head abc123") == "red"
     assert halted.sub("", "red · head abc123 · more") == "red · head abc123 · more"
     assert locked("waited 2 minutes for .minions/debt.lock")
@@ -3736,14 +4100,7 @@ def test_fix_frontmatter_converge_ruled_edits_the_block_alone(tmp_path: Path) ->
 # The pin: converge's copy of the debt file's rules, as it stands.
 # Why: 0139-debt design D1.
 
-_PREAMBLE = (
-    "# Debt\n\n*Deferred work from converge, one heading per change; a paydown change"
-    " lists the ids it closes under `debt:`.*"
-)
-_OLD_BACKLOG = (
-    ".minions/debt.lock not taken — an old .minions/backlog.md stands;"
-    " /mf-ship moves it at a run's start"
-)
+_UNREAD = "debt step · unreadable —"
 
 
 def test_debt_pin_still_true(host: Host) -> None:
@@ -3765,71 +4122,33 @@ def test_debt_pin_still_true(host: Host) -> None:
     ]
 
 
-def test_debt_pin_lock(host: Host, monkeypatch: pytest.MonkeyPatch) -> None:
-    converge = _converge()
-    lock, primary = _debt(host).with_name("debt.lock"), host.primary
-    with converge["debt_lock"](primary):
-        assert lock.is_dir()
-    assert not lock.exists()
-    with pytest.raises(ValueError, match="the body"), converge["debt_lock"](primary):
-        raise ValueError("the body")
-    assert not lock.exists()
-
-    naps: list[float] = []
-    monkeypatch.setattr(time, "sleep", naps.append)
-    lock.mkdir()
-    with pytest.raises(converge["Halt"]) as held, converge["debt_lock"](primary):
-        pass
-    assert str(held.value) == ".minions/debt.lock held for 10 minutes"
-    poll, wait = debtfile.LOCK_POLL, converge["LOCK_WAIT"]
-    assert naps == [poll] * (wait // poll)
-    assert lock.is_dir()
-    lock.rmdir()
-
-    old = lock.with_name("backlog.md")
-    old.symlink_to(lock.with_name("gone.md"))
-    with pytest.raises(converge["Halt"]) as dangling, converge["debt_lock"](primary):
-        pass
-    assert str(dangling.value) == _OLD_BACKLOG
-    assert not lock.exists()
-    old.unlink()
-
-    # The release leaves another holder's lock, and a lock gone is no error.
-    with converge["debt_lock"](primary) as held:
-        assert held.holds()
-        (lock / "owner").unlink()
-        lock.rmdir()
-        lock.mkdir()
-    assert lock.is_dir()
-    lock.rmdir()
-    with converge["debt_lock"](primary):
-        (lock / "owner").unlink()
-        lock.rmdir()
-    assert not lock.exists()
-
-
 def test_debt_pin_read(tmp_path: Path) -> None:
     converge = _converge()
-    read, halt = converge["_debt_text"], converge["Halt"]
-    debt = tmp_path / "debt.md"
-    assert read(debt) == ""
+    read, halt = converge["_old"], converge["Halt"]
+    debt = tmp_path / ".minions" / "debt.md"
+    debt.parent.mkdir()
+    assert read(tmp_path) == {}
+    # turns: G24 — a bad byte makes the old file unreadable, no replacement character.
     debt.write_bytes(b"# Debt\n\xff\n")
-    assert read(debt) == "# Debt\n�\n"
+    with pytest.raises(halt) as byte:
+        read(tmp_path)
+    assert str(byte.value) == f"{_UNREAD} .minions/debt.md: it is not UTF-8"
     debt.unlink()
     target = tmp_path / "target.md"
     target.write_text("# Debt\n")
     debt.symlink_to(target)
     with pytest.raises(halt) as linked:
-        read(debt)
-    assert str(linked.value) == ".minions/debt.md cannot be read: it is a link"
+        read(tmp_path)
+    # turns: G26 — the halt is the debt step's, naming the file it read.
+    assert str(linked.value) == f"{_UNREAD} .minions/debt.md: it is a link"
     debt.unlink()
     debt.mkdir()
     with pytest.raises(halt) as folder:
-        read(debt)
+        read(tmp_path)
     # why: Linux opens a folder and the read names its kind; macOS refuses the open
     assert str(folder.value) in {
-        ".minions/debt.md cannot be read: it is not a file",
-        ".minions/debt.md cannot be read: Is a directory",
+        f"{_UNREAD} .minions/debt.md: it is not a file",
+        f"{_UNREAD} .minions/debt.md: Is a directory",
     }
     debt.rmdir()
 
@@ -3838,7 +4157,7 @@ def test_debt_pin_read(tmp_path: Path) -> None:
 
     def piped() -> None:
         try:
-            read(debt)
+            read(tmp_path)
         except halt as halted:
             said.append(str(halted))
 
@@ -3846,7 +4165,7 @@ def test_debt_pin_read(tmp_path: Path) -> None:
     reader.start()
     reader.join(10)
     assert not reader.is_alive()
-    assert said == [".minions/debt.md cannot be read: it is not a file"]
+    assert said == [f"{_UNREAD} .minions/debt.md: it is not a file"]
 
     text = (
         "- **0001·R1 — a**\n- **R2 — b**\n  - **0001·R3 — c**\n"
@@ -3855,43 +4174,9 @@ def test_debt_pin_read(tmp_path: Path) -> None:
     assert debtfile.TITLE.findall(text) == ["0001·R1"]
 
 
-def test_debt_pin_filed() -> None:
-    filed, unfiled = debtfile.filed, debtfile.unfiled
-    card = "- **0001·R2 — new**\n  - **Status:** open\n"
-    old = "- **0001·R1 — old**\n  - **Status:** open\n"
-    assert filed("# Debt\n", _CHANGE, []) == "# Debt\n"
-    assert filed("# Debt\n\n", _CHANGE, [card]) == f"# Debt\n\n## 0001-a\n\n{card}"
-    # A heading with trailing blanks is found, and no second one is written.
-    blank = f"# Debt\n\n## 0001-a  \n\n{old}"
-    assert filed(blank, _CHANGE, [card]) == f"{blank}{card}"
-    # A `### ` line or a `#` line is inside; the cards go after the last non-blank.
-    inner = f"# Debt\n\n## 0001-a\n\n{old}### a note\n#no heading\n"
-    other = "## 0000-z\n\n- **0000·R1 — z**\n"
-    assert filed(f"{inner}\n\n{other}", _CHANGE, [card]) == (
-        f"{inner}{card}\n\n{other}"
-    )
-    assert filed(f"{inner}{other}", _CHANGE, [card]) == f"{inner}{card}\n{other}"
-    assert filed(inner, _CHANGE, [card]) == f"{inner}{card}"
-
-    # A blank line inside the card does not end it; the id is matched whole.
-    kept = "- **0001·R10 — kept**\n  - **Status:** open\n"
-    paid = "- **0001·R1 — paid**\n  - **Fix:** x\n\n  - **Status:** open\n"
-    debt = f"# Debt\n\n## 0001-a\n\n{paid}{kept}\n{other}"
-    left = f"# Debt\n\n## 0001-a\n\n{kept}\n{other}"
-    assert unfiled(debt, "0001·R1") == left
-    assert unfiled(left, "0001·R10") == f"# Debt\n\n{other}"
-    with pytest.raises(StopIteration):
-        unfiled(debt, "0001·R9")
-
-
-def test_debt_pin_write(host: Host, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_debt_pin_write(host: Host) -> None:
     converge = _converge()
     context = _pin_context(converge, host)
-    # The lock is renewed after each Still true? command it holds.
-    renewed: list[Path] = []
-    monkeypatch.setattr(
-        debtfile.Holder, "renew", lambda held: renewed.append(held.path)
-    )
     head = _head(host)
     filed = _card("R1 nit", size=_DESIGN)
     body = (
@@ -3901,7 +4186,6 @@ def test_debt_pin_write(host: Host, monkeypatch: pytest.MonkeyPatch) -> None:
     )
     host.write("conformance", findings("conformance", head, body=body))
     host.write("adversarial", findings("adversarial", head, files=None))
-    debt = _debt(host)
     where = f".minions/changes/{_CHANGE}/adversarial.md"
     spoilt = (
         "- **0001·M1 — adversarial's findings file was malformed after a rewrite**\n"
@@ -3925,12 +4209,15 @@ def test_debt_pin_write(host: Host, monkeypatch: pytest.MonkeyPatch) -> None:
 
     assert converge["debt"](context) == (["0001·R1", "0001·M1"], [], [], 2, {})
 
-    text = f"{_PREAMBLE}\n\n## 0001-a\n\n{_filed(filed)}{spoilt}"
-    assert debt.read_text() == text
+    # turns: G2 — each card is its own file of the tree, committed once.
+    cards = {"0001·R1": _filed(filed), "0001·M1": spoilt}
+    assert _cards_of(host.tree) == cards
+    committed = _head(host)
 
     assert converge["debt"](context) == ([], [], [], 2, {})
 
-    assert debt.read_text() == text
+    assert _cards_of(host.tree) == cards
+    assert _head(host) == committed
 
     host.exits.update({"true": 1, "false": 0, "ls": 2})
     old = {
@@ -3939,7 +4226,8 @@ def test_debt_pin_write(host: Host, monkeypatch: pytest.MonkeyPatch) -> None:
     }
     # The total counts a qualified title alone.
     bare = _card("R9 nit")
-    debt.write_text(f"{text}\n## 0000-z\n\n{''.join(old.values())}{bare}")
+    debt = _debt(host)
+    debt.write_text(f"# Debt\n\n## 0000-z\n\n{''.join(old.values())}{bare}")
     repeats = "".join(
         _card(f"R{n + 3} nit", status="verified", related=f"repeat of `0000·R{n}`.")
         for n in old
@@ -3948,8 +4236,8 @@ def test_debt_pin_write(host: Host, monkeypatch: pytest.MonkeyPatch) -> None:
 
     assert converge["debt"](context) == ([], [], ["0000·R1"], 4, {"0000·R1": "true"})
 
-    assert debt.read_text() == f"{text}\n## 0000-z\n\n{old[2]}{old[3]}{bare}"
-    assert renewed == [debt.with_name("debt.lock")] * 4
+    # turns: G5 — no lock: the old file's cards but the cleared one are copied in.
+    assert _cards_of(host.tree) == {**cards, "0000·R2": old[2], "0000·R3": old[3]}
 
 
 def test_debt_pin_debted(host: Host) -> None:
@@ -3974,7 +4262,7 @@ def test_debt_pin_debted(host: Host) -> None:
 
     assert converge["debted"](context) == ([], [], [], 1, {})
 
-    locked = statuslog.names_lock
+    locked = statuslog.names_debt
     assert locked("halt — .minions/debt.lock held for 10 minutes")
     assert locked("halt — .minions/backlog.lock is held")
     assert not locked("halt — .minions/queue.lock is held")
@@ -3994,26 +4282,33 @@ def test_debt_pin_empty_page(host: Host) -> None:
     assert str(halted.value) == ("debt_match.py exited 2 — the debt cannot be matched")
     assert not (host.folder() / "debt-cards.md").exists()
     assert not any(" · freeze — " in event for event in events(host))
+    # turns: G26 — a link at the tree's folder halts the freeze the same way.
+    debt.unlink()
+    (host.tree / ".factory").symlink_to(host.primary)
+    with pytest.raises(converge["Halt"]) as folder:
+        converge["freeze"](context, base, _head(host))
+    assert str(folder.value) == "debt_match.py exited 2 — the debt cannot be matched"
+    assert not (host.folder() / "debt-cards.md").exists()
 
 
 def test_debt_pin_backlog_no_file(host: Host) -> None:
     converge = _converge()
+    read, halt = converge["_old"], converge["Halt"]
     old = _debt(host).with_name("backlog.md")
     old.symlink_to(old.with_name("gone.md"))
-    with (
-        pytest.raises(converge["Halt"]) as dangling,
-        converge["debt_lock"](host.primary),
-    ):
-        pass
-    assert str(dangling.value) == _OLD_BACKLOG
+    with pytest.raises(halt) as dangling:
+        read(host.primary)
+    # turns: G26 — a lone `backlog.md` is the old file, read by the card rules.
+    assert str(dangling.value) == f"{_UNREAD} .minions/backlog.md: it is a link"
     old.unlink()
-    old.write_text("# Backlog\n")
-    with (
-        pytest.raises(converge["Halt"]) as regular,
-        converge["debt_lock"](host.primary),
-    ):
-        pass
-    assert str(regular.value) == _OLD_BACKLOG
+    old.write_text("# Backlog\n\n- **0000·R1 — a**\n")
+    assert read(host.primary) == {"0000·R1": "- **0000·R1 — a**\n"}
+    _debt(host).write_text("# Debt\n")
+    with pytest.raises(halt) as both:
+        read(host.primary)
+    assert str(both.value) == (
+        f"{_UNREAD} .minions/debt.md and .minions/backlog.md both stand"
+    )
     assert not old.with_name("debt.lock").exists()
 
 
@@ -4024,24 +4319,21 @@ def test_debt_pin_folder(host: Host) -> None:
     body = _card("R1 nit", size=_DESIGN)
     host.write("conformance", findings("conformance", head, body=body))
     host.write("adversarial", findings("adversarial", head))
-    minions = _debt(host).parent
-    elsewhere = minions.with_name("elsewhere")
-    minions.rename(elsewhere)
-    minions.symlink_to(elsewhere)
+    factory = host.tree / ".factory"
+    elsewhere = host.primary / "elsewhere"
+    (elsewhere / "debt").mkdir(parents=True)
+    factory.symlink_to(elsewhere)
 
     with pytest.raises(converge["Halt"]) as refused:
         converge["debt"](context)
 
-    assert str(refused.value).startswith(
-        f".minions/debt.md cannot be written — {minions}: "
-    )
-    assert not (elsewhere / "debt.md").exists()
-    assert not (elsewhere / "debt.lock").exists()
+    # turns: G26 — a link at the tree's folder is refused, naming its part.
+    assert str(refused.value) == f"{_UNREAD} .factory: it is a link"
+    assert list((elsewhere / "debt").iterdir()) == []
 
     # Twin: the same debt in a real folder is written.
-    minions.unlink()
-    elsewhere.rename(minions)
+    factory.unlink()
 
     assert converge["debt"](context).written == ["0001·R1"]
 
-    assert _filed(body) in (minions / "debt.md").read_text()
+    assert _cards_of(host.tree) == {"0001·R1": _filed(body)}

@@ -56,10 +56,10 @@ The Steps its functions name: 1 preconditions · 2 freeze · 3 dispatch · 5 ver
 9 debt · 10 report. It loads `bundle.py`, `debt_match.py`, `skip_stub.py`, `open_cards.py`,
 `plan_check.py`, `evidence.py`, `gate_integrity.py` and `overlap.py` from its folder, `../../mf-integrate/scripts/integrate.py` for `replay`,
 `../../mflib/layout.py` for the run directory's paths, `../../mflib/marks.py` for its reads of `plan-check.txt` and
-`build.done`, `../../mflib/statuslog.py` for each status-log event,
+`build.done` and its lines of `debt.record`, `../../mflib/statuslog.py` for each status-log event,
 `../../mflib/findings.py` for its reads and writes of a findings file, `../../mflib/debtfile.py` for its reads and
-writes of the debt file and its lock, and `../../mflib/statefile.py` for its reads
-that follow no link; it runs
+writes of the debt cards, `../../mflib/judged.py` for the judged-head rule and the foreign-commit check, and
+`../../mflib/statefile.py` for its reads that follow no link; it runs
 `gate_run.py`, `gate_check.py`, `plan_check.py`, `make -n gate`, each `Verify:` a catch-up's range adds and each card's
 **Still true?** command under the host's sandbox. The events, each halt and each worker's inputs are in `converge.py`'s
 functions' docstrings. What a worker reads is in [the worker reference](references/worker.md), [fix](references/fix.md) and [verify](references/verify.md).
@@ -75,6 +75,7 @@ checker's `skip`, each argument over the file.
 ## Never
 
 - **Never review, fix or judge in your own context**, and never report a verdict the script did not print.
-- **Never edit a findings file, the status log or the debt.** The script and its workers own them.
+- **Never edit a findings file, the status log or a card file under `.factory/debt/`.** The script and its workers own
+  them; a commit of yours that touches the folder halts the version.
 - **Never weaken the gate**, archive, fold, tag, merge or push.
 - **Never write a secret or a real absolute path from the machine the run is on** into a tracked file.

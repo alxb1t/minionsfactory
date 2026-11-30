@@ -9,7 +9,9 @@ import errno
 import os
 import re
 import stat
+from collections.abc import Collection, Iterable
 from pathlib import Path
+from typing import NamedTuple
 
 from . import layout, statefile
 
@@ -32,6 +34,7 @@ RESCUE = "rescue.md"
 REPLAN = "replan.mark"
 PLAN_CHECK = "plan-check.txt"
 GATE_RED = "gate.red"
+DEBT_RECORD = "debt.record"
 BOUND = 65536
 EVIDENCE_WIDTH = 2000
 NOTES_BOUND = 1048576
@@ -41,6 +44,26 @@ _HALT_KEYS = re.compile(r"^(sub-task|stop):[ \t]*(\S.*?)[ \t]*$", re.MULTILINE)
 _FULL_SHA = re.compile(r"[0-9a-f]{40}")
 _CUT_HALT_WIDTH = 300
 _PHRASES = {errno.ELOOP: "it is a link", errno.EINVAL: "it is not a regular file"}
+_COMMIT = re.compile(
+    r"commit (\S+) parent ([0-9a-f]{40,64}) tree ([0-9a-f]{40,64})"
+    r" wrote (\S+) took (\S+)"
+)
+_SHA_LINE = re.compile(r"sha ([0-9a-f]{40,64})")
+_CLEARED = re.compile(r"cleared \S+ (\S+)")
+
+
+class Commit(NamedTuple):
+    """Hold a record's commit line: the script, the commit's parent and tree, its ids.
+
+    `sha` is the sha line that followed it, None while none has.
+    """
+
+    script: str
+    parent: str
+    tree: str
+    wrote: tuple[str, ...]
+    took: tuple[str, ...]
+    sha: str | None
 
 
 class Broken(ValueError):
@@ -317,6 +340,105 @@ def plan_check_body(base: str, output: str) -> str:
     return f"base: {base}\n{output}"
 
 
+def _listed(ids: Iterable[str]) -> str:
+    """Return the ids joined by commas, `-` for none."""
+    return ",".join(ids) or "-"
+
+
+def _unlisted(text: str) -> tuple[str, ...]:
+    """Return the ids a `_listed` text holds."""
+    return () if text == "-" else tuple(text.split(","))
+
+
+def record_commit(
+    script: str, parent: str, tree: str, wrote: Iterable[str], took: Iterable[str]
+) -> str:
+    r"""Return the `debt.record` line a script writes before its commit.
+
+    e.g. ("converge", "a1", "b2", ["0001·R1"], []) →
+    "commit converge parent a1 tree b2 wrote 0001·R1 took -\n"
+    """
+    return (
+        f"commit {script} parent {parent} tree {tree}"
+        f" wrote {_listed(wrote)} took {_listed(took)}\n"
+    )
+
+
+def record_sha(sha: str) -> str:
+    r"""Return the `debt.record` line a script writes after its commit.
+
+    e.g. "abc" → "sha abc\n"
+    """
+    return f"sha {sha}\n"
+
+
+def record_cleared(script: str, ids: Iterable[str]) -> str:
+    r"""Return the `debt.record` line of ids cleared with no commit.
+
+    e.g. ("converge", ["0000·R1"]) → "cleared converge 0000·R1\n"
+    """
+    return f"cleared {script} {_listed(ids)}\n"
+
+
+def record(primary: Path) -> str:
+    """Return every change folder's `debt.record`, one after another.
+
+    A record that cannot be read adds nothing, and so names no commit.
+    Why: 0167-factory-folder design D7.
+    """
+    try:
+        names = sorted(os.listdir(layout.run_dir(primary) / layout.CHANGES))
+    except OSError:
+        return ""
+    return "\n".join(_passed(primary, name, DEBT_RECORD, NOTES_BOUND) for name in names)
+
+
+def commits(text: str) -> list[Commit]:
+    r"""Return each commit line of a record, with the sha line that followed it.
+
+    A line of no other form is passed by.
+    e.g. "commit s parent <a> tree <b> wrote - took -\nsha <c>" → [Commit(…, <c>)]
+    """
+    found: list[Commit] = []
+    for line in text.splitlines():
+        if line_commit := _COMMIT.fullmatch(line):
+            script, parent, tree, wrote, took = line_commit.groups()
+            found.append(
+                Commit(script, parent, tree, _unlisted(wrote), _unlisted(took), None)
+            )
+        elif (
+            (line_sha := _SHA_LINE.fullmatch(line)) and found and found[-1].sha is None
+        ):
+            found[-1] = found[-1]._replace(sha=line_sha[1])
+    return found
+
+
+def scripts_commit(text: str, sha: str, parent: str, tree: str) -> bool:
+    """Return whether the record names the commit by its sha, or its parent and tree."""
+    return any(
+        entry.sha == sha or (entry.parent, entry.tree) == (parent, tree)
+        for entry in commits(text)
+    )
+
+
+def taken_out(text: str, branch: Collection[tuple[str, str]]) -> set[str]:
+    """Return the ids the record names as taken out.
+
+    A commit's ids count once its sha line follows or its (parent, tree) is in `branch`;
+    a `cleared` line counts from its write.
+    """
+    taken = {
+        ident
+        for entry in commits(text)
+        if entry.sha is not None or (entry.parent, entry.tree) in branch
+        for ident in entry.took
+    }
+    for line in text.splitlines():
+        if cleared := _CLEARED.fullmatch(line):
+            taken.update(_unlisted(cleared[1]))
+    return taken
+
+
 def write(primary: Path, change: str, name: str, text: str) -> None:
     """Write the mark `name` staged, refusing a link; a failure raises `Unwritten`.
 
@@ -331,6 +453,22 @@ def write(primary: Path, change: str, name: str, text: str) -> None:
     except (OSError, statefile.WriteFailed) as error:
         cause = error.error if isinstance(error, statefile.WriteFailed) else error
         raise Unwritten(name, cause) from None
+
+
+def append(primary: Path, change: str, name: str, text: str) -> None:
+    """Append `text` to the mark `name`, made when missing; a link is refused.
+
+    A failure raises `Unwritten`. Why: 0167-factory-folder design D7.
+    """
+    try:
+        fd = _folder(primary, change)
+        try:
+            statefile.touch(name, fd, 0o644)
+            statefile.append(name, text, fd, one_name=True)
+        finally:
+            os.close(fd)
+    except OSError as error:
+        raise Unwritten(name, error) from None
 
 
 def remove(primary: Path, change: str, name: str) -> None:

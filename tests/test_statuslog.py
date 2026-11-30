@@ -155,14 +155,32 @@ def test_latest_is_the_runs_mark_and_events_to_a_blank_line() -> None:
 @pytest.mark.parametrize(
     ("text", "names"),
     [
+        ("debt step — a card write failed", True),
+        ("debt step · unreadable — .factory/debt/0001-R1.md: it is a link", True),
+        ("10:00:00 · round 2 · halt — debt step — git commit exit 1", True),
+        ("10:00:00 · round 2 · halt — debt step · unreadable — x", True),
         ("halt — waited for .minions/debt.lock", True),
-        ("halt — waited for .minions/backlog.lock", True),
+        ("10:00:00 · round 1 · halt — waited for .minions/backlog.lock", True),
         ("halt — waited for debt.lock", False),
+        ("a debt step — x", False),
+        ("debt step", False),
+        ("10:00:00 · round 2 · halt — red before the debt step — x", False),
     ],
-    ids=["debt-lock", "backlog-lock", "bare"],
+    ids=[
+        "detail",
+        "unreadable-detail",
+        "line",
+        "unreadable-line",
+        "debt-lock",
+        "backlog-lock-line",
+        "bare-lock",
+        "not-opening",
+        "no-dash",
+        "line-not-opening",
+    ],
 )
-def test_names_lock_needs_the_run_folder(text: str, names: bool) -> None:
-    assert statuslog.names_lock(text) == names
+def test_names_debt_reads_a_debt_step_and_the_old_lock(text: str, names: bool) -> None:
+    assert statuslog.names_debt(text) == names
 
 
 @pytest.mark.parametrize(
@@ -236,8 +254,26 @@ def test_insert_puts_the_events_on_top_the_last_given_on_top() -> None:
             ["round 2 · start"],
             "the run ends on halt: open a ## Run for a new event",
         ),
+        (
+            "# t\n\n## Run 1 — d\n10:00:00 · round 1 · done — debt step — x\n",
+            ["round 2 · start"],
+            "the run ends on done: open a ## Run for a new event",
+        ),
+        (
+            "# t\n\n## Run 1 — d\n10:00:00 · round 1 · halt — red · debt step — x\n",
+            ["round 2 · start"],
+            "the run ends on halt: open a ## Run for a new event",
+        ),
     ],
-    ids=["no-heading", "done-first", "done-past-a-blank", "done-naming-lock", "halt"],
+    ids=[
+        "no-heading",
+        "done-first",
+        "done-past-a-blank",
+        "done-naming-lock",
+        "halt",
+        "done-naming-debt",
+        "halt-not-opening-debt",
+    ],
 )
 def test_insert_refuses(text: str, events: list[str], reason: str) -> None:
     with pytest.raises(statuslog.Refused) as refused:
@@ -250,9 +286,11 @@ def test_insert_refuses(text: str, events: list[str], reason: str) -> None:
     "top",
     [
         "10:00:00 · round 1 · halt — waited for .minions/debt.lock",
+        "10:00:00 · round 1 · halt — debt step — a card write failed",
+        "10:00:00 · round 1 · halt — debt step · unreadable — a bad entry",
         "10:00:00 · round 1 · predone — x",
     ],
-    ids=["halt-naming-lock", "predone"],
+    ids=["halt-naming-lock", "halt-of-the-debt-step", "halt-unreadable", "predone"],
 )
 def test_insert_takes_an_event_over_a_top_that_ends_no_run(top: str) -> None:
     _, written = statuslog.insert(
@@ -303,9 +341,11 @@ def test_stamp_flattens_each_run_of_line_breaks_to_one_space(tmp_path: Path) -> 
     # Why: 0136-status-log design D8.
     log = _log(tmp_path, f"# t\n\n## Run 1 — d\n{_START}\n")
 
-    written = statuslog.stamp(log, ["round 1 · halt — a\nb\r\n\nc"], None, None)
+    # Why: 0167-factory-folder S2 — every separator `splitlines` cuts at flattens too.
+    cut = "a\nb\r\n\nc d\x0be\x0cf\x85g\x1ch i"
+    written = statuslog.stamp(log, [f"round 1 · halt — {cut}"], None, None)
 
-    assert written == ["10:02:03 · round 1 · halt — a b c"]
+    assert written == ["10:02:03 · round 1 · halt — a b c d e f g h i"]
     assert log.read_text().splitlines()[3:] == [written[0], _START]
 
 

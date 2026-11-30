@@ -7,6 +7,7 @@ cases its reading changes and no other. Why: 0162-metric-scripts design D12.
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 from collections.abc import Callable
@@ -14,7 +15,7 @@ from pathlib import Path
 from types import ModuleType
 
 import pytest
-from mflib import debtfile, statuslog
+from mflib import debtfile, kept, statuslog
 
 _ROOT = Path(__file__).resolve().parent.parent
 _RUN = _ROOT / "scripts" / "metrics" / "run.py"
@@ -2159,8 +2160,9 @@ _CARDS = {
     "hyphen": ("- **0023-a**\n", 0),
     "empty": ("", 0),
     "crlf": ("- **0023·a**\r\n- **0024·b**\r\n", 0),
-    "30000": ("- **0023·a**\n" * 30_000, 0),
     "sections": (_SECTIONS, 1),
+    # turns: G24 — 30_000 lines went over the read bound; 18_000 stay under it (252 KB).
+    "many": ("- **0023·a**\n" * 18_000, 0),
 }
 
 
@@ -2174,11 +2176,16 @@ def test_the_debt_script_counts_cards_of_four_digits_at_a_line_start(
     assert _debt_reads(root, text) == (count, (0, f"{count}\n", ""))
 
 
-_NO_DEBT = (None, (1, "", "no .minions/debt.md\n"))
-_LINKED = (
-    "raises Unreadable: it is a link",
-    (1, "", "no .minions/debt.md: it is a link\n"),
-)
+def _refused(why: str) -> tuple[str, tuple[int, str, str]]:
+    """Return what the debt script gives for an old file it refuses, by its reason."""
+    return f"raises Unreadable: {why}", (1, "", f"no debt: {why}\n")
+
+
+# turns: G24 — a file that is no file, a link, a bad byte or over the bound is refused
+# with a reason naming it; none standing is no card, not a missing file.
+_NO_DEBT = (0, (0, "0\n", ""))
+_LINKED = _refused(".minions/debt.md: it is a link")
+_NOT_A_FILE = _refused(".minions/debt.md: it is not a file")
 
 
 @pytest.mark.parametrize(
@@ -2186,16 +2193,19 @@ _LINKED = (
     [
         ("link", _LINKED),
         ("missing", _NO_DEBT),
-        ("dangling", _NO_DEBT),
-        ("folder", _NO_DEBT),
-        ("fifo", _NO_DEBT),
+        ("dangling", _LINKED),
+        ("folder", _NOT_A_FILE),
+        ("fifo", _NOT_A_FILE),
+        ("bad-byte", _refused(".minions/debt.md: it is not UTF-8")),
+        ("big", _refused(f".minions/debt.md: it is over {kept.REPOS_BOUND} bytes")),
     ],
 )
 def test_the_debt_script_reads_a_link_and_reports_a_missing_file(
     tmp_path: Path, kind: str, expected: object
 ) -> None:
     root = _repo(tmp_path)
-    _shaped(root, ".minions/debt.md", kind, "- **0023·a — x**\n")
+    big = "x" * (kept.REPOS_BOUND + 1)
+    _shaped(root, ".minions/debt.md", kind, "- **0023·a — x**\n", big)
     try:
         cards: object = debt.cards(root)
     except debtfile.Unreadable as error:
@@ -2208,8 +2218,31 @@ def test_a_debt_file_with_a_bad_byte_is_a_traceback(tmp_path: Path) -> None:
     root = _repo(tmp_path)
     _put(root, ".minions/debt.md", b"\xff\xfe")
 
-    assert debt.cards(root) == 0
-    assert _debt_script(root) == (0, "0\n", "")
+    # turns: G24 — a bad byte is a refusal with its reason, not a count of 0.
+    with pytest.raises(debtfile.Unreadable) as refused:
+        debt.cards(root)
+    assert refused.value.reason == ".minions/debt.md: it is not UTF-8"
+    assert _debt_script(root) == (1, "", "no debt: .minions/debt.md: it is not UTF-8\n")
+
+
+def test_the_debt_scripts_read_the_folder_beside_the_old_file(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _debt_file(root, "- **0001·A1 — old**\n- **0002·B1 — old**\n")
+    folder = ".factory/debt"
+    _put(root, f"{folder}/0001-A1.md", "- **0001·A1 — won**\n")
+    _put(root, f"{folder}/0001-C1.md", "- **0001·C1 — new**\n")
+    _put(root, f"{folder}/0001-D1.md", b"\xff")
+    _put(root, f"{folder}/.DS_Store", b"\xff")
+
+    # The folder's card wins by id, a bad entry is named on stderr and passed by.
+    bad = "bad entry .factory/debt/0001-D1.md: it is not UTF-8\n"
+    assert (debt.cards(root), _debt_script(root)) == (3, (0, "3\n", bad))
+    assert _debt_added(root, "0001-x") == 2
+    assert _debt_added(root, "0002-x") == 1
+    shutil.rmtree(root / ".factory" / "debt")
+    (root / ".factory" / "debt").symlink_to(tmp_path)
+    assert _debt_script(root) == (1, "", "no debt: .factory/debt: it is a link\n")
+    assert _debt_added(root, "0001-x") == "gap: no debt: .factory/debt: it is a link"
 
 
 def test_a_directory_that_is_no_repository_is_a_called_process_error(
@@ -2236,14 +2269,16 @@ def _debt_added(root: Path, change: str) -> object:
 
 @pytest.mark.parametrize(
     ("change", "count"),
+    # turns: G24 — a version's cards are those of its number, not of its section.
     [
-        ("0001-x", 1),
+        ("0023-x", 1),
+        ("0001-x", 0),
         ("0002-z", 0),
         ("0000-y", 0),
-        ("0001-x extra", 0),
+        ("0023-x extra", 1),
         ("0009-q", 0),
-        ("0001", 0),
-        ("0001.x", 0),
+        ("0023", 1),
+        ("0023.x", 0),
     ],
 )
 def test_a_versions_debt_is_the_cards_of_its_own_section(
@@ -2263,8 +2298,17 @@ def test_a_versions_debt_is_the_cards_of_its_own_section(
         ("## 0001-x\n- **R1·b**\n- **a**\n- **12345·x\n", 0),
         ("## 0001-x\r\n- **0023·a**\r\n", 0),
         ("", 0),
+        # turns: G24 — the cards of the number count with no section heading.
+        ("- **0001·a — t**\n- **0001·b — u**\n- **0001·a — dup**\n", 2),
     ],
-    ids=["trailing-blanks", "no-card", "three-odd-cards", "crlf", "empty"],
+    ids=[
+        "trailing-blanks",
+        "no-card",
+        "three-odd-cards",
+        "crlf",
+        "empty",
+        "no-heading",
+    ],
 )
 def test_a_versions_debt_in_odd_files(tmp_path: Path, text: str, count: int) -> None:
     root = _repo(tmp_path)
@@ -2275,12 +2319,13 @@ def test_a_versions_debt_in_odd_files(tmp_path: Path, text: str, count: int) -> 
 
 @pytest.mark.parametrize(
     ("kind", "expected"),
+    # turns: G24 — none standing is no card, and any file it refuses is a gap.
     [
-        ("missing", "gap: no .minions/debt.md"),
-        ("dangling", "gap: no .minions/debt.md"),
-        ("folder", "gap: no .minions/debt.md"),
-        ("link", "gap: no .minions/debt.md: it is a link"),
-        ("bad-byte", 0),
+        ("missing", 0),
+        ("dangling", "gap: no debt: .minions/debt.md: it is a link"),
+        ("folder", "gap: no debt: .minions/debt.md: it is not a file"),
+        ("link", "gap: no debt: .minions/debt.md: it is a link"),
+        ("bad-byte", "gap: no debt: .minions/debt.md: it is not UTF-8"),
     ],
 )
 def test_a_versions_debt_file_that_is_missing_a_link_or_has_a_bad_byte(
