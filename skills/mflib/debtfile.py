@@ -20,10 +20,6 @@ from . import findings, kept, layout, statefile
 
 # A card's title holds a qualified id. Why: 0139-debt design D4, D10.
 TITLE = re.compile(r"^- \*\*([0-9]+·[^\s*]+) — ", re.MULTILINE)
-PREAMBLE = (
-    "# Debt\n\n*Deferred work from converge, one heading per change; a paydown change"
-    " lists the ids it closes under `debt:`.*\n"
-)
 HEADING = "# Debt cards on the diff's files"
 DIFF = re.compile(r"^diff --git a/(\S+) b/(\S+)$", re.MULTILINE)
 AFFECTS = re.compile(r"^[ \t]+- \*\*What it affects:\*\*(.*)$", re.MULTILINE)
@@ -94,11 +90,6 @@ def count(text: str) -> int:
     return len(ids(text))
 
 
-def _heads(line: str, change: str) -> bool:
-    """Return whether the line is `## <change>`, trailing blanks forgiven."""
-    return line.rstrip() == f"## {change}"
-
-
 def blocks(text: str) -> list[str]:
     """Return each card of a qualified id: its title and its indented lines.
 
@@ -142,25 +133,6 @@ def matched(block: str, changed: set[str]) -> bool:
 def page(found: list[str]) -> str:
     """Return the cards file: its heading, a blank line, then the cards or `None.`."""
     return f"{HEADING}\n\n{''.join(found) or 'None.\n'}"
-
-
-def filed(text: str, change: str, cards: list[str]) -> str:
-    """Return the debt with `cards` at the end of `## <change>`, made if missing.
-
-    The heading is found as `ids` reads it. Why: 0139-debt design D4.
-    """
-    if not cards:
-        return text
-    lines = [line if line.endswith("\n") else f"{line}\n" for line in text.splitlines()]
-    heads = (i for i, line in enumerate(lines) if _heads(line, change))
-    if (found := next(heads, None)) is None:
-        return f"{''.join(lines).rstrip()}\n\n## {change}\n\n{''.join(cards)}"
-    at = found + 1
-    end = _section_end(lines, at)
-    while end > at and not lines[end - 1].strip():
-        end -= 1
-    gap = ["\n"] if end < len(lines) and lines[end].startswith("## ") else []
-    return "".join([*lines[:end], *cards, *gap, *lines[end:]])
 
 
 def _section_end(lines: list[str], at: int) -> int:

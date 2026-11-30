@@ -33,7 +33,7 @@ name `integrate.py`, `"run integrate.py"` names nothing. The `names` cell lists 
 | `scripts/metrics/tests_collected.py` | reader | — |
 | `skills/mf-build/scripts/metrics.py` | station | layout.py |
 | `skills/mf-converge/scripts/bundle.py` | station | statefile.py |
-| `skills/mf-converge/scripts/converge.py` | station | bundle.py, debt_match.py, debtfile.py, evidence.py, findings.py, gate_check.py, gate_integrity.py, gate_run.py, integrate.py, layout.py, marks.py, open_cards.py, overlap.py, plan_check.py, skip_stub.py, statefile.py, statuslog.py |
+| `skills/mf-converge/scripts/converge.py` | station | bundle.py, debt_match.py, debtfile.py, evidence.py, findings.py, gate_check.py, gate_integrity.py, gate_run.py, integrate.py, judged.py, layout.py, marks.py, open_cards.py, overlap.py, plan_check.py, skip_stub.py, statefile.py, statuslog.py |
 | `skills/mf-converge/scripts/debt_match.py` | station | debtfile.py, layout.py, statefile.py |
 | `skills/mf-converge/scripts/evidence.py` | station | — |
 | `skills/mf-converge/scripts/gate_check.py` | station | kept.py, layout.py |

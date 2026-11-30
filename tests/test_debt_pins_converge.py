@@ -4,7 +4,6 @@ Each test records what a caller sees today. The shapes of a bad debt file judge 
 Tests marked `# turns: <decision>` pin the one-file form (`.minions/debt.md`, a lock).
 """
 
-import errno
 import os
 import signal
 import subprocess
@@ -22,6 +21,7 @@ from test_converge import (
     Host,
     _amend,
     _card,
+    _cards_of,
     _commit,
     _converge,
     _debt,
@@ -114,13 +114,17 @@ def test_still_true_reads_the_command_past_blanks(host: Host) -> None:  # noqa: 
     assert converge["still_true"](context, "`  `") == (None, "  ")
 
 
-# --- _debt_text ----------------------------------------------------------------------
+# --- _old ----------------------------------------------------------------------------
+
+PLAIN, UNREAD = statuslog.DEBT_STEP
 
 
 def test_debt_text_lets_a_non_unreadable_error_through(tmp_path: Path) -> None:
     converge = _converge()
-    with pytest.raises(ValueError, match="embedded null"):
-        converge["_debt_text"](Path("a\0b"))
+    # turns: G25 — a NUL in the old file's path is the debt step's halt, naming it.
+    with pytest.raises(converge["Halt"], match="null") as halted:
+        converge["_old"](Path("a\0b"))
+    assert str(halted.value).startswith(f"{UNREAD} .minions/debt.md: ")
 
 
 # --- answered_amends -----------------------------------------------------------------
@@ -236,7 +240,8 @@ def test_spoiled_and_debt_take_a_primary_given_as_a_string(host: Host) -> None: 
     assert len(converge["spoiled"](context)) == 1
     paid = converge["debt"](context)
     assert paid.written == ["0001·M1"]
-    assert (Path(host.primary) / ".minions" / "debt.md").is_file()
+    # turns: G2 — the card is a file of the tree's folder.
+    assert set(_cards_of(host.tree)) == {"0001·M1"}
 
 
 # --- debt ----------------------------------------------------------------------------
@@ -254,7 +259,8 @@ def test_debt_files_no_blocking_card_and_no_verified_one(host: Host) -> None:  #
     host.write("adversarial", findings("adversarial", _head(host)))
     paid = converge["debt"](context)
     assert paid.written == ["0001·R3"]
-    assert mflib.debtfile.ids(_debt(host).read_text()) == ["0001·R3"]
+    # turns: G4 — the card is a file of the tree's folder.
+    assert list(_cards_of(host.tree)) == ["0001·R3"]
 
 
 def test_debt_does_not_file_a_card_the_debt_already_holds(host: Host) -> None:  # noqa: F811
@@ -266,7 +272,8 @@ def test_debt_does_not_file_a_card_the_debt_already_holds(host: Host) -> None:  
     host.write("conformance", findings("conformance", _head(host), body=body))
     host.write("adversarial", findings("adversarial", _head(host)))
     assert converge["debt"](context).written == ["0001·R4"]
-    assert mflib.debtfile.ids(_debt(host).read_text()) == ["0001·R3", "0001·R4"]
+    # turns: G13 — the old file's card is read, and copied in beside the new one.
+    assert sorted(_cards_of(host.tree)) == ["0001·R3", "0001·R4"]
     # a second pass files nothing
     assert converge["debt"](context).written == []
 
@@ -316,11 +323,12 @@ def test_debt_clears_the_old_card_a_verified_card_repeats_and_no_other(
     paid = converge["debt"](context)
     assert paid.cleared == ["0000·R1"]
     assert paid.checks["0000·R1"] == "true"
-    text = _debt(host).read_text()
-    assert mflib.debtfile.ids(text) == ["0000·R2", "0000·R3", "0000·R4", "0001·R7"]
+    # turns: G18 — the cleared card gets no file; the others are copied in.
+    held = sorted(_cards_of(host.tree))
+    assert held == ["0000·R2", "0000·R3", "0000·R4", "0001·R7"]
 
 
-# --- _write_debt ---------------------------------------------------------------------
+# --- the debt step's writes ----------------------------------------------------------
 
 
 def _fds() -> set[str]:
@@ -328,58 +336,69 @@ def _fds() -> set[str]:
 
 
 def test_write_debt_halts_by_what_stopped_it_and_leaves_no_descriptor_open(
-    tmp_path: Path,
+    host: Host,  # noqa: F811
 ) -> None:
-    converge = _converge()
+    # turns: G25 — the debt step writes card files; each bad path halts naming it.
+    converge, context = _file_r2(host)
     halt = converge["Halt"]
     before = _fds()
-    # a clean write: the file, no descriptor left
-    (tmp_path / "a" / ".minions").mkdir(parents=True)
-    converge["_write_debt"](tmp_path / "a", "x\n")
-    assert (tmp_path / "a" / ".minions" / "debt.md").read_text() == "x\n"
+    factory = host.tree / ".factory"
+    card = factory / "debt" / "0001-R2.md"
+    # a link at `.factory`: the folder cannot open
+    factory.symlink_to(host.primary)
+    with pytest.raises(halt) as halted:
+        converge["finish"](context)
+    assert str(halted.value) == f"{UNREAD} .factory: it is a link"
+    factory.unlink()
     assert _fds() == before
-    # a link at `.minions`: the folder cannot open; the OS words the reason
-    (tmp_path / "b" / "real").mkdir(parents=True)
-    (tmp_path / "b" / ".minions").symlink_to(tmp_path / "b" / "real")
+    # a link at the card's file: a bad entry, and its target stands
+    card.parent.mkdir(parents=True)
+    (host.primary / "t").write_text("t")
+    card.symlink_to(host.primary / "t")
     with pytest.raises(halt) as halted:
-        converge["_write_debt"](tmp_path / "b", "x")
-    cause = halted.value.__cause__
-    assert isinstance(cause, OSError)
-    assert str(halted.value) == (
-        f".minions/debt.md cannot be written — {tmp_path}/b/.minions: {cause.strerror}"
-    )
-    # a link at the file: the replace is refused, ELOOP, worded `is a link`
-    (tmp_path / "c" / ".minions").mkdir(parents=True)
-    (tmp_path / "c" / ".minions" / "t").write_text("t")
-    (tmp_path / "c" / ".minions" / "debt.md").symlink_to(tmp_path / "c/.minions/t")
-    with pytest.raises(halt) as halted:
-        converge["_write_debt"](tmp_path / "c", "x")
-    assert str(halted.value) == (
-        f".minions/debt.md cannot be written — {tmp_path}/c/.minions/debt.md is a link"
-    )
-    assert (tmp_path / "c" / ".minions" / "t").read_text() == "t"
+        converge["finish"](context)
+    assert str(halted.value) == f"{UNREAD} .factory/debt/0001-R2.md: it is a link"
+    assert (host.primary / "t").read_text() == "t"
+    card.unlink()
     assert _fds() == before
-    # a folder at the file: the OS's own reason, not `is a link`
-    (tmp_path / "d" / ".minions" / "debt.md").mkdir(parents=True)
+    # a folder at the card's file: a bad entry too
+    card.mkdir()
     with pytest.raises(halt) as halted:
-        converge["_write_debt"](tmp_path / "d", "x")
-    assert str(halted.value) == (
-        f".minions/debt.md cannot be written — {tmp_path}/d/.minions/debt.md:"
-        f" {os.strerror(errno.EISDIR)}"
-    )
+        converge["finish"](context)
+    assert str(halted.value).startswith(f"{UNREAD} .factory/debt/0001-R2.md: ")
+    card.rmdir()
+    assert _fds() == before
+    # a clean write: the file, committed, no descriptor left
+    assert converge["finish"](context) == 0
+    assert set(_cards_of(host.tree)) == {"0001·R2"}
+    assert _fds() == before
+    # a folder that takes no change: a take-out or a copy halts naming the file
+    card.parent.chmod(0o555)
+    try:
+        with pytest.raises(halt) as halted:
+            converge["_take_out"](context, "0001·R2")
+        assert str(halted.value).startswith(f"{PLAIN} .factory/debt/0001-R2.md: ")
+        with pytest.raises(halt) as halted:
+            converge["_copy"](context, {"0000·R1": "- **0000·R1 — a**\n"}, set())
+        assert str(halted.value).startswith(f"{PLAIN} .factory/debt/0000-R1.md: ")
+    finally:
+        card.parent.chmod(0o755)
     assert _fds() == before
 
 
 def test_write_debt_lets_an_error_that_is_no_os_or_write_error_through(
-    tmp_path: Path,
+    host: Host,  # noqa: F811
 ) -> None:
     converge = _converge()
     before = _fds()
-    with pytest.raises(ValueError, match="embedded null"):
-        converge["_write_debt"](Path("a\0b"), "x")
-    (tmp_path / ".minions").mkdir()
-    with pytest.raises(TypeError, match="must be str, not int"):
-        converge["_write_debt"](tmp_path, 123)
+    context = converge["Context"](host, "0001-a", Path("a\0b"), {}, 1e12)
+    # turns: G25 — a NUL in the tree's path is the debt step's halt, naming the folder.
+    with pytest.raises(converge["Halt"], match="null") as halted:
+        converge["_write"](context, "0001·R2", "x")
+    assert str(halted.value).startswith(f"{PLAIN} .factory")
+    with pytest.raises(converge["Halt"], match="null") as halted:
+        converge["_debt_git"](context, "status")
+    assert str(halted.value).startswith(f"{PLAIN} git status could not run: ")
     assert _fds() == before
 
 
@@ -541,7 +560,7 @@ def test_behind_names_the_head_both_clean_files_judged_when_it_is_not_head(
     assert converge["behind"](context) is None
 
 
-# --- the shapes of the debt file, read through `debt` and `_debt_text` --------------
+# --- the shapes of the old debt file, read through `debt` and `_old` ----------------
 
 
 def _file_r2(host: Host, title: str = "It breaks") -> tuple[dict[str, Any], Any]:  # noqa: F811
@@ -553,47 +572,46 @@ def _file_r2(host: Host, title: str = "It breaks") -> tuple[dict[str, Any], Any]
     return converge, context
 
 
-_PREAMBLE = mflib.debtfile.PREAMBLE
-
-
 def test_debt_over_a_file_that_reads_keeps_what_it_read_and_adds_the_section(
     host: Host,  # noqa: F811
 ) -> None:
+    # turns: G24 — the old file is read strictly and never written; the card is a file.
     old = "- **0000·R1 — t**\n  - **Status:** open\n"
-    cases: dict[str, tuple[bytes | None, bytes]] = {
-        # missing and empty both start from the preamble
-        "missing": (None, _PREAMBLE.encode()),
-        "empty": (b"", _PREAMBLE.encode()),
-        # a bad byte reads as U+FFFD and is written back as that
-        "bad byte": (b"\xff\xfe", "\ufffd\ufffd".encode()),
-        # text with no heading stands; the section follows it
-        "no heading": (b"just text\n", b"just text"),
-        # CRLF line ends of the whole file turn to LF on the rewrite
+    cases: dict[str, tuple[bytes | None, dict[str, bytes]]] = {
+        "missing": (None, {}),
+        "empty": (b"", {}),
+        "no heading": (b"just text\n", {}),
+        # a CRLF card is copied in with LF ends
         "crlf": (
             b"# Debt\r\n\r\n## 0000-z\r\n\r\n" + old.replace("\n", "\r\n").encode(),
-            b"# Debt\n\n## 0000-z\n\n" + old.encode(),
+            {"0000-R1.md": old.encode()},
         ),
     }
-    for label, (data, start) in cases.items():
+    start = _head(host)
+    folder = host.tree / ".factory" / "debt"
+    for label, (data, copied) in cases.items():
+        _git(host.tree, "reset", "-q", "--hard", start)
         converge, context = _file_r2(host)
         path = _debt(host)
         path.unlink(missing_ok=True)
         if data is not None:
             path.write_bytes(data)
         paid = converge["debt"](context)
-        written = path.read_bytes()
         assert paid.written == ["0001·R2"], label
-        assert written.startswith(start), label
-        assert b"\r" not in written, label
-        assert (
-            b"## 0001-a\n\n- **0001\xc2\xb7R2 \xe2\x80\x94 It breaks**\n" in written
-        ), label
-    # a file over 262,144 bytes is read whole and written whole
-    converge, context = _file_r2(host)
-    path = _debt(host)
-    path.write_bytes(b"a" * 262_145)
-    converge["debt"](context)
-    assert path.read_bytes().startswith(b"a" * 262_145 + b"\n\n## 0001-a")
+        card = (folder / "0001-R2.md").read_bytes()
+        assert card.startswith(b"- **0001\xc2\xb7R2 \xe2\x80\x94 It breaks**\n"), label
+        for name, text in copied.items():
+            assert (folder / name).read_bytes() == text, label
+        assert path.read_bytes() == data if data is not None else not path.exists()
+    # a bad byte, or a file over 262,144 bytes, is a file the step cannot read
+    for data, why in ((b"\xff\xfe", "it is not UTF-8"), (b"a" * 262_145, "over")):
+        _git(host.tree, "reset", "-q", "--hard", start)
+        converge, context = _file_r2(host)
+        _debt(host).write_bytes(data)
+        with pytest.raises(converge["Halt"]) as halted:
+            converge["debt"](context)
+        assert str(halted.value).startswith(f"{UNREAD} .minions/debt.md: ")
+        assert why in str(halted.value)
 
 
 def test_debt_over_a_link_a_dangling_link_and_a_folder_halts_before_any_lock(
@@ -619,8 +637,8 @@ def test_debt_over_a_link_a_dangling_link_and_a_folder_halts_before_any_lock(
             path.mkdir()
         with pytest.raises(converge["Halt"]) as halted:
             converge["debt"](context)
-        # the name in the message is the file's fixed one, whatever the shape
-        assert str(halted.value) == f".minions/debt.md cannot be read: {reason}", label
+        # turns: G26 — the debt step's halt names the file it read, whatever the shape.
+        assert str(halted.value) == f"{UNREAD} .minions/debt.md: {reason}", label
         assert not (path.parent / "debt.lock").exists(), label
         assert not any(" · debt — " in e for e in _events(host)), label
         if path.is_symlink():
@@ -636,7 +654,8 @@ def _events(host: Host) -> list[str]:  # noqa: F811
 def test_debt_text_over_a_fifo_halts_not_a_file_in_a_child_process(
     tmp_path: Path,
 ) -> None:
-    fifo = tmp_path / "debt.md"
+    fifo = tmp_path / ".minions" / "debt.md"
+    fifo.parent.mkdir()
     os.mkfifo(fifo)
     code = (
         "import sys, runpy\n"
@@ -644,17 +663,18 @@ def test_debt_text_over_a_fifo_halts_not_a_file_in_a_child_process(
         f"sys.path.insert(0, {str(Path(mflib.debtfile.__file__).parent.parent)!r})\n"
         f"m = runpy.run_path({str(_converge_path())!r})\n"
         "try:\n"
-        "    m['_debt_text'](Path(sys.argv[1]))\n"
+        "    m['_old'](Path(sys.argv[1]))\n"
         "except m['Halt'] as e:\n"
         "    print('Halt', e)\n"
     )
     done = subprocess.run(
-        [sys.executable, "-c", code, str(fifo)],
+        [sys.executable, "-c", code, str(tmp_path)],
         capture_output=True,
         text=True,
         timeout=30,
     )
-    assert done.stdout == "Halt .minions/debt.md cannot be read: it is not a file\n"
+    # turns: G26 — the debt step's halt names the old file it read.
+    assert done.stdout == f"Halt {UNREAD} .minions/debt.md: it is not a file\n"
 
 
 def _converge_path() -> Path:
@@ -668,10 +688,9 @@ def test_debt_files_a_card_whose_title_holds_the_dash_twice_unchanged(
     host: Host,  # noqa: F811
 ) -> None:
     converge, context = _file_r2(host, "A — B — C")
-    path = _debt(host)
-    path.unlink(missing_ok=True)
     assert converge["debt"](context).written == ["0001·R2"]
-    text = path.read_text()
-    assert "- **0001·R2 — A — B — C**\n" in text
+    # turns: G2 — the card is its own file, its title as filed.
+    text = _cards_of(host.tree)["0001·R2"]
+    assert text.startswith("- **0001·R2 — A — B — C**\n")
     assert mflib.debtfile.ids(text) == ["0001·R2"]
     assert mflib.debtfile.card_id(mflib.debtfile.blocks(text)[0]) == "0001·R2"

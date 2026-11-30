@@ -162,11 +162,6 @@ def test_ids_and_blocks_over_crlf() -> None:
         "# Debt\r\n\r\n## 0001-a\r\n\r\n- **0001·R2 — b**\r\n  - **Status:** open\r\n"
     )
     assert debtfile.clear(crlf, ["0001·R1", "0001·R2"]) == "# Debt\r\n\r\n"
-    # `filed` rewrites every line end of the file to LF.
-    assert debtfile.filed(crlf, "0001-a", ["- **0001·R3 — c**\n"]) == (
-        "# Debt\n\n## 0001-a\n\n- **0001·R1 — a**\n  - **Status:** open\n"
-        "- **0001·R2 — b**\n  - **Status:** open\n- **0001·R3 — c**\n"
-    )
 
 
 # --- paths, matched, page -------------------------------------------------------------
@@ -226,59 +221,6 @@ def test_matched_shapes() -> None:
     )
     # A card with CRLF ends still matches.
     assert debtfile.matched(_card("`src/a.py:3`.").replace("\n", "\r\n"), {"src/a.py"})
-
-
-# --- filed ----------------------------------------------------------------------------
-
-
-def test_filed_a_heading_is_the_whole_line() -> None:
-    # turns: G2 — a heading with leading blanks is no heading.
-    indented = f"# Debt\n\n  ## 0001-a\n\n{_OLD}"
-    assert debtfile.filed(indented, "0001-a", [_NEW]) == (
-        f"{indented.rstrip()}\n\n## 0001-a\n\n{_NEW}"
-    )
-
-
-def test_filed_keeps_the_text_before_a_new_heading() -> None:
-    # turns: G2 — only the end of the text is trimmed.
-    assert debtfile.filed("\n\n# Debt\n", "0001-a", [_NEW]) == (
-        f"\n\n# Debt\n\n## 0001-a\n\n{_NEW}"
-    )
-    assert debtfile.filed("  # Debt\n", "0001-a", [_NEW]) == (
-        f"  # Debt\n\n## 0001-a\n\n{_NEW}"
-    )
-
-
-def test_filed_into_a_section_with_nothing_under_its_heading() -> None:
-    # turns: G2 — a heading with nothing under it.
-    text = "## 0001-a\n## 0000-z\n- **0000·R1 — z**\n"
-    assert debtfile.filed(text, "0001-a", [_NEW]) == (
-        f"## 0001-a\n{_NEW}\n## 0000-z\n- **0000·R1 — z**\n"
-    )
-    spaced = "## 0001-a\n\n## 0000-z\n- **0000·R1 — z**\n"
-    assert debtfile.filed(spaced, "0001-a", [_NEW]) == (
-        f"## 0001-a\n{_NEW}\n## 0000-z\n- **0000·R1 — z**\n"
-    )
-
-
-def test_filed_over_blank_lines_ends() -> None:
-    # turns: G2 — cards go before the section's trailing blanks; no hang.
-    text = f"## 0001-a\n{_OLD}\n\n\n## 0000-z\n- **0000·R1 — z**\n"
-    with _bounded():
-        done = debtfile.filed(text, "0001-a", [_NEW])
-    # The gap line is added; the blank lines that were there stay: three in all.
-    assert done == f"## 0001-a\n{_OLD}{_NEW}\n\n\n## 0000-z\n- **0000·R1 — z**\n"
-    with _bounded():
-        last = debtfile.filed(f"## 0001-a\n{_OLD}\n\n", "0001-a", [_NEW])
-    assert last == f"## 0001-a\n{_OLD}{_NEW}\n\n"
-
-
-def test_filed_lines_that_splitlines_splits() -> None:
-    # turns: G2 — a form feed or U+2028 ends a line for `filed`, as LF.
-    text = "## 0001-a\n- **0001·R1 — a\x0cb**\n"
-    assert debtfile.filed(text, "0001-a", [_NEW]) == (
-        f"## 0001-a\n- **0001·R1 — a\nb**\n{_NEW}"
-    )
 
 
 # --- unfiled --------------------------------------------------------------------------

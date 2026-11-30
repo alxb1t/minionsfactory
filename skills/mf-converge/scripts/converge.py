@@ -17,7 +17,7 @@ import shlex
 import subprocess
 import sys
 import time
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
@@ -28,6 +28,7 @@ from typing import Any, NamedTuple, NoReturn, Protocol, TextIO
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import mflib.debtfile
 import mflib.findings
+import mflib.judged
 import mflib.layout
 import mflib.marks
 import mflib.statefile
@@ -84,8 +85,14 @@ REWRITE_CLOSE = (
     " `changes-requested`. Keep each other card's id, grade, fields and Status. Edit"
     " no other file.\n"
 )
-# The debt lock's wait, in seconds. Why: design D5.
-LOCK_WAIT = 600
+# The debt step's halt leads: a bad entry or old file, and any other failure.
+# Why: 0167-factory-folder design D15.
+PLAIN, UNREAD = mflib.statuslog.DEBT_STEP
+# The release's git options for the card commit. Why: 0167-factory-folder design D11.
+RUN_OPTIONS = (
+    *("-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"),
+    *("-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"),
+)
 COMMAND = re.compile(r"`([^`]+)`")
 REPEAT = re.compile(r"repeat of `?([\w·]+)")
 NOTE = re.compile(r"^Fix note \(\d{4}-\d\d-\d\d, ([^)]+)\):")
@@ -206,6 +213,12 @@ class Host(Protocol):
         """Write one run-log line: `<event> — <detail>` for the change.
 
         Why: 0148-run-fields design D4.
+        """
+
+    def commit_guard(self, tree: Path) -> str | None:
+        """Return why a commit in `tree` is refused, or None to let it run.
+
+        Why: 0167-factory-folder design D11.
         """
 
 
@@ -425,6 +438,58 @@ def head(context: Context) -> str:
     return git(context.tree, "rev-parse", "HEAD").strip()
 
 
+def _runner(context: Context) -> mflib.judged.Git:
+    """Return the judged module's git: a call in the worktree, to exit and output."""
+
+    def run(args: list[str]) -> tuple[int, str]:
+        done = subprocess.run(
+            ["git", *args],
+            cwd=context.tree,
+            capture_output=True,
+            text=True,
+            timeout=TIMEOUT_SECONDS,
+        )
+        return done.returncode, done.stdout
+
+    return run
+
+
+def _record(context: Context) -> str:
+    """Return every change folder's `debt.record`, the scripts' own commits."""
+    return mflib.marks.record(Path(context.host.primary))
+
+
+def judges(context: Context, heads: Iterable[str], tip: str) -> bool:
+    """Return whether findings at `heads` judge `tip`, each head resolved in full first.
+
+    A head that names no commit judges nothing. Why: 0167-factory-folder design D8.
+    """
+    run = _runner(context)
+    full = set()
+    for each in heads:
+        code, sha = run(["rev-parse", "--verify", "-q", f"{each}^{{commit}}"])
+        if code != 0:
+            return False
+        full.add(sha.strip())
+    return mflib.judged.judged(run, full, tip, _record(context))
+
+
+def _card_commits(context: Context, span: str) -> set[str]:
+    """Return the shas of `span` that are the scripts' card-only commits.
+
+    Why: 0167-factory-folder design D8.
+    """
+    run, record = _runner(context), _record(context)
+    try:
+        return {
+            commit.sha
+            for commit in mflib.judged.commits(run, span)
+            if mflib.judged.card_commit(run, commit, record)
+        }
+    except mflib.judged.GitFailed as failed:
+        raise Halt(str(failed)) from failed
+
+
 def _captured(context: Context, argv: list[str]) -> tuple[int, str]:
     """Run `argv` sandboxed; return its exit and its output, also kept in the log."""
     buffer = io.StringIO()
@@ -492,10 +557,13 @@ def freeze(
 ) -> Freeze:
     """Write the patch, bundle, cards and evidence of `base..head`; return its counts.
 
-    A catch-up's `scope` is its patch, commits and files. A non-zero exit of
-    `debt_match.py` halts. Writes `freeze`. Why: design D3, D5; 0139-debt design D5.
+    A catch-up's `scope` is its patch, commits and files. A foreign commit to the debt
+    or a non-zero `debt_match.py` halts. Why: design D3, D5; 0139 D5; 0167 D9.
     """
     tree, folder = context.tree, context.folder
+    default = INTEGRATE["default_branch"](tree)
+    if why := mflib.judged.foreign(_runner(context), default, head, _record(context)):
+        raise Halt(why)
     folder.mkdir(parents=True, exist_ok=True)
     patch = folder / "diff.patch"
     if scope is None:
@@ -781,7 +849,7 @@ def resume(context: Context, granting: bool) -> int:
     if (
         top is not None
         and top.name == "halt"
-        and mflib.statuslog.names_lock(top.detail)
+        and mflib.statuslog.names_debt(top.detail)
     ):
         return unlocked(context, run)
     if granting:
@@ -802,18 +870,23 @@ def resume(context: Context, granting: bool) -> int:
 
 
 def unlocked(context: Context, run: mflib.statuslog.Run) -> int:
-    """Go on at Step 9 with a run the debt lock halted, both files clean at `HEAD`.
+    """Go on at Step 9 with a run a debt halt stopped, both files clean and judging it.
 
-    Else halt, naming the file. Why: design D3, D5.
+    Else halt, naming the file. A `debt` event stands: the step resumes at it.
+    Why: design D3, D5; 0167-factory-folder design D8, D15.
     """
     context.mark, context.round = run.mark, run.events[0].round
     now = head(context)
     files = {verdict.role: verdict for verdict in _files(context)}
     for role in ROLES:
         verdict = files.get(role)
-        if verdict is None or verdict.verdict != "clean" or verdict.head != now:
+        if (
+            verdict is None
+            or verdict.verdict != "clean"
+            or not judges(context, [verdict.head], now)
+        ):
             raise Halt(f"{role}.md is not clean at HEAD: the debt write cannot go on")
-    return finish(context)
+    return finish(context, owed=all(event.name != "debt" for event in run.events))
 
 
 def begin(context: Context, mark: str | None) -> None:
@@ -1283,10 +1356,10 @@ def check(context: Context, frozen: Freeze) -> dict[str, Verdict]:
 def finish(context: Context, owed: bool = True) -> int:
     """Run Steps 9 and 10: the stubs at `HEAD`, the debt, the gate, `done`, the report.
 
-    `owed` is false when the run's `debt` event stands: the debt is not written again.
+    `owed` is false when the run's `debt` event stands: the step resumes at its commit.
     """
     stubs(context)
-    paid = debt(context) if owed else debted(context)
+    paid = debt(context) if owed else resumed(context)
     if gate := gate_line(context)[0]:
         raise Halt(f"the gate is red at the close: gate_run.py exit {gate}")
     rounds_ = _plural(context.round, "round")
@@ -1324,30 +1397,191 @@ def still_true(context: Context, value: str) -> tuple[int | None, str]:
     return (_captured(context, argv)[0] if argv else None), found[1]
 
 
-@contextmanager
-def debt_lock(primary: Path) -> Iterator[mflib.debtfile.Holder]:
-    """Hold `.minions/debt.lock` while the body runs; wait for it, then halt.
+def _old(primary: Path) -> dict[str, str]:
+    """Return the old file's cards by id; one that cannot be read halts, resumable.
 
-    An old `.minions/backlog.md` takes no lock. Why: design D5, D7.
+    Why: 0167-factory-folder design D5, D15.
     """
-    if os.path.lexists(mflib.layout.backlog_file(primary)):
-        raise Halt(
-            ".minions/debt.lock not taken — an old .minions/backlog.md stands;"
-            " /mf-ship moves it at a run's start"
-        )
     try:
-        with mflib.debtfile.lock(mflib.layout.debt_lock(primary), LOCK_WAIT) as held:
-            yield held
-    except mflib.debtfile.Held:
-        raise Halt(f".minions/debt.lock held for {LOCK_WAIT // 60} minutes") from None
-
-
-def _debt_text(path: Path) -> str:
-    """Return the debt's text, "" when missing; one that cannot be read halts."""
-    try:
-        return mflib.debtfile.read(path)
+        return mflib.debtfile.old_cards(Path(primary))
     except mflib.debtfile.Unreadable as unread:
-        raise Halt(f".minions/debt.md cannot be read: {unread.reason}") from unread
+        raise Halt(f"{UNREAD} {unread.reason}") from unread
+
+
+def _debt_git(context: Context, *args: str) -> str:
+    """Return git's output for `args` in the worktree, under the release's options.
+
+    A git that fails or cannot start halts with the plain lead. Why: 0167 design D11.
+    """
+    try:
+        done = subprocess.run(
+            ["git", *RUN_OPTIONS, *args],
+            cwd=context.tree,
+            capture_output=True,
+            text=True,
+            timeout=TIMEOUT_SECONDS,
+        )
+    except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+        raise Halt(f"{PLAIN} git {args[0]} could not run: {error}") from error
+    if done.returncode != 0:
+        raise Halt(f"{PLAIN} git {args[0]} failed: {' '.join(done.stderr.split())}")
+    return done.stdout
+
+
+def _named(listing: str) -> set[str]:
+    r"""Return the card ids of a NUL-separated path list, by the folder's file names.
+
+    e.g. "<the folder>/0162-S3.md\0src/a.py" → {"0162·S3"}
+    """
+    folder = f"{mflib.layout.debt_rel()}/"
+    return {
+        mflib.layout.card_ident(path.removeprefix(folder))
+        for path in (part.strip("\n") for part in listing.split("\0"))
+        if path.startswith(folder)
+        and mflib.debtfile.CARD_NAME.fullmatch(path.removeprefix(folder))
+    }
+
+
+def _held(context: Context) -> set[str]:
+    """Return the ids of the cards `HEAD` holds in its debt folder."""
+    rel = mflib.layout.debt_rel()
+    return _named(_debt_git(context, "ls-tree", "-r", "-z", "--name-only", "HEAD", rel))
+
+
+def _skip(context: Context) -> frozenset[str]:
+    """Return the writer's skip set: the ids the old file must not bring back.
+
+    Why: 0167-factory-folder design D5.
+    """
+    rel = f"{mflib.layout.debt_rel()}/"
+    default = INTEGRATE["default_branch"](context.tree)
+    listed = ("log", "--format=", "--name-only", "-z")
+    added = _debt_git(context, *listed, "--diff-filter=A", "HEAD", "--", rel)
+    deleted = _debt_git(context, *listed, "--diff-filter=D", default, "--", rel)
+    commits = _debt_git(context, "log", "--format=%P%x00%T", f"{default}..HEAD")
+    pairs = (line.split("\0") for line in commits.splitlines())
+    branch = {(parents, tree) for parents, tree in pairs if len(parents.split()) == 1}
+    taken = mflib.marks.taken_out(_record(context), branch)
+    return mflib.debtfile.skip_set(_named(added), _named(deleted), taken)
+
+
+def _folder(context: Context) -> mflib.debtfile.Folder:
+    """Return the worktree's debt folder; one that cannot be opened halts, resumable."""
+    try:
+        return mflib.debtfile.folder_cards(context.tree)
+    except mflib.debtfile.Unreadable as unread:
+        raise Halt(f"{UNREAD} {unread.reason}") from unread
+
+
+def _write(context: Context, ident: str, text: str) -> None:
+    """Write the card `ident`'s file once; a failure halts with the plain lead."""
+    try:
+        mflib.debtfile.write_card(context.tree, ident, text)
+    except mflib.debtfile.Unwritten as failed:
+        raise Halt(f"{PLAIN} {failed.reason}") from failed
+
+
+def _take_out(context: Context, ident: str) -> None:
+    """Delete the card `ident`'s file; a failure halts with the plain lead."""
+    try:
+        mflib.debtfile.take_out(context.tree, ident)
+    except mflib.debtfile.Unwritten as failed:
+        raise Halt(f"{PLAIN} {failed.reason}") from failed
+
+
+def _pool(
+    context: Context,
+    mine: set[str],
+    held: set[str],
+    old: dict[str, str],
+    skip: frozenset[str],
+    kept: set[str] | None = None,
+) -> dict[str, str]:
+    """Return the pool as a writer reads it, after taking out its own untracked files.
+
+    A bad entry, or an untracked card `kept` does not name, halts resumable.
+    Why: 0167-factory-folder design D11.
+    """
+    for ident in _folder(context).cards:
+        if ident in mine and ident not in held:
+            _take_out(context, ident)
+    found = _folder(context)
+    rel = mflib.layout.debt_rel()
+    untracked = (
+        f"{rel}/{mflib.layout.card_name(ident)}: it is untracked"
+        for ident in found.cards
+        if ident not in held and ident not in (kept or set())
+    )
+    if bad := [*found.bad, *untracked]:
+        raise Halt(f"{UNREAD} {'; '.join(bad)}")
+    return mflib.debtfile.pool(found.cards, old, skip)
+
+
+def _copy(context: Context, old: dict[str, str], skip: Iterable[str]) -> list[str]:
+    """Write the old file's cards the tree lacks and `skip` does not name; return them.
+
+    Why: 0167-factory-folder design D13.
+    """
+    try:
+        return mflib.debtfile.copy(context.tree, old, frozenset(skip))
+    except (mflib.debtfile.Unwritten, mflib.debtfile.Unreadable) as failed:
+        lead = UNREAD if isinstance(failed, mflib.debtfile.Unreadable) else PLAIN
+        raise Halt(f"{lead} {failed.reason}") from failed
+
+
+def _mark(context: Context, line: str) -> None:
+    """Append one line to the change's `debt.record`; a failure halts, plain."""
+    try:
+        mflib.marks.append(
+            Path(context.host.primary), context.change, mflib.marks.DEBT_RECORD, line
+        )
+    except mflib.marks.Unwritten as failed:
+        raise Halt(f"{PLAIN} {failed}") from failed
+
+
+def _commit(
+    context: Context, wrote: list[str], took: list[str], gone: list[str]
+) -> None:
+    """Commit the card paths alone, once, recorded; then name `gone` as cleared.
+
+    The host's guard runs before `git add`; an index holding another path halts.
+    Nothing changed is no commit. Why: 0167-factory-folder design D7, D11.
+    """
+    rel = mflib.layout.debt_rel()
+    paths = [f"{rel}/{mflib.layout.card_name(i)}" for i in dict.fromkeys(wrote + took)]
+    if paths:
+        guard = getattr(context.host, "commit_guard", None)
+        if guard is None:
+            raise Halt(f"{PLAIN} the host gives no guard before the card commit")
+        if why := guard(context.tree):
+            raise Halt(f"{PLAIN} {why}")
+        _debt_git(context, "add", "--", *paths)
+        listed = _debt_git(context, "diff", "--cached", "--name-only", "-z", "HEAD")
+        staged = [path for path in listed.split("\0") if path]
+        if others := [path for path in staged if path not in paths]:
+            raise Halt(
+                f"{PLAIN} the index holds {others[0]}, no path of the card commit"
+            )
+        if staged:
+            name = {path: mflib.layout.card_ident(Path(path).name) for path in staged}
+            parent = _debt_git(context, "rev-parse", "HEAD").strip()
+            tree = _debt_git(context, "write-tree").strip()
+            _mark(
+                context,
+                mflib.marks.record_commit(
+                    "converge",
+                    parent,
+                    tree,
+                    [i for i in dict.fromkeys(wrote) if i in name.values()],
+                    [i for i in took if i in name.values()],
+                ),
+            )
+            message = f"chore({context.change}): file the debt cards"
+            commit = ("commit", "--only", "-q", "-m", message, "-m")
+            _debt_git(context, *commit, f"Change: {context.change}", "--", *staged)
+            _mark(context, mflib.marks.record_sha(head(context)))
+    if gone:
+        _mark(context, mflib.marks.record_cleared("converge", gone))
 
 
 def answered_amends(context: Context) -> set[str]:
@@ -1430,12 +1664,11 @@ def spoiled(context: Context) -> list[str]:
 
 
 def debt(context: Context) -> Debt:
-    """Write Step 9's debt once, under its lock; return what it did.
+    """Run Step 9's debt step: the cards' files, the `debt` event, one commit.
 
-    Why: design D7.
+    Each card is written once, created only where no file stands; the step's order
+    is the design's. Why: design D7; 0167-factory-folder design D11, D13.
     """
-    primary = Path(context.host.primary)
-    path = mflib.layout.debt_file(primary)
     number = context.change.partition("-")[0]
     files = _files(context)
     cards = [
@@ -1444,73 +1677,51 @@ def debt(context: Context) -> Debt:
         for card in verdict.cards
         if not card.blocking and card.status != "verified"
     ]
-    checks = amends(context, cards, set(mflib.debtfile.ids(_debt_text(path))))
+    spoilt = {mflib.debtfile.ids(text)[0]: text for text in spoiled(context)}
+    skip, old, held = _skip(context), _old(context.host.primary), _held(context)
+    mine = {f"{number}·{card.id}" for card in cards} | set(spoilt) | (set(old) - skip)
+    pool = _pool(context, mine, held, old, skip)
+    checks = amends(context, cards, set(pool))
     moot, written, cleared = list(checks), [], []
-    with debt_lock(primary) as held:
-        text = _debt_text(path) or mflib.debtfile.PREAMBLE
-        holds = set(mflib.debtfile.ids(text))
-        filed = []
-        for card in cards:
-            qualified = f"{number}·{card.id}"
-            if card.id in checks or qualified in holds:
-                continue
-            code, command = still_true(context, card.fields.get("Still true?", ""))
-            held.renew()
-            if code == 1:
-                moot.append(card.id)
-                checks[card.id] = command
-                continue
-            filed.append(mflib.debtfile.qualify(card.lines, card.id, qualified))
+    for card in cards:
+        qualified = f"{number}·{card.id}"
+        if card.id in checks or qualified in pool:
+            continue
+        code, command = still_true(context, card.fields.get("Still true?", ""))
+        if code == 1:
+            moot.append(card.id)
+            checks[card.id] = command
+            continue
+        _write(
+            context, qualified, mflib.debtfile.qualify(card.lines, card.id, qualified)
+        )
+        written.append(qualified)
+    for qualified, text in spoilt.items():
+        if qualified not in pool:
+            _write(context, qualified, text)
             written.append(qualified)
-        for spoilt in spoiled(context):
-            qualified = mflib.debtfile.ids(spoilt)[0]
-            if qualified not in holds:
-                filed.append(spoilt)
-                written.append(qualified)
-        text = mflib.debtfile.filed(text, context.change, filed)
-        for card in (c for v in files for c in v.cards if c.status == "verified"):
-            repeat = REPEAT.search(card.fields.get("Related", ""))
-            old = next(
-                (
-                    c
-                    for c in mflib.findings.cards(text, "")
-                    if repeat and c.id == repeat[1]
-                ),
-                None,
-            )
-            if old is None:
-                continue
-            code, command = still_true(context, old.fields.get("Still true?", ""))
-            held.renew()
-            if code == 1:
-                text = mflib.debtfile.unfiled(text, old.id)
-                cleared.append(old.id)
-                checks[old.id] = command
-        _write_debt(primary, text)
-    paid = Debt(written, moot, cleared, mflib.debtfile.count(text), checks)
-    stamp(context, f"debt — {_debt_detail(paid)}")
-    return paid
+    copied = _copy(context, old, skip)
+    for card in (c for v in files for c in v.cards if c.status == "verified"):
+        repeat = REPEAT.search(card.fields.get("Related", ""))
+        text = pool.get(repeat[1], "") if repeat else ""
+        repeated = next(iter(mflib.findings.cards(text, "")), None)
+        if repeated is None or repeated.id in cleared:
+            continue
+        code, command = still_true(context, repeated.fields.get("Still true?", ""))
+        if code == 1:
+            _take_out(context, repeated.id)
+            cleared.append(repeated.id)
+            checks[repeated.id] = command
+    stamp(context, f"debt — {_debt_detail(Debt(written, moot, cleared, 0, checks))}")
+    wrote = [i for i in [*written, *copied] if i not in cleared]
+    gone = [i for i in cleared if i not in held]
+    _commit(context, wrote, [i for i in cleared if i in held], gone)
+    return Debt(written, moot, cleared, _total(context, old, skip | set(gone)), checks)
 
 
-def _write_debt(primary: Path, text: str) -> None:
-    """Write the debt through the folder it opens; a link at `.minions` halts.
-
-    Why: 0139-debt design D7.
-    """
-    path = mflib.layout.debt_file(primary)
-    try:
-        fd = mflib.statefile.folder(primary, mflib.layout.MINIONS)
-    except OSError as error:
-        why = f"{path.parent}: {error.strerror}"
-        raise Halt(f".minions/debt.md cannot be written — {why}") from error
-    try:
-        mflib.debtfile.write(Path(path.name), text, folder=fd)
-    except mflib.statefile.WriteFailed as failed:
-        link = failed.error.errno == errno.ELOOP
-        why = f"{path} is a link" if link else f"{path}: {failed.error.strerror}"
-        raise Halt(f".minions/debt.md cannot be written — {why}") from failed
-    finally:
-        os.close(fd)
+def _total(context: Context, old: dict[str, str], skip: frozenset[str]) -> int:
+    """Return how many cards the pool holds as a writer reads it."""
+    return len(mflib.debtfile.pool(_folder(context).cards, old, skip))
 
 
 def _debt_detail(paid: Debt) -> str:
@@ -1531,20 +1742,35 @@ def _debt_detail(paid: Debt) -> str:
 
 
 def debted(context: Context) -> Debt:
-    """Return the run's written debt, read back from its `debt` event."""
+    """Return the run's debt, read back from its `debt` event; its total the pool's."""
     detail = next(e.detail for e in latest(context).events if e.name == "debt")
     named = {
         part.partition(" ")[0]: part.partition(" ")[2].split(", ")
         for part in detail.split(" · ")
     }
-    text = _debt_text(mflib.layout.debt_file(Path(context.host.primary)))
     return Debt(
         named.get("written", []),
         named.get("moot", []),
         named.get("cleared", []),
-        mflib.debtfile.count(text),
+        _total(context, _old(context.host.primary), _skip(context)),
         {},
     )
+
+
+def resumed(context: Context) -> Debt:
+    """Write the `debt` event's cards and commit them again; return the event's debt.
+
+    The files the step wrote stand and those it cleared are gone; `HEAD` and the record
+    show what was committed, so nothing is made twice. Why: 0167 design D11.
+    """
+    paid = debted(context)
+    skip, old, held = _skip(context), _old(context.host.primary), _held(context)
+    _pool(context, set(), held, old, skip, set(paid.written) | (set(old) - skip))
+    _copy(context, old, skip | set(paid.cleared))
+    wrote = [i for i in _folder(context).cards if i not in held]
+    gone = [i for i in paid.cleared if i not in held]
+    _commit(context, wrote, [i for i in paid.cleared if i in held], gone)
+    return paid._replace(total=_total(context, old, skip | set(gone)))
 
 
 def fix_notes(context: Context) -> list[str]:
@@ -1663,8 +1889,8 @@ def ancestor(context: Context, older: str, newer: str) -> bool:
 def select(context: Context, judged: str) -> list[tuple[str, list[str]]]:
     """Return the version's own commits past `judged`, oldest first, with parents.
 
-    `judged` must be on `HEAD`'s first-parent chain, and each merge one of the
-    default branch. Why: `references/worker.md`, *Catch-up scope*.
+    `judged` must be on `HEAD`'s first-parent chain, each merge one of the default
+    branch; the scripts' card commits are passed over. Why: `worker.md`; 0167 D8.
     """
     listed = ("rev-list", "--reverse", "--first-parent", "--parents", f"{judged}..HEAD")
     chosen = [
@@ -1676,6 +1902,8 @@ def select(context: Context, judged: str) -> list[tuple[str, list[str]]]:
             f"history rewritten: {judged[:7]} is not on HEAD's first-parent chain"
             " — re-converge from round 1"
         )
+    cards = _card_commits(context, f"{judged}..HEAD")
+    chosen = [(sha, parents) for sha, parents in chosen if sha not in cards]
     default = INTEGRATE["default_branch"](context.tree)
     for sha, parents in chosen:
         if len(parents) > 2 or (
@@ -1862,8 +2090,8 @@ def before_round(run: mflib.statuslog.Run) -> bool:
 def answered(context: Context, run: mflib.statuslog.Run) -> str | None:
     """Return the files' judged head when a commit answered the run's halt, else None.
 
-    `HEAD` descends from the halt's head and is not it, and the files judged that
-    head, or an amend follows it. Why: design D3; D63.
+    `HEAD` descends from the halt's head past more than the scripts' card commits, and
+    the files judge that head, or an amend follows it. Why: design D3; D63; 0167 D8.
     """
     halted = HALTED.search(run.events[0].detail)
     files = _files(context)
@@ -1871,11 +2099,16 @@ def answered(context: Context, run: mflib.statuslog.Run) -> str | None:
     if not halted or before_round(run) or len(files) < len(ROLES) or len(heads) != 1:
         return None
     sha, judged = halted[1], heads.pop()
-    if sha == head(context) or not ancestor(context, sha, "HEAD"):
+    if not ancestor(context, sha, "HEAD") or judges(context, [sha], head(context)):
         return None
+    cards = _card_commits(context, f"{sha}..HEAD")
     listed = git(context.tree, "rev-list", "--parents", f"{sha}..HEAD").splitlines()
-    amends = (amended(context, c, parents) for c, *parents in map(str.split, listed))
-    return judged if judged == sha or any(amends) else None
+    amends = (
+        amended(context, c, parents)
+        for c, *parents in map(str.split, listed)
+        if c not in cards
+    )
+    return judged if judges(context, [judged], sha) or any(amends) else None
 
 
 def unanswered(context: Context, run: mflib.statuslog.Run) -> bool:
@@ -1892,13 +2125,16 @@ def unanswered(context: Context, run: mflib.statuslog.Run) -> bool:
 
 
 def behind(context: Context) -> str | None:
-    """Return the judged head when both files are clean at one head not `HEAD`."""
+    """Return the judged head when both files are clean at one head not judging HEAD.
+
+    Why: 0167-factory-folder design D8.
+    """
     files = _files(context)
     heads = {verdict.head for verdict in files}
     clean = all(verdict.verdict == "clean" for verdict in files)
     if len(files) == len(ROLES) and clean and len(heads) == 1:
         judged = heads.pop()
-        return judged if judged != head(context) else None
+        return None if judges(context, [judged], head(context)) else judged
     return None
 
 
@@ -2270,7 +2506,7 @@ def halt(context: Context, reason: str) -> None:
         events[0].name == "done"
         or (
             events[0].name == "halt"
-            and not mflib.statuslog.names_lock(events[0].detail)
+            and not mflib.statuslog.names_debt(events[0].detail)
         )
     ):
         return

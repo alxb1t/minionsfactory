@@ -1860,6 +1860,8 @@ def test_a_stacked_dependent_resets_and_merges_back(
     _git(root, "config", "mf.race", "x")
     with pytest.raises(conduct["Stop"], match="the local git config changed"):
         run.reset_stack(version)
+    # Converge's card commit asks the run's guard, which names the same halt.
+    assert "the local git config changed" in (run.commit_guard(marks) or "")
     _git(root, "config", "--unset", "mf.race")
     run.git_state = conduct["_git_state"](root)
     assert _git(marks, "rev-parse", "HEAD") == stacked
@@ -1868,9 +1870,11 @@ def test_a_stacked_dependent_resets_and_merges_back(
     run.git_state = conduct["_git_state"](root)
     with pytest.raises(conduct["Stop"], match="could name a program"):
         run.reset_stack(version)
+    assert "could name a program" in (run.commit_guard(marks) or "")
     assert _git(marks, "rev-parse", "HEAD") == stacked
     _git(root, "config", "--unset", "core.pager")
     run.git_state = conduct["_git_state"](root)
+    assert run.commit_guard(marks) is None
     # The reset drops the notes of the build it throws away.
     notes = stacked_on.with_name("build-notes.md")
     # A folder at the notes halts the version before the reset moves its branch.

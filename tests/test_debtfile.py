@@ -71,10 +71,6 @@ def test_debtfile_read(tmp_path: Path) -> None:
 
 def test_debtfile_read_holds_the_title_and_the_preamble() -> None:
     assert debtfile.TITLE.pattern == r"^- \*\*([0-9]+·[^\s*]+) — "
-    assert debtfile.PREAMBLE == (
-        "# Debt\n\n*Deferred work from converge, one heading per change; a paydown"
-        " change lists the ids it closes under `debt:`.*\n"
-    )
 
 
 def test_debtfile_ids() -> None:
@@ -151,30 +147,6 @@ def test_debtfile_match() -> None:
     assert debtfile.page([card, card]) == (
         f"# Debt cards on the diff's files\n\n{card}{card}"
     )
-
-
-def test_debtfile_filed() -> None:
-    assert debtfile.filed("# Debt\n", "0001-a", []) == "# Debt\n"
-    assert debtfile.filed("# Debt\n\n", "0001-a", [_NEW]) == (
-        f"# Debt\n\n## 0001-a\n\n{_NEW}"
-    )
-    # A heading with trailing blanks is found, and no second one is written.
-    blank = f"# Debt\n\n## 0001-a  \n\n{_OLD}"
-    assert debtfile.filed(blank, "0001-a", [_NEW]) == f"{blank}{_NEW}"
-    assert debtfile.filed(blank, "0001-ab", [_NEW]) == (
-        f"{blank.rstrip()}\n\n## 0001-ab\n\n{_NEW}"
-    )
-    # A `### ` line is inside; the cards go after the last non-blank line.
-    inner = f"# Debt\n\n## 0001-a\n\n{_OLD}### a note\n"
-    other = "## 0000-z\n\n- **0000·R1 — z**\n"
-    assert debtfile.filed(f"{inner}\n\n{other}", "0001-a", [_NEW]) == (
-        f"{inner}{_NEW}\n\n{other}"
-    )
-    assert debtfile.filed(f"{inner}{other}", "0001-a", [_NEW]) == (
-        f"{inner}{_NEW}\n{other}"
-    )
-    assert debtfile.filed(f"{inner}\n", "0001-a", [_NEW]) == f"{inner}{_NEW}\n"
-    assert debtfile.filed("## 0001-a", "0001-a", [_NEW]) == f"## 0001-a\n{_NEW}"
 
 
 def test_debtfile_unfiled() -> None:

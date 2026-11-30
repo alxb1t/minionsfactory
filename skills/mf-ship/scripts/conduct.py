@@ -5093,6 +5093,20 @@ class Run:
             for step in ("finish", "merge")
         )
 
+    def commit_guard(self, tree: Path) -> str | None:
+        """Return the halt of a git config key a worker planted, else None.
+
+        Converge calls it before its card commit's `git add`, as `finish_release` checks
+        before the release. Why: 0167-factory-folder design D11.
+        """
+        try:
+            if changed := _config_changed(self.primary, self.git_state):
+                raise changed
+            _refuse_config_commands(tree)
+        except Stop as stop:
+            return str(stop)
+        return None
+
     def said(self, change: str) -> Callable[[str], None]:
         """Return a printer that logs each `<event> — <detail>` line as that event.
 
