@@ -6998,6 +6998,8 @@ def test_a_queued_cut_is_cut_then_built(
     conduct["main"].__globals__["REJOIN_POLL"] = 0.1
     calls = fake()
     root = _primary(tmp_path)
+    (root / ".minions").mkdir(exist_ok=True)
+    (root / ".minions" / "debt.md").write_text("# Debt\n\n- **0000·R1 — a**\n")
     brief = tmp_path / "brief.md"
     brief.write_text("# brief\n")
     _queued(conduct, root, "0001-a", brief)
@@ -7025,6 +7027,9 @@ def test_a_queued_cut_is_cut_then_built(
     record = layout.queue_dir(root) / "briefs" / "0001-a"
     assert record.read_text() == f"{brief}\n"
     assert lines[-1].endswith(" · run · done — released v0.1.0")
+    # Converge's own commit copies the old file's card; the conductor makes none.
+    touched = _git(root, "log", "--all", "--format=%s", "--", layout.debt_rel())
+    assert touched == "chore(0001-a): file the debt cards"
 
     # A cut queued while a run builds a held version is taken at a poll.
     hold = tmp_path / "hold"
@@ -7087,26 +7092,6 @@ def test_a_queued_cut_is_cut_then_built(
     assert "release 0007-m" in _calls(calls)
     models = root / ".minions" / "changes" / "0007-m" / "models.toml"
     assert models.read_text() == _MODELS
-
-
-@pytest.mark.slow
-def test_a_run_starts_and_cuts_with_no_debt_commit(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fake: Callable[..., Path]
-) -> None:
-    conduct = _conduct()
-    conduct["main"].__globals__["REJOIN_POLL"] = 0.1
-    calls = fake()
-    root = _primary(tmp_path)
-    (root / ".minions").mkdir()
-    (root / ".minions" / "debt.md").write_text("# Debt\n\n- **0000·R1 — a**\n")
-    brief = tmp_path / "brief.md"
-    brief.write_text("# brief\n")
-    _queued(conduct, root, "0001-a", brief)
-    assert _run_claude(conduct, root, monkeypatch) == 0
-    assert "cut-change 0001-a" in _calls(calls)
-    # Converge's own commit copies the old file's card; the conductor makes none.
-    touched = _git(root, "log", "--all", "--format=%s", "--", layout.debt_rel())
-    assert touched == "chore(0001-a): file the debt cards"
 
 
 @pytest.mark.slow

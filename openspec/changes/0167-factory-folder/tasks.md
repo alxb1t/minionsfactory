@@ -11,7 +11,7 @@ The phases move the debt to `.factory/debt/`: the pins first, the home next, the
 - [x] 5 — The release · moderate
 - [x] 6 — The conductor · moderate
 - [x] 7 — The record · moderate
-- [ ] 8 — The merged test · moderate
+- [x] 8 — The merged test · moderate
 
 ## 1 — The pins
 
@@ -130,5 +130,5 @@ The phases move the debt to `.factory/debt/`: the pins first, the home next, the
 
 ## 8 — The merged test
 
-- [ ] 8.1 Merge `tests/test_conduct.py::test_a_run_starts_and_cuts_with_no_debt_commit` into `tests/test_conduct.py::test_a_queued_cut_is_cut_then_built`: plant the old debt file in that test, assert that no debt commit is made at the cut or at a run's start, and delete the 18 s test. The [Tests table](design.md#tests) names the merge ([T5](../../../CODING_STANDARDS.md)).
+- [x] 8.1 Merge `tests/test_conduct.py::test_a_run_starts_and_cuts_with_no_debt_commit` into `tests/test_conduct.py::test_a_queued_cut_is_cut_then_built`: plant the old debt file in that test, assert that no debt commit is made at the cut or at a run's start, and delete the 18 s test. The [Tests table](design.md#tests) names the merge ([T5](../../../CODING_STANDARDS.md)).
   Verify: `uv run pytest tests/test_conduct.py -n auto -q` exits `0`.
