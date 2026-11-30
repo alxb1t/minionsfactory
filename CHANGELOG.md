@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- The pin files of the debt move come into `tests/` as `test_debt_pins_debtfile.py`, `test_debt_pins_converge.py`, `test_debt_pins_release.py`, `test_debt_pins_conduct.py` and `test_debt_pins_match.py`, formatted, linted and typed for the gate, each one-file mark a `# turns: <decision>`; no script changes, so they prove the old behaviour first (0167-factory-folder, phase 1).
+
 ## [0.134.1] - 2026-11-29
 
 Gate: local 7m57s · CI not read under mf-ship · 0.134.0: local 14m29s · CI not read under mf-ship

@@ -1,7 +1,7 @@
 """Cases for region A: `debtfile.py` without its lock code, at 3ddacfdd.
 
 Each test records what a caller sees today. The shapes of a bad file judge nothing.
-Tests marked `turns with the move` pin the one-file form (`## <change>` sections).
+Tests marked `# turns: <decision>` pin the one-file form (`## <change>` sections).
 """
 
 import errno
@@ -101,6 +101,7 @@ def test_read_only_an_oserror_is_unreadable(tmp_path: Path) -> None:
     # An embedded NUL escapes as the ValueError the open raises.
     with pytest.raises(ValueError, match="embedded null"):
         debtfile.read(Path("a\0b"))
+
     # An OSError without a message reads as the word "None".
     def boom(path: Path) -> str:
         raise OSError("boom")
@@ -123,7 +124,7 @@ def test_unreadable_holds_the_reason() -> None:
 
 
 def test_ids_heading_is_read_whole() -> None:
-    # `turns with the move`
+    # turns: G2 — a heading is read whole.
     text = "## 0001-bar\n- **0001·R1 — a**\n## 0001-ba\n- **0001·R2 — b**\n"
     assert debtfile.ids(text, "0001-bar") == ["0001·R1"]
     assert debtfile.ids(text, "0001-ba") == ["0001·R2"]
@@ -207,7 +208,9 @@ def test_matched_shapes() -> None:
     assert not debtfile.matched(
         "  - **What it affects:**src/a.py`docs/x.md`\n", {"src/a.py"}
     )
-    assert debtfile.matched("  - **What it affects:**src/a.py`docs/x.md`\n", {"docs/x.md"})
+    assert debtfile.matched(
+        "  - **What it affects:**src/a.py`docs/x.md`\n", {"docs/x.md"}
+    )
     assert not debtfile.matched(_card("`src/a.py"), {"src/a.py"})
     assert not debtfile.matched(_card("src/a.py`docs/x.md`"), {"src/a.py"})
     assert debtfile.matched(_card("src/a.py`docs/x.md`"), {"docs/x.md"})
@@ -227,7 +230,9 @@ def test_matched_shapes() -> None:
     twice = _card("`x.py`") + "  - **What it affects:** `src/a.py`\n"
     assert not debtfile.matched(twice, {"src/a.py"})
     assert debtfile.matched(twice, {"x.py"})
-    assert not debtfile.matched(_card("`src/a.py`").replace("What", "WHAT"), {"src/a.py"})
+    assert not debtfile.matched(
+        _card("`src/a.py`").replace("What", "WHAT"), {"src/a.py"}
+    )
     # A card with CRLF ends still matches.
     assert debtfile.matched(_card("`src/a.py:3`.").replace("\n", "\r\n"), {"src/a.py"})
 
@@ -236,7 +241,7 @@ def test_matched_shapes() -> None:
 
 
 def test_filed_a_heading_is_the_whole_line() -> None:
-    # `turns with the move`: a heading with leading blanks is no heading.
+    # turns: G2 — a heading with leading blanks is no heading.
     indented = f"# Debt\n\n  ## 0001-a\n\n{_OLD}"
     assert debtfile.filed(indented, "0001-a", [_NEW]) == (
         f"{indented.rstrip()}\n\n## 0001-a\n\n{_NEW}"
@@ -244,7 +249,7 @@ def test_filed_a_heading_is_the_whole_line() -> None:
 
 
 def test_filed_keeps_the_text_before_a_new_heading() -> None:
-    # `turns with the move`: only the end of the text is trimmed.
+    # turns: G2 — only the end of the text is trimmed.
     assert debtfile.filed("\n\n# Debt\n", "0001-a", [_NEW]) == (
         f"\n\n# Debt\n\n## 0001-a\n\n{_NEW}"
     )
@@ -254,7 +259,7 @@ def test_filed_keeps_the_text_before_a_new_heading() -> None:
 
 
 def test_filed_into_a_section_with_nothing_under_its_heading() -> None:
-    # `turns with the move`
+    # turns: G2 — a heading with nothing under it.
     text = "## 0001-a\n## 0000-z\n- **0000·R1 — z**\n"
     assert debtfile.filed(text, "0001-a", [_NEW]) == (
         f"## 0001-a\n{_NEW}\n## 0000-z\n- **0000·R1 — z**\n"
@@ -266,7 +271,7 @@ def test_filed_into_a_section_with_nothing_under_its_heading() -> None:
 
 
 def test_filed_over_blank_lines_ends() -> None:
-    # `turns with the move`: cards go before the section's trailing blanks; no hang.
+    # turns: G2 — cards go before the section's trailing blanks; no hang.
     text = f"## 0001-a\n{_OLD}\n\n\n## 0000-z\n- **0000·R1 — z**\n"
     with _bounded():
         done = debtfile.filed(text, "0001-a", [_NEW])
@@ -278,7 +283,7 @@ def test_filed_over_blank_lines_ends() -> None:
 
 
 def test_filed_lines_that_splitlines_splits() -> None:
-    # `turns with the move`: a form feed or U+2028 ends a line for `filed`, as LF.
+    # turns: G2 — a form feed or U+2028 ends a line for `filed`, as LF.
     text = "## 0001-a\n- **0001·R1 — a\x0cb**\n"
     assert debtfile.filed(text, "0001-a", [_NEW]) == (
         f"## 0001-a\n- **0001·R1 — a\nb**\n{_NEW}"
@@ -289,7 +294,7 @@ def test_filed_lines_that_splitlines_splits() -> None:
 
 
 def test_unfiled_takes_the_whole_id() -> None:
-    # `turns with the move`
+    # turns: G5 — the id is taken whole.
     text = "## 0001-a\n- **0001·R10 — x**\n- **0001·R1 — y**\n"
     assert debtfile.unfiled(text, "0001·R1") == "## 0001-a\n- **0001·R10 — x**\n"
     assert debtfile.clear(text, ["0001·R1"]) == "## 0001-a\n- **0001·R10 — x**\n"
@@ -303,13 +308,13 @@ def test_unfiled_takes_the_whole_id() -> None:
 
 
 def test_unfiled_a_note_is_no_section_heading() -> None:
-    # `turns with the move`: a `### ` line does not open a section.
+    # turns: G5 — a `### ` line does not open a section.
     text = "## 0001-a\n\n### a note\n- **0001·R1 — x**\n"
     assert debtfile.unfiled(text, "0001·R1") == "## 0001-a\n\n### a note\n"
 
 
 def test_unfiled_keeps_a_heading_over_the_line_after_it() -> None:
-    # `turns with the move`: any line under the heading keeps it.
+    # turns: G5 — any line under the heading keeps it.
     text = "## 0001-a\nprose\n- **0001·R1 — x**\n"
     assert debtfile.unfiled(text, "0001·R1") == "## 0001-a\nprose\n"
     text = "## 0001-a\n\n- **0001·R1 — x**\n"
@@ -317,24 +322,26 @@ def test_unfiled_keeps_a_heading_over_the_line_after_it() -> None:
 
 
 def test_unfiled_among_sections() -> None:
-    # `turns with the move`: the last heading above the card is the one that goes.
+    # turns: G5 — the last heading above the card is the one that goes.
     text = "## 0000-z\n- **0000·R1 — z**\n## 0001-a\n- **0001·R1 — x**\n"
     assert debtfile.unfiled(text, "0001·R1") == "## 0000-z\n- **0000·R1 — z**\n"
     # An emptied section followed by another loses its heading, not the next one.
     text = "## 0001-a\n- **0001·R1 — x**\n## 0002-b\n- **0002·R1 — y**\n"
     assert debtfile.unfiled(text, "0001·R1") == "## 0002-b\n- **0002·R1 — y**\n"
     text = "## 0000-z\n- **0000·R1 — z**\n## 0001-a\n- **0001·R1 — x**\n## 0002-b\n"
-    assert debtfile.unfiled(text, "0001·R1") == "## 0000-z\n- **0000·R1 — z**\n## 0002-b\n"
+    assert (
+        debtfile.unfiled(text, "0001·R1") == "## 0000-z\n- **0000·R1 — z**\n## 0002-b\n"
+    )
 
 
 def test_unfiled_the_title_needs_its_dash_and_space() -> None:
-    # `turns with the move`: `—x` after the id is no title; the card after it goes.
+    # turns: G5 — `—x` after the id is no title; the card after it goes.
     text = "## 0001-a\n- **0001·R1 —x**\n- **0001·R1 — y**\n"
     assert debtfile.unfiled(text, "0001·R1") == "## 0001-a\n- **0001·R1 —x**\n"
 
 
 def test_unfiled_a_form_feed_inside_a_card_leaves_its_tail() -> None:
-    # `turns with the move`: the card's extent counts `\n` lines, the delete counts
+    # turns: G5 — the card's extent counts `\n` lines, the delete counts
     # `splitlines` lines, so a form feed in the card leaves the rest of its line.
     text = "## 0001-a\n- **0001·R1 — x**\n  - **Status:** o\x0cpen\n- **0001·R2 — y**\n"
     assert debtfile.unfiled(text, "0001·R1") == "## 0001-a\npen\n- **0001·R2 — y**\n"

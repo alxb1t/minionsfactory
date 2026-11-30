@@ -1,7 +1,7 @@
-"""Cases for region D: the conductor's `_answered`, `_unjudged` and `migrate_debt`, at 3ddacfdd.
+"""Cases for region D: `_answered`, `_unjudged` and `migrate_debt`, at 3ddacfdd.
 
 Each test records what a caller sees today. The shapes of a bad file judge nothing.
-Tests marked `turns with the move` pin the one-file form (`backlog.md` to `debt.md`, locks).
+A test marked `# turns: <decision>` pins the one-file form (`backlog.md`, locks).
 """
 
 import errno
@@ -63,7 +63,8 @@ def test_answered_a_halt_before_round_one_needs_only_the_ancestry(
 
 def test_answered_false_answers_are_false_not_none(tmp_path: Path) -> None:
     root, folder, halted = _pin_judged(tmp_path)
-    # No head on the halt line, an unknown head, and `HEAD` itself: `False` each [29 51 114].
+    # No head on the halt line, an unknown head, and `HEAD` itself: `False` each
+    # [29 51 114].
     assert _answered(root, "halt — amend needed — R1") is False
     assert _answered(root, _halt("deadbeef0")) is False
     assert _answered(root, _halt(halted)) is False
@@ -134,7 +135,7 @@ def test_unjudged_a_clean_file_with_no_head_says_no_head(tmp_path: Path) -> None
 def test_unjudged_a_read_that_fails_names_the_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    root, folder, head = _pin_judged(tmp_path)
+    root, _folder, _head = _pin_judged(tmp_path)
     mflib = _conduct()["mflib"]
 
     def refuse(path: Path) -> str:
@@ -175,10 +176,16 @@ def test_unjudged_findings_shapes(tmp_path: Path) -> None:
     target.write_text(clean)
     conformance.unlink()
     conformance.symlink_to(target)
-    assert _unjudged(root) == "conformance.md cannot be read: Too many levels of symbolic links"
+    assert (
+        _unjudged(root)
+        == "conformance.md cannot be read: Too many levels of symbolic links"
+    )
     conformance.unlink()
     conformance.symlink_to(tmp_path / "nowhere")
-    assert _unjudged(root) == "conformance.md cannot be read: Too many levels of symbolic links"
+    assert (
+        _unjudged(root)
+        == "conformance.md cannot be read: Too many levels of symbolic links"
+    )
     conformance.unlink()
     conformance.mkdir()
     assert _unjudged(root) == "conformance.md cannot be read: it is not a file"
@@ -195,17 +202,17 @@ def _move(tmp_path: Path) -> tuple[object, Path, Path]:
 
 
 def test_migrate_a_folder_at_the_old_name_is_no_regular_file(tmp_path: Path) -> None:
-    run, root, minions = _move(tmp_path)
+    run, _root, minions = _move(tmp_path)
     (minions / "backlog.md").mkdir()
     (minions / "debt.md").write_text("# Debt\n")
     # `is_file`, not `exists`: a folder beside a debt file is not "both stand" [274].
-    assert run.migrate_debt() == (
+    assert run.migrate_debt() == (  # ty: ignore[unresolved-attribute]
         ".minions/backlog.md is no regular file: a person settles what it is"
     )
     # A file there is both stand.
     (minions / "backlog.md").rmdir()
     (minions / "backlog.md").write_text("# Backlog\n")
-    assert run.migrate_debt() == (
+    assert run.migrate_debt() == (  # ty: ignore[unresolved-attribute]
         ".minions/backlog.md and .minions/debt.md both stand: a person settles which"
         " to keep"
     )
@@ -214,16 +221,17 @@ def test_migrate_a_folder_at_the_old_name_is_no_regular_file(tmp_path: Path) -> 
 def test_migrate_the_link_failing_otherwise_escapes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    run, root, minions = _move(tmp_path)
+    run, _root, minions = _move(tmp_path)
     (minions / "backlog.md").write_text("# Backlog\n")
 
     def refuse(source: object, to: object) -> None:
         raise OSError(errno.EXDEV, "Invalid cross-device link")
 
     monkeypatch.setattr(os, "link", refuse)
-    # Only `FileExistsError` is "both stand"; another OSError escapes, the lock is freed [360].
+    # Only `FileExistsError` is "both stand"; another OSError escapes, the lock is
+    # freed [360].
     with pytest.raises(OSError, match="Invalid cross-device link"):
-        run.migrate_debt()
+        run.migrate_debt()  # ty: ignore[unresolved-attribute]
     assert (minions / "backlog.md").is_file()
     assert not (minions / "debt.md").exists()
     assert not (minions / "debt.lock").exists()
@@ -237,13 +245,16 @@ _CHILD = (
 
 
 def _in_child(root: Path) -> str:
-    """Run `migrate_debt` in a child process (a pipe at a name must never block the test)."""
+    """Run `migrate_debt` in a child process, so a pipe at a name cannot block."""
     done = subprocess.run(
         [sys.executable, "-c", _CHILD, str(root)],
         capture_output=True,
         text=True,
         timeout=60,
-        env={**os.environ, "PYTHONPATH": os.pathsep.join([str(Path(__file__).parent), *sys.path])},
+        env={
+            **os.environ,
+            "PYTHONPATH": os.pathsep.join([str(Path(__file__).parent), *sys.path]),
+        },
     )
     assert done.returncode == 0, done.stderr
     return done.stdout.strip()
@@ -265,28 +276,34 @@ def test_migrate_a_pipe_at_a_name_is_no_file(tmp_path: Path) -> None:
     # A FIFO at the old lock: "a file, not a lock" [321].
     (minions / "backlog.md").write_text("# Backlog\n")
     os.mkfifo(minions / "backlog.lock")
-    assert _in_child(root) == ".minions/backlog.lock is a file, not a lock: a person removes it"
+    assert (
+        _in_child(root)
+        == ".minions/backlog.lock is a file, not a lock: a person removes it"
+    )
     (minions / "backlog.lock").unlink()
     # A FIFO at the debt lock: the same, not "held" [336].
     os.mkfifo(minions / "debt.lock")
-    assert _in_child(root) == ".minions/debt.lock is a file, not a lock: a person removes it"
+    assert (
+        _in_child(root)
+        == ".minions/debt.lock is a file, not a lock: a person removes it"
+    )
     assert (minions / "backlog.md").is_file()
 
 
 def test_migrate_shapes_of_the_old_file(tmp_path: Path) -> None:
     """What the move does to each shape of `backlog.md`: it links, never reads."""
-    run, root, minions = _move(tmp_path)
+    run, _root, minions = _move(tmp_path)
     old, new = minions / "backlog.md", minions / "debt.md"
-    assert run.migrate_debt() is None
+    assert run.migrate_debt() is None  # ty: ignore[unresolved-attribute]
     assert not old.exists() and not new.exists()
     crlf = "# Backlog\r\n\r\n## 0001-a\r\n- **0001·R1 — a — b**\r\n".encode()
     for body in (b"", b"\xff\xfe", b"a" * 262_145, crlf):
         old.write_bytes(body)
-        assert run.migrate_debt() is None
+        assert run.migrate_debt() is None  # ty: ignore[unresolved-attribute]
         assert new.read_bytes() == body and not old.exists()
         new.unlink()
     old.symlink_to(minions / "nowhere")
-    assert run.migrate_debt() == (
+    assert run.migrate_debt() == (  # ty: ignore[unresolved-attribute]
         ".minions/backlog.md is a link: a person settles what it names"
     )
     assert old.is_symlink() and not new.exists()
@@ -294,7 +311,7 @@ def test_migrate_shapes_of_the_old_file(tmp_path: Path) -> None:
 
 @pytest.mark.slow
 def test_unjudged_a_pipe_at_the_findings_name(tmp_path: Path) -> None:
-    root, folder, head = _pin_judged(tmp_path)
+    root, folder, _head = _pin_judged(tmp_path)
     os.mkfifo(folder / "conformance.md")
     code = (
         "import sys\nfrom pathlib import Path\nimport conduct_load\n"
@@ -306,7 +323,10 @@ def test_unjudged_a_pipe_at_the_findings_name(tmp_path: Path) -> None:
         capture_output=True,
         text=True,
         timeout=60,
-        env={**os.environ, "PYTHONPATH": os.pathsep.join([str(Path(__file__).parent), *sys.path])},
+        env={
+            **os.environ,
+            "PYTHONPATH": os.pathsep.join([str(Path(__file__).parent), *sys.path]),
+        },
     )
     assert done.stdout.strip() == "conformance.md cannot be read: it is not a file"
 
@@ -348,7 +368,7 @@ def test_answered_the_judged_head_is_resolved(tmp_path: Path) -> None:
 
 
 def test_migrate_a_folder_at_the_debt_name_still_stands_both(tmp_path: Path) -> None:
-    run, root, minions = _move(tmp_path)
+    run, _root, minions = _move(tmp_path)
     (minions / "backlog.md").write_text("# Backlog\n")
     (minions / "debt.md").mkdir()
     (minions / "backlog.lock").mkdir()
@@ -356,19 +376,21 @@ def test_migrate_a_folder_at_the_debt_name_still_stands_both(tmp_path: Path) -> 
         ".minions/backlog.md and .minions/debt.md both stand: a person settles which"
         " to keep"
     )
-    # `exists`, not `is_file`, for the debt name; both stand wins over a held lock [278].
-    assert run.migrate_debt() == both
+    # `exists`, not `is_file`, for the debt name; both stand wins over a held lock
+    # [278].
+    assert run.migrate_debt() == both  # ty: ignore[unresolved-attribute]
     # Without the old lock: the link finds the name taken, the same answer.
     (minions / "backlog.lock").rmdir()
-    assert run.migrate_debt() == both
+    assert run.migrate_debt() == both  # ty: ignore[unresolved-attribute]
 
 
 def test_migrate_a_live_debt_lock_is_held_not_a_file(tmp_path: Path) -> None:
-    run, root, minions = _move(tmp_path)
+    run, _root, minions = _move(tmp_path)
     (minions / "backlog.md").write_text("# Backlog\n")
     (minions / "debt.lock").mkdir()
-    # A fresh lock folder is "held", not "a file, not a lock" [337]. turns with the move
-    assert run.migrate_debt() == (
+    # A fresh lock folder is "held", not "a file, not a lock" [337].
+    # turns: G5 — the lock goes.
+    assert run.migrate_debt() == (  # ty: ignore[unresolved-attribute]
         ".minions/debt.lock is held: a person or a hand-run writer holds it"
     )
     assert (minions / "backlog.md").is_file() and not (minions / "debt.md").exists()

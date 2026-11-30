@@ -4,7 +4,7 @@ The phases move the debt to `.factory/debt/`: the pins first, the home next, the
 
 ## Progress
 
-- [ ] 1 — The pins · moderate
+- [x] 1 — The pins · moderate
 - [ ] 2 — The home · moderate
 - [ ] 3 — The readers · moderate
 - [ ] 4 — Converge · hard
@@ -14,15 +14,15 @@ The phases move the debt to `.factory/debt/`: the pins first, the home next, the
 
 ## 1 — The pins
 
-- [ ] 1.1 Move the files of `openspec/changes/0167-factory-folder/cases/` to `tests/` with `git mv`, per [D1](design.md#d1): `test_cases_A.py.txt` to `tests/test_debt_pins_debtfile.py`, B to `tests/test_debt_pins_converge.py`, C to `tests/test_debt_pins_release.py`, D to `tests/test_debt_pins_conduct.py`, E to `tests/test_debt_pins_match.py`.
+- [x] 1.1 Move the files of `openspec/changes/0167-factory-folder/cases/` to `tests/` with `git mv`, per [D1](design.md#d1): `test_cases_A.py.txt` to `tests/test_debt_pins_debtfile.py`, B to `tests/test_debt_pins_converge.py`, C to `tests/test_debt_pins_release.py`, D to `tests/test_debt_pins_conduct.py`, E to `tests/test_debt_pins_match.py`.
   Verify: `uv run pytest tests/test_debt_pins_debtfile.py tests/test_debt_pins_converge.py tests/test_debt_pins_release.py tests/test_debt_pins_conduct.py tests/test_debt_pins_match.py -n auto -q` exits `0`.
-- [ ] 1.2 Give each moved pin file a module docstring and `# noqa: F811` on each fixture re-import, as `tests/test_mark_pins.py:21` has it; apply what `ruff format` and `ruff check --fix` change. Keep each fixture's name.
+- [x] 1.2 Give each moved pin file a module docstring and `# noqa: F811` on each fixture re-import, as `tests/test_mark_pins.py:21` has it; apply what `ruff format` and `ruff check --fix` change. Keep each fixture's name.
   Verify: `uv run ruff check tests/test_debt_pins_debtfile.py tests/test_debt_pins_converge.py tests/test_debt_pins_release.py tests/test_debt_pins_conduct.py tests/test_debt_pins_match.py` exits `0`.
-- [ ] 1.3 Check the format of the moved pin files.
+- [x] 1.3 Check the format of the moved pin files.
   Verify: `uv run ruff format --check tests/test_debt_pins_debtfile.py tests/test_debt_pins_converge.py tests/test_debt_pins_release.py tests/test_debt_pins_conduct.py tests/test_debt_pins_match.py` exits `0`.
-- [ ] 1.4 Add `# ty: ignore[<rule>]` on each line `ty` refuses in the moved pin files, the rule named as `ty` names it.
+- [x] 1.4 Add `# ty: ignore[<rule>]` on each line `ty` refuses in the moved pin files, the rule named as `ty` names it.
   Verify: `uv run ty check tests/test_debt_pins_debtfile.py tests/test_debt_pins_converge.py tests/test_debt_pins_release.py tests/test_debt_pins_conduct.py tests/test_debt_pins_match.py` exits `0`.
-- [ ] 1.5 Turn each `turns with the move` mark of the moved pin files into `# turns: <decision>`, naming the row the later phase's list gives, as [D1](design.md#d1) says: C's `test_debt_held_names_whole_minutes` carries `# turns: G5`. No line of a script or a module changes.
+- [x] 1.5 Turn each `turns with the move` mark of the moved pin files into `# turns: <decision>`, naming the row the later phase's list gives, as [D1](design.md#d1) says: C's `test_debt_held_names_whole_minutes` carries `# turns: G5`. No line of a script or a module changes.
   Verify: `uv run pytest tests/test_debt_pins_debtfile.py tests/test_debt_pins_converge.py tests/test_debt_pins_release.py tests/test_debt_pins_conduct.py tests/test_debt_pins_match.py -n auto -q` exits `0`.
 
 ## 2 — The home

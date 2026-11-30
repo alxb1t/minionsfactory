@@ -1,7 +1,7 @@
 """Cases for region B: converge's debt filing and head compares, at 3ddacfdd.
 
 Each test records what a caller sees today. The shapes of a bad debt file judge nothing.
-Tests marked `turns with the move` pin the one-file form (`.minions/debt.md`, a lock).
+Tests marked `# turns: <decision>` pin the one-file form (`.minions/debt.md`, a lock).
 """
 
 import errno
@@ -9,9 +9,7 @@ import os
 import signal
 import subprocess
 import sys
-import types
 from collections.abc import Iterator
-from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -20,7 +18,6 @@ import mflib.findings
 import pytest
 from mflib import statuslog
 from test_converge import (
-    _CHANGE,
     _DESIGN,
     Host,
     _amend,
@@ -33,7 +30,6 @@ from test_converge import (
     _head,
     _pin_context,
     _plant,
-    answer,
     findings,
     host,  # noqa: F401  (the fixture)
 )
@@ -61,7 +57,7 @@ def _cards(*cards: str) -> list[mflib.findings.Card]:
     return mflib.findings.cards("".join(cards), "conformance")
 
 
-def _both(host: Host, **conformance: object) -> None:
+def _both(host: Host, **conformance: object) -> None:  # noqa: F811
     """Write both roles' files clean at `HEAD`; `conformance` changes the first."""
     host.write("conformance", findings("conformance", _head(host), **conformance))
     host.write("adversarial", findings("adversarial", _head(host)))
@@ -74,7 +70,7 @@ def _halt_run(detail: str, *more: statuslog.Event) -> statuslog.Run:
 # --- unlocked ------------------------------------------------------------------------
 
 
-def test_unlocked_takes_the_marks_and_the_first_events_round(host: Host) -> None:
+def test_unlocked_takes_the_marks_and_the_first_events_round(host: Host) -> None:  # noqa: F811
     converge = _converge()
     context = _pin_context(converge, host)
     run_ = statuslog.Run(
@@ -83,10 +79,13 @@ def test_unlocked_takes_the_marks_and_the_first_events_round(host: Host) -> None
     )
     with pytest.raises(converge["Halt"]):
         converge["unlocked"](context, run_)
-    assert (context.mark, context.round) == ("grant", 2)
+    assert (context.mark, context.round) == (  # ty: ignore[unresolved-attribute]
+        "grant",
+        2,
+    )
 
 
-def test_unlocked_halts_naming_a_role_whose_file_is_missing(host: Host) -> None:
+def test_unlocked_halts_naming_a_role_whose_file_is_missing(host: Host) -> None:  # noqa: F811
     converge = _converge()
     context = _pin_context(converge, host)
     run_ = _halt_run("debt lock")
@@ -104,7 +103,7 @@ def test_unlocked_halts_naming_a_role_whose_file_is_missing(host: Host) -> None:
 # --- still_true ----------------------------------------------------------------------
 
 
-def test_still_true_reads_the_command_past_blanks(host: Host) -> None:
+def test_still_true_reads_the_command_past_blanks(host: Host) -> None:  # noqa: F811
     converge = _converge()
     context = _pin_context(converge, host)
     host.exits["true"] = 1
@@ -128,7 +127,7 @@ def test_debt_text_lets_a_non_unreadable_error_through(tmp_path: Path) -> None:
 
 
 def test_answered_amends_takes_halt_events_that_open_with_amend_needed(
-    host: Host,
+    host: Host,  # noqa: F811
 ) -> None:
     converge = _converge()
     context = _pin_context(converge, host)
@@ -143,7 +142,7 @@ def test_answered_amends_takes_halt_events_that_open_with_amend_needed(
 
 
 def test_unlocked_halts_on_a_file_not_clean_and_on_a_file_at_another_head(
-    host: Host,
+    host: Host,  # noqa: F811
 ) -> None:
     converge = _converge()
     context = _pin_context(converge, host)
@@ -153,9 +152,7 @@ def test_unlocked_halts_on_a_file_not_clean_and_on_a_file_at_another_head(
         card = _card("S1 blocking", size=_DESIGN)
         host.write(
             "adversarial",
-            findings(
-                "adversarial", head, verdict=verdict, open_blocking=1, body=card
-            ),
+            findings("adversarial", head, verdict=verdict, open_blocking=1, body=card),
         )
         with pytest.raises(converge["Halt"]) as halted:
             converge["unlocked"](context, run_)
@@ -168,7 +165,7 @@ def test_unlocked_halts_on_a_file_not_clean_and_on_a_file_at_another_head(
 
 
 def test_amends_checks_only_a_due_amend_card_and_goes_on_past_the_rest(
-    host: Host,
+    host: Host,  # noqa: F811
 ) -> None:
     converge = _converge()
     context = _pin_context(converge, host)
@@ -188,7 +185,7 @@ def test_amends_checks_only_a_due_amend_card_and_goes_on_past_the_rest(
     assert [a for a in host.ran if a[0] in ("true", "false")] == [["true"], ["true"]]
 
 
-def test_amends_halts_naming_every_card_left(host: Host) -> None:
+def test_amends_halts_naming_every_card_left(host: Host) -> None:  # noqa: F811
     converge = _converge()
     context = _pin_context(converge, host)
     host.exits["false"] = 0
@@ -201,7 +198,7 @@ def test_amends_halts_naming_every_card_left(host: Host) -> None:
     assert str(halted.value) == "amend needed — R2, R3"
 
 
-def test_amends_skips_a_card_an_earlier_amend_needed_halt_named(host: Host) -> None:
+def test_amends_skips_a_card_an_earlier_amend_needed_halt_named(host: Host) -> None:  # noqa: F811
     converge = _converge()
     context = _pin_context(converge, host)
     host.exits["false"] = 0
@@ -214,7 +211,9 @@ def test_amends_skips_a_card_an_earlier_amend_needed_halt_named(host: Host) -> N
 # --- spoiled -------------------------------------------------------------------------
 
 
-def test_spoiled_numbers_each_card_from_one_and_skips_a_missing_file(host: Host) -> None:
+def test_spoiled_numbers_each_card_from_one_and_skips_a_missing_file(
+    host: Host,  # noqa: F811
+) -> None:
     converge = _converge()
     context = _pin_context(converge, host)
     host.write("conformance", findings("conformance", _head(host), files=None))
@@ -228,12 +227,12 @@ def test_spoiled_numbers_each_card_from_one_and_skips_a_missing_file(host: Host)
     assert only[0].startswith("- **0001·M1 — adversarial")
 
 
-def test_spoiled_and_debt_take_a_primary_given_as_a_string(host: Host) -> None:
+def test_spoiled_and_debt_take_a_primary_given_as_a_string(host: Host) -> None:  # noqa: F811
     converge = _converge()
     context = _pin_context(converge, host)
     host.write("conformance", findings("conformance", _head(host), files=None))
     host.write("adversarial", findings("adversarial", _head(host)))
-    host.primary = str(host.primary)  # type: ignore[assignment]
+    host.primary = str(host.primary)  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
     assert len(converge["spoiled"](context)) == 1
     paid = converge["debt"](context)
     assert paid.written == ["0001·M1"]
@@ -243,7 +242,7 @@ def test_spoiled_and_debt_take_a_primary_given_as_a_string(host: Host) -> None:
 # --- debt ----------------------------------------------------------------------------
 
 
-def test_debt_files_no_blocking_card_and_no_verified_one(host: Host) -> None:
+def test_debt_files_no_blocking_card_and_no_verified_one(host: Host) -> None:  # noqa: F811
     converge = _converge()
     context = _pin_context(converge, host)
     body = (
@@ -258,7 +257,7 @@ def test_debt_files_no_blocking_card_and_no_verified_one(host: Host) -> None:
     assert mflib.debtfile.ids(_debt(host).read_text()) == ["0001·R3"]
 
 
-def test_debt_does_not_file_a_card_the_debt_already_holds(host: Host) -> None:
+def test_debt_does_not_file_a_card_the_debt_already_holds(host: Host) -> None:  # noqa: F811
     converge = _converge()
     context = _pin_context(converge, host)
     held = _filed(_card("R3 nit", size=_DESIGN))
@@ -272,11 +271,13 @@ def test_debt_does_not_file_a_card_the_debt_already_holds(host: Host) -> None:
     assert converge["debt"](context).written == []
 
 
-def test_debt_skips_the_amend_check_of_a_card_the_debt_holds(host: Host) -> None:
+def test_debt_skips_the_amend_check_of_a_card_the_debt_holds(host: Host) -> None:  # noqa: F811
     converge = _converge()
     context = _pin_context(converge, host)
     host.exits["false"] = 0
-    amend = _card("R2 nit", amend="yes", status="wontfix", size=_DESIGN, still="`false`")
+    amend = _card(
+        "R2 nit", amend="yes", status="wontfix", size=_DESIGN, still="`false`"
+    )
     _debt(host).write_text(f"# Debt\n\n*Deferred.*\n\n## 0001-a\n\n{_filed(amend)}")
     host.write("conformance", findings("conformance", _head(host), body=amend))
     host.write("adversarial", findings("adversarial", _head(host)))
@@ -289,7 +290,7 @@ def test_debt_skips_the_amend_check_of_a_card_the_debt_holds(host: Host) -> None
 
 
 def test_debt_clears_the_old_card_a_verified_card_repeats_and_no_other(
-    host: Host,
+    host: Host,  # noqa: F811
 ) -> None:
     converge = _converge()
     context = _pin_context(converge, host)
@@ -385,7 +386,7 @@ def test_write_debt_lets_an_error_that_is_no_os_or_write_error_through(
 # --- debted --------------------------------------------------------------------------
 
 
-def test_debted_reads_the_debt_event_and_not_a_later_one(host: Host) -> None:
+def test_debted_reads_the_debt_event_and_not_a_later_one(host: Host) -> None:  # noqa: F811
     converge = _converge()
     context = _pin_context(converge, host)
     _debt(host).write_text(
@@ -406,12 +407,12 @@ def test_debted_reads_the_debt_event_and_not_a_later_one(host: Host) -> None:
     assert converge["debted"](context) == ([], [], [], 2, {})
 
 
-def test_debted_takes_a_primary_given_as_a_string(host: Host) -> None:
+def test_debted_takes_a_primary_given_as_a_string(host: Host) -> None:  # noqa: F811
     converge = _converge()
     context = _pin_context(converge, host)
     _debt(host).write_text("# Debt\n\n## 0001-a\n\n" + _filed(_card("R2 nit")))
     _plant(host, "round 1 · start", "round 1 · debt — written 0001·R2")
-    host.primary = str(host.primary)  # type: ignore[assignment]
+    host.primary = str(host.primary)  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
     assert converge["debted"](context).total == 1
 
 
@@ -419,7 +420,7 @@ def test_debted_takes_a_primary_given_as_a_string(host: Host) -> None:
 
 
 def _cap(sha: str, mark: str | None = None) -> statuslog.Run:
-    """Return a run halted at `sha` after its `start`: a halt that is no pre-round one."""
+    """Return a run halted at `sha` after its `start`, a halt of no pre-round kind."""
     return statuslog.Run(
         mark,
         [
@@ -429,13 +430,13 @@ def _cap(sha: str, mark: str | None = None) -> statuslog.Run:
     )
 
 
-def _judged(host: Host, at: str, *, adversarial: str | None = None) -> None:
+def _judged(host: Host, at: str, *, adversarial: str | None = None) -> None:  # noqa: F811
     host.write("conformance", findings("conformance", at))
     host.write("adversarial", findings("adversarial", adversarial or at))
 
 
 def test_answered_names_the_judged_head_for_a_commit_past_the_halts_head(
-    host: Host,
+    host: Host,  # noqa: F811
 ) -> None:
     converge = _converge()
     context = _pin_context(converge, host)
@@ -448,7 +449,7 @@ def test_answered_names_the_judged_head_for_a_commit_past_the_halts_head(
     assert converge["answered"](context, _cap(halted)) is None
 
 
-def test_answered_takes_an_amend_commit_as_an_answer_to_a_halt(host: Host) -> None:
+def test_answered_takes_an_amend_commit_as_an_answer_to_a_halt(host: Host) -> None:  # noqa: F811
     converge = _converge()
     context = _pin_context(converge, host)
     halted = _head(host)
@@ -464,7 +465,7 @@ def test_answered_takes_an_amend_commit_as_an_answer_to_a_halt(host: Host) -> No
     assert converge["answered"](context, _cap(halted)) == SHA
 
 
-def test_answered_is_none_at_the_halts_own_head_and_off_the_chain(host: Host) -> None:
+def test_answered_is_none_at_the_halts_own_head_and_off_the_chain(host: Host) -> None:  # noqa: F811
     converge = _converge()
     context = _pin_context(converge, host)
     first = _head(host)
@@ -480,7 +481,7 @@ def test_answered_is_none_at_the_halts_own_head_and_off_the_chain(host: Host) ->
     assert converge["answered"](context, _cap(side)) is None
 
 
-def test_answered_is_none_for_each_missing_ground(host: Host) -> None:
+def test_answered_is_none_for_each_missing_ground(host: Host) -> None:  # noqa: F811
     converge = _converge()
     context = _pin_context(converge, host)
     halted = _head(host)
@@ -507,7 +508,7 @@ def test_answered_is_none_for_each_missing_ground(host: Host) -> None:
 
 
 def test_behind_names_the_head_both_clean_files_judged_when_it_is_not_head(
-    host: Host,
+    host: Host,  # noqa: F811
 ) -> None:
     converge = _converge()
     context = _pin_context(converge, host)
@@ -527,7 +528,11 @@ def test_behind_names_the_head_both_clean_files_judged_when_it_is_not_head(
     host.write(
         "adversarial",
         findings(
-            "adversarial", first, verdict="changes-requested", open_blocking=1, body=card
+            "adversarial",
+            first,
+            verdict="changes-requested",
+            open_blocking=1,
+            body=card,
         ),
     )
     assert converge["behind"](context) is None
@@ -539,7 +544,7 @@ def test_behind_names_the_head_both_clean_files_judged_when_it_is_not_head(
 # --- the shapes of the debt file, read through `debt` and `_debt_text` --------------
 
 
-def _file_r2(host: Host, title: str = "It breaks") -> tuple[dict[str, Any], Any]:
+def _file_r2(host: Host, title: str = "It breaks") -> tuple[dict[str, Any], Any]:  # noqa: F811
     converge = _converge()
     context = _pin_context(converge, host)
     body = _card("R2 nit", size=_DESIGN).replace("It breaks", title)
@@ -552,7 +557,7 @@ _PREAMBLE = mflib.debtfile.PREAMBLE
 
 
 def test_debt_over_a_file_that_reads_keeps_what_it_read_and_adds_the_section(
-    host: Host,
+    host: Host,  # noqa: F811
 ) -> None:
     old = "- **0000·R1 — t**\n  - **Status:** open\n"
     cases: dict[str, tuple[bytes | None, bytes]] = {
@@ -580,7 +585,9 @@ def test_debt_over_a_file_that_reads_keeps_what_it_read_and_adds_the_section(
         assert paid.written == ["0001·R2"], label
         assert written.startswith(start), label
         assert b"\r" not in written, label
-        assert b"## 0001-a\n\n- **0001\xc2\xb7R2 \xe2\x80\x94 It breaks**\n" in written, label
+        assert (
+            b"## 0001-a\n\n- **0001\xc2\xb7R2 \xe2\x80\x94 It breaks**\n" in written
+        ), label
     # a file over 262,144 bytes is read whole and written whole
     converge, context = _file_r2(host)
     path = _debt(host)
@@ -590,7 +597,7 @@ def test_debt_over_a_file_that_reads_keeps_what_it_read_and_adds_the_section(
 
 
 def test_debt_over_a_link_a_dangling_link_and_a_folder_halts_before_any_lock(
-    host: Host,
+    host: Host,  # noqa: F811
 ) -> None:
     for label, reason in (
         ("link", "it is a link"),
@@ -622,7 +629,7 @@ def test_debt_over_a_link_a_dangling_link_and_a_folder_halts_before_any_lock(
             path.rmdir()
 
 
-def _events(host: Host) -> list[str]:
+def _events(host: Host) -> list[str]:  # noqa: F811
     return (host.folder() / "status_log.md").read_text().splitlines()
 
 
@@ -651,11 +658,14 @@ def test_debt_text_over_a_fifo_halts_not_a_file_in_a_child_process(
 
 
 def _converge_path() -> Path:
-    return Path(__file__).resolve().parent.parent / "skills/mf-converge/scripts/converge.py"
+    return (
+        Path(__file__).resolve().parent.parent
+        / "skills/mf-converge/scripts/converge.py"
+    )
 
 
 def test_debt_files_a_card_whose_title_holds_the_dash_twice_unchanged(
-    host: Host,
+    host: Host,  # noqa: F811
 ) -> None:
     converge, context = _file_r2(host, "A — B — C")
     path = _debt(host)

@@ -1,10 +1,9 @@
 """Cases for region E: `debt_match.py`, at 3ddacfdd.
 
 Each test records what a caller sees today. The shapes of a bad file judge nothing.
-Tests marked `turns with the move` pin the one-file form (`debt.md` read whole by sections).
+A test marked `# turns: <decision>` pins the one-file form (`debt.md` by sections).
 """
 
-import errno
 import os
 import shutil
 import subprocess
@@ -12,7 +11,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from test_debt_match import _DEBT, _HEADING, _PATCH, _A, _X, _run, debt_match, _SCRIPT
+from test_debt_match import _A, _DEBT, _HEADING, _PATCH, _SCRIPT, _X, _run, debt_match
 
 _SKILLS = Path(__file__).resolve().parent.parent / "skills"
 
@@ -28,7 +27,9 @@ def _files(tmp_path: Path) -> tuple[Path, Path, Path]:
     return debt, patch, cards
 
 
-def _script(*argv: object, env: dict[str, str] | None = None, script: Path = _SCRIPT):
+def _script(
+    *argv: object, env: dict[str, str] | None = None, script: Path = _SCRIPT
+) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [sys.executable, str(script), *map(str, argv)],
         capture_output=True,
@@ -44,12 +45,12 @@ def test_exit_code_of_the_script(tmp_path: Path) -> None:
     # The script exits with `main`'s code [134].
     done = _script(debt, patch, cards)
     assert done.returncode == 2
-    assert done.stdout == (
-        f"debt: cannot match — {patch}: No such file or directory\n"
-    )
+    assert done.stdout == (f"debt: cannot match — {patch}: No such file or directory\n")
 
 
-def test_help_says_what_it_does_and_for_what(capsys: pytest.CaptureFixture[str]) -> None:
+def test_help_says_what_it_does_and_for_what(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     with pytest.raises(SystemExit) as stop:
         debt_match.main(["--help"])
     assert stop.value.code == 0
@@ -94,18 +95,28 @@ def test_a_bad_byte_in_the_patch_is_said_by_its_reason(
 
 def test_patch_shapes(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     debt, patch, cards = _files(tmp_path)
-    # Empty patch: no paths, no cards; CRLF line ends: read as LF (text mode), the same two cards.
+    # Empty patch: no paths, no cards; CRLF line ends: read as LF (text mode), the
+    # same two cards.
     patch.write_bytes(b"")
-    assert _run(capsys, debt, patch, cards) == (0, "debt: 0 cards on the diff's files\n")
+    assert _run(capsys, debt, patch, cards) == (
+        0,
+        "debt: 0 cards on the diff's files\n",
+    )
     patch.write_bytes(_PATCH.replace("\n", "\r\n").encode())
-    assert _run(capsys, debt, patch, cards) == (0, "debt: 2 cards on the diff's files\n")
-    # A link to a patch is read through; a dangling link is a missing file; a folder reads
-    # as `Is a directory`.
+    assert _run(capsys, debt, patch, cards) == (
+        0,
+        "debt: 2 cards on the diff's files\n",
+    )
+    # A link to a patch is read through; a dangling link is a missing file; a folder
+    # reads as `Is a directory`.
     real = tmp_path / "real.patch"
     real.write_text(_PATCH)
     patch.unlink()
     patch.symlink_to(real)
-    assert _run(capsys, debt, patch, cards) == (0, "debt: 2 cards on the diff's files\n")
+    assert _run(capsys, debt, patch, cards) == (
+        0,
+        "debt: 2 cards on the diff's files\n",
+    )
     patch.unlink()
     patch.symlink_to(tmp_path / "nowhere")
     assert _run(capsys, debt, patch, cards) == (
@@ -121,7 +132,10 @@ def test_patch_shapes(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> Non
     # A patch over 262,144 bytes is read whole.
     patch.rmdir()
     patch.write_text(_PATCH + "x" * 262_200 + "\n")
-    assert _run(capsys, debt, patch, cards) == (0, "debt: 2 cards on the diff's files\n")
+    assert _run(capsys, debt, patch, cards) == (
+        0,
+        "debt: 2 cards on the diff's files\n",
+    )
 
 
 def test_a_card_is_matched_by_a_path_not_by_a_piece_of_the_patch(
@@ -134,7 +148,10 @@ def test_a_card_is_matched_by_a_path_not_by_a_piece_of_the_patch(
     )
     debt.write_text("# Debt\n\n## 0003-c\n\n" + near)
     # The patch text holds `src` and `a.py`, the changed set holds `src/a.py` [84].
-    assert _run(capsys, debt, patch, cards) == (0, "debt: 0 cards on the diff's files\n")
+    assert _run(capsys, debt, patch, cards) == (
+        0,
+        "debt: 0 cards on the diff's files\n",
+    )
     assert cards.read_text() == f"{_HEADING}\n\nNone.\n"
 
 
@@ -176,7 +193,9 @@ def test_the_script_run_through_a_link_finds_its_library(tmp_path: Path) -> None
     assert (done.returncode, done.stdout) == (0, "debt: 2 cards on the diff's files\n")
 
 
-def test_debt_shapes_that_read(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_debt_shapes_that_read(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     debt, patch, cards = _files(tmp_path)
     two = (0, "debt: 2 cards on the diff's files\n")
     none = (0, "debt: 0 cards on the diff's files\n")
@@ -187,7 +206,8 @@ def test_debt_shapes_that_read(tmp_path: Path, capsys: pytest.CaptureFixture[str
     for body in (b"", b"\xff\xfe"):
         debt.write_bytes(body)
         assert _run(capsys, debt, patch, cards) == none
-    # A bad byte after the cards is replaced, the cards are found; the bad byte is not in them.
+    # A bad byte after the cards is replaced, the cards are found; the bad byte is not
+    # in them.
     debt.write_bytes(_DEBT.encode() + b"\xff\xfe\n")
     assert _run(capsys, debt, patch, cards) == two
     assert cards.read_text() == f"{_HEADING}\n\n{_A}{_X}"
@@ -202,15 +222,17 @@ def test_debt_shapes_that_read(tmp_path: Path, capsys: pytest.CaptureFixture[str
     assert "- **0001·R1 — a — b — c**\n" in cards.read_text()
 
 
-def test_debt_shapes_that_do_not(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_debt_shapes_that_do_not(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     debt, patch, cards = _files(tmp_path)
     target = tmp_path / "t.md"
     target.write_text(_DEBT)
     cards.write_text("# t\n")
     debt.unlink()
     debt.symlink_to(target)
-    # A link (also a dangling one) and a folder are refused with the read's reason; the cards
-    # file stays as it was.
+    # A link (also a dangling one) and a folder are refused with the read's reason; the
+    # cards file stays as it was.
     assert _run(capsys, debt, patch, cards) == (
         2,
         f"debt: cannot match — {debt}: it is a link\n",
