@@ -121,9 +121,9 @@ section defines it, and no other script SHALL carry a parser of a findings file'
 
 ### Requirement: The release ships only a reviewed head
 
-When converge ran, `skills/mf-release/SKILL.md` SHALL halt unless `HEAD` equals the `head:` of both findings files.
+When converge ran, `skills/mf-release/SKILL.md` SHALL halt unless `HEAD` is judged for both findings files by the judged-head rule of `skills/mflib/judged.py`: equal to the `head:`, or past it by the scripts' own card commits alone.
 `skills/mf-converge/SKILL.md` SHALL offer a **catch-up round**: when both findings files are clean and their `head:`
-is an ancestor of `HEAD` but not `HEAD`, or after an answered halt, it runs one verify round over `head..HEAD`, with no pickup,
+is an ancestor of `HEAD` but not `HEAD` and not judged, or after an answered halt, it runs one verify round over `head..HEAD`, with no pickup,
 unless the selection is merges only, every merge replays by the fixed rules and no answered halt opened the run, when the round
 is by rule and runs no worker.
 **Merges and amends** are merges, and the person's, the rescue's or the supervisor's `docs(<id>): amend the change directory`
@@ -134,7 +134,7 @@ When that range holds a merge of the default branch, the round SHALL judge the m
 `git show --remerge-diff`, and the range's other commits by their own diff, not the changes the merge brought in.
 
 #### Scenario: The release compares HEAD with the judged head, and converge names the catch-up round
-- **WHEN** converge ran and `HEAD` differs from the `head:` of either findings file
+- **WHEN** converge ran and `HEAD` is not judged for either findings file
 - **THEN** `mf-release` halts, and names `/mf-converge` and its catch-up round as the next act
 
 #### Scenario: Converge catches up
@@ -238,8 +238,8 @@ per event, in the form `HH:MM:SS · round N · <event> — <detail>`, each line 
 `skills/mflib/statuslog.py`, which takes the clock's time, and `skills/mf-converge/scripts/stamp.py` SHALL be the command over it, its arguments, output and exits unchanged. One `stamp.py` call MAY write several events, each its
 own line, inserted so the last given is on top; the module SHALL write in one call the events it has with no command
 between them. `stamp.py` SHALL exit 2, writing nothing, on a call that gives `done` or `halt` before another event, and on any
-event for a run whose top line is `done`, or `halt` naming neither `.minions/debt.lock` nor `.minions/backlog.lock`: an event after
-one needs a new `## Run` heading. A `halt` naming a lock takes the events of the converge that resumes it. Each run SHALL open
+event for a run whose top line is `done`, or a `halt` that `statuslog.names_debt` does not read: an event after
+one needs a new `## Run` heading. A `halt` of the debt step, or one naming the old `.minions/debt.lock` or `.minions/backlog.lock`, takes the events of the converge that resumes it. Each run SHALL open
 with a `## Run N` heading placed above the previous run, and each event SHALL be inserted directly under the latest
 heading, so the newest run and the newest line are on top. No line SHALL be edited or deleted. The events SHALL be
 `start`, `freeze`, `fan-out`, `verdicts`, `shadow`, `fix`, `verify`, `pickup`, `catch-up`, `by rule`, `debt`, `halt` and
@@ -282,11 +282,15 @@ it and no release reads it.
 - **THEN** it exits 2 with `stamp: cannot stamp — done goes last in a call`, and the log is unchanged
 
 #### Scenario: An event after a run's end
-- **WHEN** the latest run's top line is a `done`, or a `halt` naming no lock, and `stamp.py` is given an event
+- **WHEN** the latest run's top line is a `done`, or a `halt` that is no debt halt, and `stamp.py` is given an event
 - **THEN** it exits 2 with `stamp: cannot stamp — the run ends on <event>: open a ## Run for a new event`, and the log is unchanged
 
 #### Scenario: An event under a lock halt
 - **WHEN** the latest run's top line is a `halt` naming `.minions/debt.lock`, and `stamp.py` is given the event `round 2 · debt — …`
+- **THEN** the log holds the line under the latest heading, above the `halt`
+
+#### Scenario: An event under a debt halt
+- **WHEN** the latest run's top line is a `halt` of the debt step, and `stamp.py` is given the event `round 2 · debt — …`
 - **THEN** the log holds the line under the latest heading, above the `halt`
 
 #### Scenario: A catch-up by rule
@@ -937,8 +941,7 @@ station's own report, or `unidentified`. None SHALL be guessed from a name.
 ### Requirement: The plan station reads the target without moving it
 
 `skills/mf-plan/SKILL.md` SHALL read the target repository only at a named commit of its default branch, through
-`git show`, `git grep`, `git log`, `git ls-tree` and `git diff`, and SHALL read the working tree only for the
-gitignored `.minions/debt.md`, or an old `.minions/backlog.md` a run has not moved. It SHALL NOT switch, check out, stash, reset, commit, branch or edit in the target,
+`git show`, `git grep`, `git log`, `git ls-tree` and `git diff`, the debt cards among them: the pool is read by id from `.factory/debt/` at that commit with `git ls-tree` and `git show`, and from the working tree only the gitignored old `.minions/debt.md`, or an old `.minions/backlog.md` a run has not moved. It SHALL NOT switch, check out, stash, reset, commit, branch or edit in the target,
 nor run its gate or a metric collection. A helper it dispatches for facts SHALL be held to the same rule, and SHALL
 return conclusions citing `path:line` at that commit.
 
@@ -1045,77 +1048,6 @@ still run `Workspace setup:` in that worktree, a failure halting it in `cut.halt
 - **THEN** the cut runs `npm ci` in that worktree before it writes, and makes no branch
 - **AND WHEN** the setup fails
 - **THEN** the cut writes `cut.halt`, naming it, and commits nothing
-
-### Requirement: Every worktree shares the primary's run directory
-
-Every station and bundled script SHALL resolve the run directory as `.minions/` beside the primary checkout's git
-directory — `git rev-parse --path-format=absolute --git-common-dir`, its parent — from any worktree of the
-repository, the parent taken by `primary_of` and the join by `run_dir` of the shared home, `skills/mflib/layout.py`. Each script SHALL keep its own git call, its guard and its error text. `conduct.py` alone SHALL halt on that answer outside the repo it names until a run has kept that repo's URLs: a worker
-can write what steers it. Converge and the release SHALL write `.minions/debt.md` only while holding `.minions/debt.lock`,
-created with `mkdir`, halting after ten minutes of waiting and naming the lock; converge SHALL take and release the lock through `skills/mflib/debtfile.py`, whose lock knows its holder. A run holding the claim SHALL remove a
-`debt.lock` older than ten minutes before its first worker, and log it. A run SHALL move an old `.minions/backlog.md` to `debt.md`, and remove a stale `backlog.lock`, at its start, under its
-claim, and halt naming them when both files stand, or when beside the old file the old lock is a file or younger than
-ten minutes; with no old file, no old lock halts. An old file that is a link, or is no regular file, SHALL halt, naming it, and the move SHALL NOT
-follow it. The move SHALL hold `.minions/debt.lock`, created with `mkdir`, halting at once, naming it, when it is held, and naming it a
-file, not a lock, when a file or a link stands there; it SHALL NOT replace a `debt.md`. Everything about one change SHALL live in `.minions/changes/<change-id>/` — its conformance, adversarial and status
-log files, its diff patch, its models file, the cutter's `cut.halt`, integrate's notes, build's marks, rescue's diagnosis, release's `held`, its gate-check
-export and its worker logs — each script finding it through `change_dir(primary, id)` of the shared home; `grants/`, `runs/`, `gate/`,
-`replay/`, `metrics/`, `awake/`, `cuts/` and `debt.md` stay generic, and the shared home SHALL name each of those a second script spells. A run SHALL move an old layout's files into it at its start, under its claim,
-before any worker, idempotently, leaving every file it does not name; a link at `changes/`, `changes/<change-id>/` or an old file
-SHALL halt, naming it, and so SHALL an old file beside its new one. The old layout SHALL be one table of the shared home, holding a change folder's old `review.md` and `security.md` and an old worker log among its entries. `integrate.py`, `gate_check.py`, `run.py`, `conduct.py grant`, and a
-hand-run `mf-release`, `mf-integrate`, `mf-converge` or `mf-build`, finding a file of its change at one of the table's old paths, SHALL halt, naming `/mf-ship` to move it and the first of the change's old paths in sorted order, before writing a file at a new path;
-`conduct.py status` and `report` SHALL name such a change `old layout`, reading no stage; `review_metrics.py` SHALL read both
-layouts.
-
-#### Scenario: A release in a linked worktree after a converge in another
-- **WHEN** converge ran in one worktree of a change and the release runs in another worktree of the same repository
-- **THEN** the release reads the same findings files, and does not read converge as skipped
-
-#### Scenario: A worktree and the primary give one run directory
-- **WHEN** a script that asks git for the common directory runs from a linked worktree and from the primary
-- **THEN** both give the primary's `.minions/`, and the change folder is `.minions/changes/<change-id>/` under it
-
-#### Scenario: Two converges write the backlog
-- **WHEN** a converge reaches Step 9 while another holds `.minions/debt.lock`
-- **THEN** it waits, writes once the lock is free, and removes the lock after its write
-
-#### Scenario: A release waits for the lock
-- **WHEN** the release reaches the debt write while another holds `.minions/debt.lock` for less than ten minutes
-- **THEN** it waits, writes once the lock is free, and halts naming the lock only after ten minutes of waiting
-
-#### Scenario: A dead worker left the lock
-- **WHEN** a run starts and `.minions/debt.lock` is older than ten minutes
-- **THEN** the run removes it and logs the removal before its first worker
-- **AND WHEN** the lock is younger
-- **THEN** the run leaves it
-
-#### Scenario: A run moves an old backlog
-- **WHEN** a run starts beside a `.minions/backlog.md` and no `.minions/debt.md`
-- **THEN** it moves the file, removes any stale `backlog.lock`, logs both, and a second start moves nothing
-- **AND WHEN** both files stand, the old file is a link, or beside it a `backlog.lock` that is a file or younger than ten
-  minutes, or a `debt.lock` younger than ten minutes
-- **THEN** the run halts, naming them, and starts no worker
-- **AND WHEN** beside the old file `.minions/debt.lock` is a plain file
-- **THEN** the run halts, naming `.minions/debt.lock` a file, not a lock, and starts no worker
-- **AND WHEN** no old file stands beside a young `backlog.lock`, or a file there
-- **THEN** the run goes on
-
-#### Scenario: An old backlog that is no file
-- **WHEN** a run starts beside a `.minions/backlog.md` that is a dangling link or a folder
-- **THEN** the run halts, naming `.minions/backlog.md`, and starts no worker
-
-#### Scenario: A run moves an old layout
-- **WHEN** a run starts beside `.minions/findings/<id>_review.md`, `models/<id>.toml`, `build/<id>.done` and a stray `findings/notes.txt`
-- **THEN** each moves into `.minions/changes/<id>/`, the findings file as `conformance.md`, the stray stays, the version's stage
-  reads as before, and a second start moves nothing
-
-#### Scenario: A hand-run release on an old layout
-- **WHEN** `mf-release` runs by hand for a change whose findings sit in `.minions/findings/`
-- **THEN** it halts, naming `/mf-ship`, and releases nothing
-
-#### Scenario: Every station halts on one table
-- **WHEN** a change's old worker log or old `review.md` stands, and `gate_check.py`, `integrate.py`, converge or `run.py` runs by hand
-- **THEN** each halts, naming the same file, the first of the change's old paths in sorted order, and `/mf-ship`
 
 ### Requirement: The plan station checks which versions can run side by side
 
@@ -1704,11 +1636,9 @@ close on `run · halt — halted <ids> · blocked <ids> · released <tags>` and 
 outside git and the run directory, except the claim, `origin`'s URLs, the default branch's name, the offline base, the release ledger, a person's gate approval,
 the live mark, the list of repos a run started in, the probe's mark, the pin's four files `source`, `pending`, `hold` and `checkout`, the queue's entries, its `briefs` and `supervised` records and the rejoin requests in the home folder: a re-run derives every stage again and continues. A halt SHALL need
 the person only at a stage in `HALTS`, a `**HUMAN` phase, a merge with a note, a converge that halted on anything but
-`.minions/debt.lock`, or an older `.minions/backlog.lock`, a release whose
+a debt-step halt naming a bad entry or a bad old file, which the run resumes once the pool reads clean, or a halt naming an old `.minions/debt.lock` or `.minions/backlog.lock`, a release whose
 base moved, a release stopped on purpose or refused, a repo git config key or local `origin` the run refuses, a git config that
-changed during the run, an `origin` that left the kept URLs, an `origin` it cannot read with no offline base, an old
-`.minions/backlog.md` beside `.minions/debt.md` or a file at `.minions/backlog.lock` or `.minions/debt.lock`, or one that is a
-link, or a default-branch commit no ledger entry stands behind. A worker stopped by a usage limit SHALL be halted with its reset
+changed during the run, an `origin` that left the kept URLs, an `origin` it cannot read with no offline base, or a default-branch commit no ledger entry stands behind. A worker stopped by a usage limit SHALL be halted with its reset
 time named, save a mailbox checker, which falls back.
 
 #### Scenario: A HUMAN phase halts its version
@@ -1879,18 +1809,23 @@ not lower SHALL block its version, and an edit that leaves a running version `wa
 
 When the newest run of a status log ends on neither `halt` nor `done`, `conduct.py`'s stage SHALL be `converge`, whatever
 the findings files say, and `skills/mf-converge/SKILL.md` SHALL continue that run from its latest event: no new `## Run`
-heading, the round unchanged, and a pickup whose fix was never committed sent again. A run whose top line is a `halt` naming
-`.minions/debt.lock`, or an older `.minions/backlog.lock`, SHALL be continued the same way, at Step 9, when both findings files are clean at `HEAD`.
+heading, the round unchanged, and a pickup whose fix was never committed sent again. A run whose top line is a `halt` of the debt step that names a bad entry or a bad old file, once the entry is gone and the pool reads clean as a writer reads it, or one naming `.minions/debt.lock` or an older `.minions/backlog.lock`, SHALL be continued the same way, at Step 9, when both findings files are judged at `HEAD`.
 
 #### Scenario: A usage limit stops converge mid-pickup
 - **WHEN** a run's latest event is `pickup` and its findings files are clean at `HEAD`
 - **THEN** a re-run of `mf-ship` spawns converge, not the release
-- **AND** the same run sends the pickup, verifies, writes the debt and ends on `done`, repeating no judged round
+- **AND** the same run sends the pickup, verifies, writes the cards and ends on `done`, repeating no judged round
 
 #### Scenario: A converge halted on the backlog lock
 - **WHEN** a run's top line is a `halt` naming `.minions/debt.lock`, and both findings files are clean at `HEAD`
-- **THEN** a re-run of `mf-ship` spawns converge, which writes the debt and ends on `done` in the same run, with no new round
+- **THEN** a re-run of `mf-ship` spawns converge, which writes the cards and ends on `done` in the same run, with no new round
 - **AND WHEN** either findings file is not clean at `HEAD`
+- **THEN** converge halts, naming it
+
+#### Scenario: A converge halted on a bad card
+- **WHEN** a run's top line is a `halt` of the debt step naming a bad card, the person moved it out, and both findings files are judged at `HEAD`
+- **THEN** a re-run of `mf-ship` spawns converge, which writes the cards and ends on `done` in the same run, with no new round
+- **AND WHEN** either findings file is not judged at `HEAD`
 - **THEN** converge halts, naming it
 
 ### Requirement: A re-run recovers what a dead station left
@@ -3395,81 +3330,20 @@ collector's station values.
 - **WHEN** a version's converge fixer of round 1 fails and is spawned again in the same run
 - **THEN** the change's `logs/` holds `<stamp>-converge-fix-r1.log` and `<stamp>-converge-fix-r1-2.log`
 
-### Requirement: Converge keeps deferred work in one repository debt file
-
-`skills/mf-converge/scripts/converge.py` SHALL write every non-blocking card it does not fix, whose **Still true?** check still
-shows the defect, to one file, `.minions/debt.md`, under a heading for its change, through `skills/mflib/debtfile.py` and the folder it opens from the primary — save an amend card that halts, as *The
-converge fixer leaves the plan to the person* says; an amend card whose id an answered `amend needed` halt logged
-since the newest `round 1 · start` line named, or whose qualified id already stands in the debt, SHALL go on as every
-other card. After both verdicts are
-clean, and only while a round remains under the cap, it SHALL pick up this run's non-blocking cards whose fix is
-sized `one line`, `a test` or `one line and a test`, and every `drift` card, and fix them. When round 1 of a run that is no
-catch-up run leaves a blocking card open, its fix pass SHALL take those same cards with the blocking ones — the **round-1
-pickup** — and round 2's verify round SHALL judge them all; pickup SHALL then not run again in that run. One fresh worker, the
-**pickup check**, SHALL verify a pickup's fix at `medium` effort, given both findings files' open cards and the fix's own diff: on
-adversarial's table when a picked card is adversarial's, else on conformance's. A pickup whose fixer commits nothing SHALL get
-no pickup check. The pickup check SHALL be no round: it SHALL set both
-findings files' `head:` and leave their
-`round:` as it stands, and a blocking card it leaves open SHALL go to a fix and a verify round counted against the cap. It
-SHALL NOT name a per-version debt file. It SHALL delete a debt card only when a verified repeat of
-it was fixed and the card's **Still true?** check shows the defect gone.
-
-#### Scenario: Converge names the one debt file and the pickup sizes
-- **WHEN** both verdicts are clean, a round remains under the cap, pickup has not run in this run, the run is not a
-  catch-up round, and open non-blocking cards are sized `one line`, `a test` or `one line and a test`, or are `drift`
-- **THEN** converge fixes exactly those cards and checks the fix by one pickup check
-
-#### Scenario: A pickup check
-- **WHEN** round 2 reads both files clean, and pickup picks a conformance `drift` card and an adversarial `medium` card
-- **THEN** one fresh worker, on adversarial's table at `medium` effort, judges both cards against the pickup's diff
-- **AND** both files' `head:` is `HEAD`, their `round:` stays 2, and no round 3 runs
-- **AND WHEN** the pickup check leaves a blocking card open
-- **THEN** converge sends it to a fix, and verifies in round 3
-
-#### Scenario: Converge writes the debt
-- **WHEN** the loop ends clean with non-blocking cards still not `verified`
-- **THEN** converge writes each one whose **Still true?** check still shows the defect, and whose id is not yet in
-  the debt, to `.minions/debt.md` under its change's heading, and to no per-version file
-- **AND** it names each moot card, whose check shows the defect gone, in its report
-- **AND** it deletes an older card only when a verified repeat of it fixed the defect and its **Still true?**
-  check shows the defect gone
-
-#### Scenario: A change's heading with trailing blanks
-- **WHEN** the debt holds the change's heading followed by trailing blanks and converge writes a card for that change
-- **THEN** the card goes under that heading and no second heading is written
-
-#### Scenario: An amend card after its amend
-- **WHEN** Step 9 finds an amend card whose **Still true?** check still shows the defect, and an answered `amend needed` halt
-  logged since the newest `round 1 · start` line named its id, or its qualified id already stands in the debt
-- **THEN** converge writes it to the debt unless its id is there already, and halts nothing
-- **AND WHEN** a catch-up run's Step 9 finds an amend card still true that no answered halt logged since the newest
-  `round 1 · start` line named and the debt does not hold
-- **THEN** it halts `amend needed — <its id>`
-
-#### Scenario: A round-1 pickup
-- **WHEN** round 1 leaves one blocking card open and two non-blocking cards sized `one line`
-- **THEN** one fix pass takes all three, and round 2's verify round judges all three
-- **AND WHEN** round 2 reads both files clean
-- **THEN** no pickup runs, and converge goes on to the debt
-
-#### Scenario: A pickup that commits nothing
-- **WHEN** the pickup's fixer sets every picked card `wontfix` and commits nothing
-- **THEN** no pickup check runs, and converge goes on to the debt
-
 ### Requirement: The release does not read the debt
 
 `skills/mf-release/SKILL.md` SHALL NOT hold a release on deferred work. It SHALL name no per-version debt file.
 A paydown change lists the card ids it closes under the `debt:` key of its `proposal.md` frontmatter, an older proposal's `backlog:` read the same:
-`skills/mf-cut-change/SKILL.md` SHALL write that key, and `mf-release` SHALL delete exactly those cards from
-`.minions/debt.md` after the fold.
+`skills/mf-cut-change/SKILL.md` SHALL write that key, and `mf-release` SHALL delete exactly the card files of those ids from
+`.factory/debt/` in the release commit, as [the release commit](#requirement-the-release-commit-pays-the-cards-and-the-copy-backs-it) says.
 
 #### Scenario: The release names no per-version debt, and the paydown key is shared
-- **WHEN** `mf-release` runs while `.minions/debt.md` holds open cards the change does not list
+- **WHEN** `mf-release` runs while the pool holds open cards the change does not list
 - **THEN** it releases without reading or holding on them
 
 #### Scenario: A paydown change is released
 - **WHEN** the change's `proposal.md` lists card ids under `debt:`, or an older one's `backlog:`
-- **THEN** `mf-release` deletes exactly those cards from `.minions/debt.md` after the fold
+- **THEN** `mf-release` deletes exactly those cards' files in the release commit
 
 ### Requirement: A cut run by hand holds the machine awake
 
@@ -4070,10 +3944,9 @@ SHALL name ` · supervised <ids>`, and the run's metrics SHALL count them as `su
 
 ### Requirement: An answered converge halt gets one amend round
 
-Every converge `halt` line SHALL end `· head <sha>`, the `HEAD` it halted at. A converge halt other than the debt lock's, or an
-older backlog lock's, SHALL be **answered** when `HEAD` is past its head, a descendant that is not it, and either both findings
+Every converge `halt` line SHALL end `· head <sha>`, the `HEAD` it halted at. A converge halt other than a debt step's, or one naming an old lock, SHALL be **answered** when `HEAD` is past its head, a descendant that is not it, and either both findings
 files' `head:` is that head, or a commit past it is an **amend**: one parent, the subject `docs(<id>): amend the change
-directory`, and paths under `openspec/changes/<id>/` alone — the person's, the rescue's or the supervisor's. `conduct.py`'s stage
+directory`, and paths under `openspec/changes/<id>/` alone — the person's, the rescue's or the supervisor's. The scripts' card commits past the halt's head, by the judged-head rule, SHALL neither answer a halt nor stop an answer. `conduct.py`'s stage
 SHALL then be `converge`, with no grant, and its converge check SHALL not read the old halt. A **halt before round 1** — a halt
 other than a `verify: halt` in a run with no `start` line, not marked `· grant` — SHALL be void when `HEAD` is past its head, by
 any commit, and SHALL be re-run when `HEAD` is its head: `conduct.py`'s stage SHALL be `converge` in both, and it SHALL start no
@@ -4123,6 +3996,10 @@ catch-up round again. A run marked `· grant` that resumes SHALL stay a granted 
 - **WHEN** converge halts after its own fix commit, so its head is not the findings files' `head:`, and an amend follows
 - **THEN** its stage is `converge`, and the amend round's range starts at the files' `head:`, the fix in it
 - **AND WHEN** only a commit other than an amend follows
+- **THEN** its stage stays `converge-halted`
+
+#### Scenario: A card commit past a halt
+- **WHEN** a version halted at head `h` and only the scripts' card commit follows
 - **THEN** its stage stays `converge-halted`
 
 #### Scenario: An amend adding a phase
@@ -4314,20 +4191,20 @@ the one map of the file's tables holds neither.
 
 ### Requirement: Converge bundles the debt cards on the diff's files
 
-At each freeze, after `bundle.py`, converge SHALL run `skills/mf-converge/scripts/debt_match.py`, a command over `skills/mflib/debtfile.py`, which writes
+At each freeze, after `bundle.py`, converge SHALL run `skills/mf-converge/scripts/debt_match.py`, a command over `skills/mflib/debtfile.py`, given `<debt-folder> <old-file> <diff.patch> <debt-cards.md>`, which writes
 `.minions/changes/<change-id>/debt-cards.md` whole: a `# Debt cards on the diff's files` title, then each card of
-`.minions/debt.md`, in full, whose **What it affects** field names in backticks a path the frozen patch changes, a `:<line>`
-suffix dropped; `None.` when no card matches, or no debt file stands. No worker SHALL read `.minions/debt.md`; the repeat
-rule SHALL match the cards `debt-cards.md` holds. `debt_match.py` SHALL read the debt as the module reads it, following no link and replacing a byte that is not UTF-8, SHALL refuse to write through a link, and SHALL exit 2,
-writing nothing, when the debt file is a link or cannot be opened, or the patch cannot be read; a freeze that gets a non-zero exit from it SHALL halt, naming `debt_match.py`, and SHALL NOT write an empty `debt-cards.md`.
+the pool, in full, whose **What it affects** field names in backticks a path the frozen patch changes, a `:<line>`
+suffix dropped; `None.` when no card matches, or no card stands. No worker SHALL read the debt folder or the old file; the repeat
+rule SHALL match the cards `debt-cards.md` holds. `debt_match.py` SHALL read the debt as the module reads it, following no link and refusing a byte that is not UTF-8, SHALL name each bad entry in its output and go on with the rest, SHALL refuse to write through a link, and SHALL exit 2,
+writing nothing, when the folder or the old file cannot be opened, or the patch cannot be read; a freeze that gets a non-zero exit from it SHALL halt, naming `debt_match.py`, and SHALL NOT write an empty `debt-cards.md`.
 
 #### Scenario: A card on a file the diff touches
-- **WHEN** the debt holds a card whose **What it affects** names `` `src/a.py:12` `` and another naming `` `src/b.py` ``, and the
+- **WHEN** the pool holds a card whose **What it affects** names `` `src/a.py:12` `` and another naming `` `src/b.py` ``, and the
   patch changes `src/a.py` alone
 - **THEN** `debt-cards.md` holds the first card in full and not the second
 
 #### Scenario: No debt file
-- **WHEN** no `.minions/debt.md` stands
+- **WHEN** no card stands in `.factory/debt/` and no `.minions/debt.md` stands
 - **THEN** `debt-cards.md` reads `None.` under its title
 
 #### Scenario: A bundle that is a link
@@ -4340,7 +4217,11 @@ writing nothing, when the debt file is a link or cannot be opened, or the patch 
 
 #### Scenario: A bad byte in the debt
 - **WHEN** `.minions/debt.md` holds a byte that is not UTF-8
-- **THEN** `debt_match.py` replaces it, matches the cards and exits 0
+- **THEN** `debt_match.py` exits 2 naming it, with no replacement character, and the freeze halts naming `debt_match.py`
+
+#### Scenario: A bad entry among cards
+- **WHEN** one card file of three is a link
+- **THEN** `debt_match.py` names the link, matches the other two and exits 0
 
 ### Requirement: A verify worker reads its open cards and the fix diff
 
@@ -4481,8 +4362,8 @@ turn: the input, cache-read and cache-write tokens of its first assistant event,
 
 `skills/mf-release/SKILL.md` SHALL read, of each findings file, its frontmatter, to the closing `---`, and, by one `grep`,
 its cards' title, **Priority** and **Status** lines and each line naming `inconclusive`; it SHALL read no other part of the
-file. Its preconditions on the findings files — each file's `verdict`, every blocking card `verified` or `accepted`, and `head:` at
-`HEAD` — SHALL be judged from those lines alone, and its report's `inconclusive` sections named from them.
+file. Its preconditions on the findings files — each file's `verdict`, every blocking card `verified` or `accepted`, and `head:`
+judged at `HEAD` by the judged-head rule — SHALL be judged from those lines alone, and its report's `inconclusive` sections named from them.
 
 #### Scenario: A clean converge
 - **WHEN** both findings files say `verdict: clean` with `head:` at `HEAD`, and each blocking card's Status reads `verified`
@@ -6408,38 +6289,6 @@ The **frontmatter** SHALL be the block at the start of the file, closed by its f
 - **WHEN** a findings file's text ends on `## Refuted` and `- a claim` with no newline
 - **THEN** the entries are `- a claim`, and a text with no such heading has none
 
-### Requirement: One module writes and parses the debt file
-
-`skills/mflib/debtfile.py` SHALL be the one writer and parser of `.minions/debt.md`: its read, a card's id, extent and count, the file and unfile of cards, the spoiled card's text, its lock, the patch's paths and the match of a card to them, the page of `debt-cards.md`, and the clear of a paid card. `converge.py`, `cut_context.py` and `conduct.py` SHALL read and write the debt through it, and `debt_match.py` SHALL be a command over it with its arguments, output and exits as they were. The module SHALL name no state path: its callers find the file and its lock through `skills/mflib/layout.py`.
-
-A debt card SHALL be a title line `- **<digits>·<id> — <title>**`, its number at any width, and the indented lines after it, a blank line not ending it, and a count SHALL be of the file or of the cards under one heading. A heading SHALL be `## <change>` as the writer writes it, trailing blanks forgiven on the read, and a section SHALL end at the next `## ` line alone; the writer's own lookup of a heading SHALL be a read. Every reader SHALL follow no link and replace a byte that is not UTF-8, a link SHALL halt it, and a missing file SHALL read as no card.
-
-The lock SHALL be one function of the module: it SHALL make `.minions/debt.lock` by `mkdir`, wait the caller's seconds by five and raise when it is still held, write its holder's token into the lock, and renew the lock's time after each **Still true?** command. Its release SHALL remove only a lock that holds that token, and a lock gone or another's SHALL be no error. The break of a stale lock SHALL go through the module and remove the token before the folder.
-
-#### Scenario: A heading with trailing blanks
-- **WHEN** the debt holds `## 0139-debt` followed by trailing blanks and converge files a card under that change
-- **THEN** the card goes under that heading, and no second heading is written
-
-#### Scenario: A card runs through a blank line
-- **WHEN** a debt card's **What it affects** follows a blank line after its title's field lines
-- **THEN** every reader reads it as the card's own
-
-#### Scenario: A title with no qualified id
-- **WHEN** the debt holds a line `- **R1 — a title**`
-- **THEN** no reader counts it as a card
-
-#### Scenario: A debt that is a link
-- **WHEN** `.minions/debt.md` is a link
-- **THEN** each reader refuses it, and the debt write and the freeze halt naming it
-
-#### Scenario: A lock another holder made
-- **WHEN** a holder's lock was broken as stale and a second holder took it, and the first holder releases
-- **THEN** the second holder's lock stands, and the first release raises no error
-
-#### Scenario: A live hold past ten minutes
-- **WHEN** a **Still true?** command runs past ten minutes and the holder renews the lock after it
-- **THEN** a run's start finds the lock younger than ten minutes and leaves it
-
 ### Requirement: One module writes and parses the run log
 
 `skills/mflib/runlog.py` SHALL be the one writer and parser of the run log, `.minions/runs/<stamp>.md`: its title, its event line and the one pattern that reads it, the event list, the order of logs, the list of every log and the newest log, the verify, the stop line, the reads of the release's death, of the rescue and of `report`, the tail `wait` follows, the moment of an event and the cause of a halt. `conduct.py` SHALL write and read the run log through it, and SHALL keep `EVENT` and `last_log` bound to the module's. The viewer SHALL read the newest log, an event and its moment through the module and take neither `EVENT` nor `last_log` from the loaded conductor. The module SHALL name no state path: its callers find the folder through `skills/mflib/layout.py`.
@@ -7557,3 +7406,274 @@ A mark of a run log SHALL be dated by `runlog.timed`: a step back of the clock o
 #### Scenario: Quotes that do not match
 - **WHEN** a value is `"x'` or `""x""`
 - **THEN** `unquoted` gives `"x'` and `"x"`
+
+### Requirement: Converge keeps deferred work as cards under .factory/debt/
+
+`skills/mf-converge/scripts/converge.py` SHALL write every non-blocking card it does not fix, whose **Still true?** check still
+shows the defect, as one card file under `.factory/debt/` of the version's worktree, named by the card's qualified id, through `skills/mflib/debtfile.py` — save an amend card that halts, as *The
+converge fixer leaves the plan to the person* says; an amend card whose id an answered `amend needed` halt logged
+since the newest `round 1 · start` line named, or whose qualified id already stands in the pool, SHALL go on as every
+other card. After both verdicts are
+clean, and only while a round remains under the cap, it SHALL pick up this run's non-blocking cards whose fix is
+sized `one line`, `a test` or `one line and a test`, and every `drift` card, and fix them. When round 1 of a run that is no
+catch-up run leaves a blocking card open, its fix pass SHALL take those same cards with the blocking ones — the **round-1
+pickup** — and round 2's verify round SHALL judge them all; pickup SHALL then not run again in that run. One fresh worker, the
+**pickup check**, SHALL verify a pickup's fix at `medium` effort, given both findings files' open cards and the fix's own diff: on
+adversarial's table when a picked card is adversarial's, else on conformance's. A pickup whose fixer commits nothing SHALL get
+no pickup check. The pickup check SHALL be no round: it SHALL set both
+findings files' `head:` and leave their
+`round:` as it stands, and a blocking card it leaves open SHALL go to a fix and a verify round counted against the cap. It
+SHALL NOT name a per-version debt file. It SHALL delete a card's file only when a verified repeat of
+it was fixed and the card's **Still true?** check shows the defect gone. The pool SHALL be the cards of the worktree's folder and of the old `.minions/debt.md`, by id, the folder's card winning.
+
+#### Scenario: Converge names the cards' folder and the pickup sizes
+- **WHEN** both verdicts are clean, a round remains under the cap, pickup has not run in this run, the run is not a
+  catch-up round, and open non-blocking cards are sized `one line`, `a test` or `one line and a test`, or are `drift`
+- **THEN** converge fixes exactly those cards and checks the fix by one pickup check
+
+#### Scenario: A pickup check
+- **WHEN** round 2 reads both files clean, and pickup picks a conformance `drift` card and an adversarial `medium` card
+- **THEN** one fresh worker, on adversarial's table at `medium` effort, judges both cards against the pickup's diff
+- **AND** both files' `head:` is `HEAD`, their `round:` stays 2, and no round 3 runs
+- **AND WHEN** the pickup check leaves a blocking card open
+- **THEN** converge sends it to a fix, and verifies in round 3
+
+#### Scenario: Converge writes the cards
+- **WHEN** the loop ends clean with non-blocking cards still not `verified`
+- **THEN** converge writes each one whose **Still true?** check still shows the defect, and whose id is not yet in
+  the pool, as `.factory/debt/<id>.md`, and to no per-version file
+- **AND** it names each moot card, whose check shows the defect gone, in its report
+- **AND** it deletes an older card's file only when a verified repeat of it fixed the defect and its **Still true?**
+  check shows the defect gone
+
+#### Scenario: An amend card after its amend
+- **WHEN** Step 9 finds an amend card whose **Still true?** check still shows the defect, and an answered `amend needed` halt
+  logged since the newest `round 1 · start` line named its id, or its qualified id already stands in the pool
+- **THEN** converge writes it unless its id is there already, and halts nothing
+- **AND WHEN** a catch-up run's Step 9 finds an amend card still true that no answered halt logged since the newest
+  `round 1 · start` line named and the pool does not hold
+- **THEN** it halts `amend needed — <its id>`
+
+#### Scenario: A round-1 pickup
+- **WHEN** round 1 leaves one blocking card open and two non-blocking cards sized `one line`
+- **THEN** one fix pass takes all three, and round 2's verify round judges all three
+- **AND WHEN** round 2 reads both files clean
+- **THEN** no pickup runs, and converge goes on to the cards
+
+#### Scenario: A pickup that commits nothing
+- **WHEN** the pickup's fixer sets every picked card `wontfix` and commits nothing
+- **THEN** no pickup check runs, and converge goes on to the cards
+
+### Requirement: One module reads and writes the debt cards
+
+`skills/mflib/debtfile.py` SHALL be the one reader and writer of the debt cards: the folder's read, a card's id, extent and count, the pool of the folder and the old file, the writer's skip set, a card's one write and its delete, the copy of the old file's cards, the spoiled card's text, the patch's paths and the match of a card to them, the page of `debt-cards.md`. `converge.py`, `release.py`, `cut_context.py`, `conduct.py` and `debt_match.py` SHALL read and write the debt through it, `debt_match.py` a command over it. The module SHALL run no git and SHALL name no state path: its callers find the folder and the old file through `skills/mflib/layout.py`, and each writer runs the git and passes the ids it yields.
+
+A debt card SHALL be a title line `- **<digits>·<id> — <title>**`, its number at any width, and the indented lines after it, a blank line not ending it, and a count SHALL be of the pool or of the cards of one change, a change's cards being those whose number, before the middle dot, is the change's number. The old file's cards SHALL be split as the module splits them, at each title line; the module SHALL read the old file as `.minions/debt.md`, else `.minions/backlog.md`, and both standing SHALL make a bad old file. A missing folder, or a missing old file, SHALL read as no card.
+
+#### Scenario: A card with no qualified id
+- **WHEN** the old file holds a line `- **R1 — a title**`
+- **THEN** no reader counts it as a card
+
+#### Scenario: A card runs through a blank line
+- **WHEN** a debt card's **What it affects** follows a blank line after its title's field lines
+- **THEN** every reader reads it as the card's own
+
+#### Scenario: A card in both
+- **WHEN** `0157·S2` stands in the folder and in the old file
+- **THEN** the pool holds the folder's text
+
+#### Scenario: A change's cards
+- **WHEN** the pool holds `0162·S3`, `0162·R1` and `0157·S2`
+- **THEN** the cards of change `0162` are the first two
+
+### Requirement: A debt card is a committed file read by strict rules
+
+A card SHALL be one file, `.factory/debt/<digits>-<id>.md`, the middle dot of its id read as a hyphen and `.md` after it (`0162·S3` is `0162-S3.md`), its text the card as it is written today, no new format. The folder SHALL be opened from the tree through one descriptor, with `.factory` and `debt` each refused as a link. An entry whose name starts with a dot SHALL be passed by. An entry with a card's name, `<digits>-<capital letters><digits>.md` matched case-exactly, SHALL be read through no link and one descriptor, a regular file of at most `kept.BOUND` bytes, strict UTF-8. Any other name, and a card that fails a rule, SHALL be a bad entry, named by its path under `.factory/debt/`. A script SHALL write a card once, LF and UTF-8, creating it only where no file stands, and afterwards only delete it, never rewrite it. A writer — converge, the release — SHALL halt naming the entry on any bad entry, and never publish or pay over a card it cannot read. A reader — the cut's context, `debt_match.py`, the metric scripts — SHALL name each bad entry in its output and go on. A folder or old file a reader cannot open SHALL be that reader's own refusal: the cut's context and `debt_match.py` exit 2, a metric gives a gap, and the conductor's report says it in its line. Every `OSError` and `ValueError` on the debt's path SHALL be a halt or a refusal naming the path.
+
+#### Scenario: A dot name among cards
+- **WHEN** `.factory/debt/` holds `.DS_Store` beside two cards
+- **THEN** the entry is passed by and the pool holds the two cards
+
+#### Scenario: A name of the wrong case
+- **WHEN** `.factory/debt/` holds `0162-s3.md`
+- **THEN** the entry is a bad entry, named by its path, and a writer halts naming it
+
+#### Scenario: A link among cards
+- **WHEN** one of three card files is a link
+- **THEN** the cards page holds two cards and a line naming the link
+
+#### Scenario: A bad byte in a card
+- **WHEN** a card file holds a byte that is not UTF-8
+- **THEN** the card is unreadable, with no replacement character, and a writer halts naming the file
+
+#### Scenario: A NUL in the path
+- **WHEN** the debt folder's path holds a NUL and `debt_match.py` runs
+- **THEN** it exits 2 with its line and no traceback
+
+### Requirement: Converge commits the cards once
+
+In `finish`, after the last round, converge SHALL run its debt step in this order: delete the untracked card files whose ids it files or copies, left by an earlier try (its own qualified ids, its `·M` ids and the old file's ids outside the skip set); read the pool as a writer, any other untracked card being a bad entry; write its new cards and the copy, each once; delete a cleared card's file, a cleared id only the old file holds getting no file and being recorded as taken out; stamp the `debt` event; then commit the card paths alone, once, recorded by [the record](#requirement-the-scripts-record-their-debt-commits). It SHALL make no commit when nothing changed. The commit SHALL run git with the release's options — no hooks, no fsmonitor, no signer — take the repository's identity as the release commit does, and run `git commit --only -- <paths>`; an index holding any other path SHALL halt it. Immediately before its `git add`, converge SHALL call the guard its host gives: the conductor's host runs the git-config checks it runs before the release, and a converge by hand passes the same; a hand run's host with no guard SHALL be refused. A resume at the `debt` event SHALL run the write and the commit again, finding the cards `HEAD` holds and the record, so nothing is made twice. The **skip set** of the old file SHALL be the ids the branch's history ever added under the folder, the ids the default branch held and deleted, and the ids a record names as taken out by a commit that landed. The copy SHALL write the old file's cards whose ids are on no file of the tree and outside the skip set.
+
+#### Scenario: A catch-up round that files nothing
+- **WHEN** a catch-up round files no card, copies none and clears none
+- **THEN** converge makes no commit
+
+#### Scenario: A crash between the event and the commit
+- **WHEN** converge dies after the `debt` event and before its commit
+- **THEN** the resume commits the cards, with no round run over it
+
+#### Scenario: A crash after the copy's writes
+- **WHEN** converge dies after the copy's writes and before the `debt` event
+- **THEN** the next try deletes the untracked copies and writes them again, with no halt
+
+#### Scenario: A config key planted mid-run
+- **WHEN** a fix worker plants a repository config key that names a program, and converge reaches its commit
+- **THEN** the guard halts the commit before `git add`
+
+#### Scenario: A card another branch paid
+- **WHEN** integrate brings the default branch's deletion of `0152-S2.md` and the old file still holds `0152·S2`
+- **THEN** the next copy does not bring the card back
+
+### Requirement: The release commit pays the cards and the copy backs it
+
+In `_cut`, after the archive, the release SHALL run the copy as a backstop that finds nothing missing after converge's commit. Then the files of the `debt:` cards the branch holds, and each card file the default branch held and has deleted, SHALL leave in the release commit, staged with the other paths before the fresh gate, each named in the report. A `debt:` id with no file SHALL be a `not found` line. `_restore`, which a dead release's next `pre` runs, SHALL also remove the untracked card files whose ids the old file holds, so the backstop's copies never leave `pre` dirty or `_workers` refusing them. The release commit SHALL be recorded, and `_released` SHALL take a release commit only when the scripts made it; an unrecorded one SHALL halt, its text saying a person resets it by hand. The merge step SHALL delete the old file once every card it holds is accounted for: a file on the default branch, a card the default branch held and deleted, or an id a record names as taken out; otherwise it SHALL name the ids that keep the file. `_workers` SHALL refuse an uncommitted path under `.factory/`.
+
+#### Scenario: A paid card leaves in the release commit
+- **WHEN** the change's `proposal.md` lists `0012·S1` under `debt:` and the branch holds `0012-S1.md`
+- **THEN** the release commit deletes that file and the report names it
+
+#### Scenario: A card the default branch deleted
+- **WHEN** the branch holds a card file the default branch once held and has since deleted
+- **THEN** the release commit deletes it and the report names it
+
+#### Scenario: A worker's release commit
+- **WHEN** a worker commits `chore(release): <tag>` on `release.pre`'s head
+- **THEN** `_released` finds no record of it and the release halts, saying a person resets it by hand
+
+#### Scenario: A release that died after the copy
+- **WHEN** a release dies after the copy's writes and resumes through `pre`
+- **THEN** `_restore` removes the untracked copies and the tree is clean
+
+#### Scenario: An old file with cards unaccounted
+- **WHEN** the merge step finds `0000·R1` in the old file, on no file of the default branch and in no record
+- **THEN** it keeps the file and names `0000·R1`
+
+### Requirement: The scripts record their debt commits
+
+A script that commits cards — converge, the release — SHALL append to a mark of the change folder, `debt.record`, read through `skills/mflib/marks.py` by its rules and written one line per write: before the commit, the script's name, the commit's parent, the tree `git write-tree` gives once the commit's own paths are staged, and the card ids it writes and takes out; after the commit, the sha. A commit SHALL be the scripts' when a record names its sha, or names its parent and its tree. Converge SHALL also append a `cleared` line, script and ids and no commit, when it clears an id only the old file holds, after its commit step has finished, and such an id SHALL count as taken out from then on. Every change folder's record SHALL count, so a stacked version's base commits count. Merges and the cutter's, rescue's and supervisor's commits SHALL be recorded by no script. The record SHALL stop a confused worker, not a hostile one, which may write the run directory.
+
+#### Scenario: A crash between the commit and its sha
+- **WHEN** converge dies after `git commit` and before the sha line
+- **THEN** the resume takes the commit as the scripts' by its parent and its tree
+
+#### Scenario: A dropped release
+- **WHEN** `pre` drops a release commit with `reset --hard HEAD~1`
+- **THEN** its sha stays in the record and off the branch, and the next commit is recorded anew
+
+### Requirement: One rule judges a head
+
+`skills/mflib/judged.py` SHALL hold one judged-head rule, which runs no git: it gives the git arguments it needs and reads their output, which each site runs with its own git. A head SHALL be judged when it is the findings' `head:`, or when that head is its ancestor and every commit past it is no merge, is the scripts' by [the record](#requirement-the-scripts-record-their-debt-commits), and changes paths under `.factory/debt/` alone, compared case-exactly. A site SHALL resolve a short sha, a tag or a branch in `head:` to a full sha first, and two findings files at two heads SHALL stay unjudged. `release._converge`, `conduct._unjudged`, `conduct._answered`, `converge.unlocked`, `converge.answered` and `converge.behind` SHALL use it and no other compare of heads; `converge.frozen_of` and `release.pre`'s own head check SHALL not. `converge.select` SHALL pass over the scripts' card-only commits in a catch-up range and read the first-parent chain through them. At `_answered` and `answered`, which ask whether a commit answered a halt, the scripts' card-only commits past the halt's head SHALL neither answer it nor stop an answer.
+
+#### Scenario: Converge's card commit on top
+- **WHEN** the findings are at `a1`, converge's recorded card commit `b2` is on top, and the release runs at `b2`
+- **THEN** the release passes its converge check
+
+#### Scenario: A catch-up at converge's own card commit
+- **WHEN** `behind` reads a head `a1` with converge's recorded card commit on top
+- **THEN** it gives no catch-up round
+
+#### Scenario: A card commit and an answer
+- **WHEN** a version halted at head `h` and the scripts' card commit follows
+- **THEN** the halt stays unanswered by that commit alone
+
+#### Scenario: Release's own head check
+- **WHEN** `HEAD` moved past `release.pre`'s head
+- **THEN** `_mark` still halts
+
+#### Scenario: A card commit and an integrate merge in a catch-up
+- **WHEN** the findings are at `a1`, converge's recorded card commit `b2` follows, and an integrate merge follows it
+- **THEN** the catch-up selection holds the merge alone, merges only, with no halt at the cap
+
+### Requirement: A foreign commit to the debt halts the version
+
+`skills/mflib/judged.py` SHALL hold a foreign-commit check that walks each commit of `<default>..HEAD`: a non-merge's paths against its parent, a merge's paths that differ from every parent. A path whose case-folded text is `.factory` or `.factory/debt`, or lies under either, in a commit that is not the scripts', SHALL halt the version, naming the commit and the path; the halt SHALL say a person drops the commit from the branch, or makes a merge again taking each card file whole from one parent, and that a revert does not answer it. The check SHALL read paths with `git diff-tree -r -z --no-renames --no-commit-id --name-only <parent> <commit>`, once per parent, a merge's paths being those every parent's call lists. Converge SHALL run the check at each freeze, and the release at `pre`. A merge's paths taken whole from one parent, as integrate brings another release's cards, SHALL pass. Only the scripts SHALL write card files, and a card file SHALL have three deleters: the release (the `debt:` list and the cards the default branch deleted) and converge (a still-true check that exits 1).
+
+#### Scenario: A builder deletes a card
+- **WHEN** a builder's commit deletes `0157-S2.md`
+- **THEN** converge halts at its freeze, naming the commit and the path
+
+#### Scenario: Integrate brings a card
+- **WHEN** `chore(integrate): merge main` brings `0166-R1.md`
+- **THEN** the check passes
+
+### Requirement: No checker judges a card
+
+Every diff and count converge makes of a range SHALL carry the pathspec `:(exclude).factory/debt/`: the freeze's `git diff`, the scoped `git show` patches and paths, and the counts. A card's text SHALL be judged only by the checker that wrote it, in its round.
+
+#### Scenario: Integrate brings a card into a catch-up
+- **WHEN** an integrate merge brings `0166-R1.md` and a catch-up round freezes its range
+- **THEN** the patch holds no line of that card
+
+### Requirement: The folder's name is spelled in the layout module alone
+
+`.factory` SHALL be spelled in `skills/mflib/layout.py` alone: `layout.debt_dir(tree)` is the tree's `.factory/debt/`, one function gives a card's file name from its id and one gives the id from a name. `layout.debt_file` and `layout.backlog_file` SHALL stay as the old file's names, and the old lock's two paths SHALL stay as data of the old layout. `tests/test_structure.py` SHALL hold `.factory` as it holds `.minions`: no string constant outside the layout module SHALL contain `.factory`; `layout.debt_rel()` SHALL give the folder's relative path, and `layout.OLD_LOCKS` the old lock's two relative paths as data of the old layout. A halt that names the folder SHALL build its text from `layout`. A test of `tests/test_structure.py` SHALL hold that `.betterleaks.toml` and the bootstrap's template allowlist no path under `.factory/`, so the secret scan reads the cards.
+
+#### Scenario: The folder's name outside the layout module
+- **WHEN** a script outside `skills/mflib/layout.py` holds a string constant that contains `.factory`
+- **THEN** the state-path rule fails naming the file and the name
+
+#### Scenario: The allowlist
+- **WHEN** `.betterleaks.toml` allowlists a path under `.factory/`
+- **THEN** the structure test fails naming the path
+
+### Requirement: A debt halt names its entry and a clean pool resumes it
+
+A halt of converge's debt step SHALL name the card file or `.factory/debt/`, or the old file it read, and no hard-coded path; the status log SHALL read it through `statuslog.names_debt`, true for a halt of the debt step and for a halt naming the old lock's two paths, so a run halted on the lock under an earlier version goes on. A debt-step halt's detail SHALL open `debt step —`; one naming a bad entry or a bad old file SHALL open `debt step · unreadable —`, the resumable lead, and the conductor SHALL resume it through `unlocked` at Step 9 when the entry is gone and the pool reads clean as a writer reads it; while the entry stands, the version SHALL be `converge-halted`, naming it. A debt-step halt of any other kind — a failed git, a card write that failed, an index holding another path — SHALL open plain `debt step —`, carry no resumable lead and stay `converge-halted` for the person. An old lock halt SHALL read as the stage `converge`, resumed at Step 9.
+
+#### Scenario: A bad card halts converge
+- **WHEN** converge halts on a bad card and a person moves it out
+- **THEN** the conductor resumes through `unlocked` at Step 9, and until then the version stays halted with the entry named
+
+#### Scenario: A failed commit
+- **WHEN** a `git commit` fails in the debt step
+- **THEN** the version stays halted and the conductor does not run converge again
+
+### Requirement: Every worktree resolves one run directory
+
+Every station and bundled script SHALL resolve the run directory as `.minions/` beside the primary checkout's git
+directory — `git rev-parse --path-format=absolute --git-common-dir`, its parent — from any worktree of the
+repository, the parent taken by `primary_of` and the join by `run_dir` of the shared home, `skills/mflib/layout.py`. Each script SHALL keep its own git call, its guard and its error text. `conduct.py` alone SHALL halt on that answer outside the repo it names until a run has kept that repo's URLs: a worker
+can write what steers it. No run SHALL take a lock for the debt, and none SHALL move an old `.minions/backlog.md`: the old file is read as a fallback by [the module](#requirement-one-module-reads-and-writes-the-debt-cards) and deleted by the release that carries the move. Everything about one change SHALL live in `.minions/changes/<change-id>/` — its conformance, adversarial and status
+log files, its diff patch, its models file, the cutter's `cut.halt`, integrate's notes, build's marks, rescue's diagnosis, release's `held`, its gate-check
+export and its worker logs — each script finding it through `change_dir(primary, id)` of the shared home; `grants/`, `runs/`, `gate/`,
+`replay/`, `metrics/`, `awake/`, `cuts/` and `debt.md` stay generic, and the shared home SHALL name each of those a second script spells. A run SHALL move an old layout's files into it at its start, under its claim,
+before any worker, idempotently, leaving every file it does not name; a link at `changes/`, `changes/<change-id>/` or an old file
+SHALL halt, naming it, and so SHALL an old file beside its new one. The old layout SHALL be one table of the shared home, holding a change folder's old `review.md` and `security.md` and an old worker log among its entries. `integrate.py`, `gate_check.py`, `run.py`, `conduct.py grant`, and a
+hand-run `mf-release`, `mf-integrate`, `mf-converge` or `mf-build`, finding a file of its change at one of the table's old paths, SHALL halt, naming `/mf-ship` to move it and the first of the change's old paths in sorted order, before writing a file at a new path;
+`conduct.py status` and `report` SHALL name such a change `old layout`, reading no stage; `review_metrics.py` SHALL read both
+layouts.
+
+#### Scenario: A release in a linked worktree after a converge in another
+- **WHEN** converge ran in one worktree of a change and the release runs in another worktree of the same repository
+- **THEN** the release reads the same findings files, and does not read converge as skipped
+
+#### Scenario: A worktree and the primary give one run directory
+- **WHEN** a script that asks git for the common directory runs from a linked worktree and from the primary
+- **THEN** both give the primary's `.minions/`, and the change folder is `.minions/changes/<change-id>/` under it
+
+#### Scenario: A run starts beside an old backlog
+- **WHEN** a run starts beside a `.minions/backlog.md`
+- **THEN** it moves nothing and takes no lock, and the readers read the file as the old file
+
+#### Scenario: A run moves an old layout
+- **WHEN** a run starts beside `.minions/findings/<id>_review.md`, `models/<id>.toml`, `build/<id>.done` and a stray `findings/notes.txt`
+- **THEN** each moves into `.minions/changes/<id>/`, the findings file as `conformance.md`, the stray stays, the version's stage
+  reads as before, and a second start moves nothing
+
+#### Scenario: A hand-run release on an old layout
+- **WHEN** `mf-release` runs by hand for a change whose findings sit in `.minions/findings/`
+- **THEN** it halts, naming `/mf-ship`, and releases nothing
+
+#### Scenario: Every station halts on one table
+- **WHEN** a change's old worker log or old `review.md` stands, and `gate_check.py`, `integrate.py`, converge or `run.py` runs by hand
+- **THEN** each halts, naming the same file, the first of the change's old paths in sorted order, and `/mf-ship`
