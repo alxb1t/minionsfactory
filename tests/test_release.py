@@ -406,6 +406,11 @@ _FINDINGS = {
         "release: halt — adversarial: head {old} is not HEAD {new}"
         " — run /mf-converge: its catch-up round judges {old}..HEAD",
     ),
+    "unknown-head": (
+        lambda r: r.judge("adversarial", head="0" * 40),
+        "release: halt — adversarial: head 00000000 is not HEAD {new}"
+        " — run /mf-converge: its catch-up round judges 00000000..HEAD",
+    ),
     "broken-models": (
         lambda r: _models(r, "skip = = 1\n"),
         "release: halt — models.toml: ",
@@ -1577,6 +1582,72 @@ def test_finish_halts_when_the_debt_cannot_be_cleared(
         change(repo)
     code, lines = repo.finish()
     assert (code, lines[-1]) == (want, said)
+
+
+@pytest.mark.slow
+def test_finish_halts_when_the_debt_folder_cannot_be_opened(
+    repo: Repo, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _paying(repo, "debt: [0000·R1]\n")
+    repo.ready()
+    debtfile = repo.ns.mflib.debtfile
+
+    def refuse(*_: object, **__: object) -> None:
+        raise debtfile.Unreadable(f"{FOLDER_OF_CARDS}: Permission denied")
+
+    monkeypatch.setattr(debtfile, "folder_cards", refuse)
+    code, lines = repo.finish()
+    assert (code, lines[-1]) == (
+        1,
+        f"release: halt — debt: {FOLDER_OF_CARDS}: Permission denied",
+    )
+
+
+@pytest.mark.slow
+def test_finish_cannot_run_when_the_debt_record_cannot_be_written(
+    repo: Repo, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _paying(repo, "debt: [0000·R1]\n")
+    repo.ready()
+    marks = repo.ns.mflib.marks
+
+    def refuse(*_: object, **__: object) -> None:
+        raise marks.Unwritten(marks.DEBT_RECORD, OSError(13, "Permission denied"))
+
+    monkeypatch.setattr(marks, "append", refuse)
+    code, lines = repo.finish()
+    assert (code, lines[-1]) == (
+        2,
+        "release: cannot run — debt.record could not be written: Permission denied",
+    )
+
+
+@pytest.mark.slow
+def test_a_dead_releases_copy_that_cannot_be_taken_out_cannot_run(
+    repo: Repo, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _paying(repo, "debt: [0000·R1]\n")
+    real = repo.ns._cards
+
+    def dies(*args: object, **kwargs: object) -> object:
+        real(*args, **kwargs)
+        raise Died("_cards")
+
+    monkeypatch.setattr(repo.ns, "_cards", dies)
+    with pytest.raises(Died):
+        _conducted(repo)
+    debtfile = repo.ns.mflib.debtfile
+
+    def refuse(*_: object, **__: object) -> None:
+        raise debtfile.Unwritten(f"{FOLDER_OF_CARDS}/0000-R2.md: Permission denied")
+
+    monkeypatch.setattr(debtfile, "take_out", refuse)
+    monkeypatch.setattr(repo.ns, "_cards", real)
+    code, lines = repo.pre("--run", *FREE)
+    assert (code, lines[-1]) == (
+        2,
+        f"release: cannot run — debt: {FOLDER_OF_CARDS}/0000-R2.md: Permission denied",
+    )
 
 
 @pytest.mark.slow
