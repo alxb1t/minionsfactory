@@ -155,19 +155,6 @@ def test_latest_is_the_runs_mark_and_events_to_a_blank_line() -> None:
 @pytest.mark.parametrize(
     ("text", "names"),
     [
-        ("halt — waited for .minions/debt.lock", True),
-        ("halt — waited for .minions/backlog.lock", True),
-        ("halt — waited for debt.lock", False),
-    ],
-    ids=["debt-lock", "backlog-lock", "bare"],
-)
-def test_names_lock_needs_the_run_folder(text: str, names: bool) -> None:
-    assert statuslog.names_lock(text) == names
-
-
-@pytest.mark.parametrize(
-    ("text", "names"),
-    [
         ("debt step — a card write failed", True),
         ("debt step · unreadable — .factory/debt/0001-R1.md: it is a link", True),
         ("10:00:00 · round 2 · halt — debt step — git commit exit 1", True),

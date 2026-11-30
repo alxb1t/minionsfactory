@@ -1,18 +1,13 @@
-"""Write and parse the debt: its card folder, old file, pool, cards, lock and write.
+"""Write and parse the debt: its card folder, old file, pool, cards and write.
 
 The callers find each tree and word each halt. Why: 0139-debt design D2 and D3;
 0167-factory-folder design D4, D5 and D13.
 """
 
-import contextlib
 import errno
 import os
 import re
-import secrets
-import stat
-import time
-from collections.abc import Collection, Iterable, Iterator, Mapping
-from contextlib import contextmanager
+from collections.abc import Collection, Iterable, Mapping
 from pathlib import Path
 from typing import NamedTuple
 
@@ -25,10 +20,6 @@ DIFF = re.compile(r"^diff --git a/(\S+) b/(\S+)$", re.MULTILINE)
 AFFECTS = re.compile(r"^[ \t]+- \*\*What it affects:\*\*(.*)$", re.MULTILINE)
 SPAN = re.compile(r"`([^`]+)`")
 LINES = re.compile(r":\d+(?:-\d+)?$")
-# The lock's poll, in seconds. Why: 0139-debt design D6.
-LOCK_POLL = 5
-# The lock's entry that holds its holder's token.
-OWNER = "owner"
 # A card file's name, matched case-exactly. Why: 0167-factory-folder design D4.
 CARD_NAME = re.compile(r"[0-9]+-[A-Z]+[0-9]+\.md")
 _PHRASES = {errno.ELOOP: "it is a link", errno.EINVAL: "it is not a file"}
@@ -50,10 +41,6 @@ class Unwritten(Exception):
         """Hold the reason."""
         super().__init__(reason)
         self.reason = reason
-
-
-class Held(Exception):
-    """Say the lock is held past the wait given."""
 
 
 class Folder(NamedTuple):
@@ -157,94 +144,6 @@ def qualify(lines: list[str], ident: str, qualified: str) -> str:
     """
     title = lines[0].replace(f"- **{ident} — ", f"- **{qualified} — ")
     return "".join(f"{line}\n" for line in [title, *lines[1:]])
-
-
-class Holder:
-    """Hold a taken lock's path and its holder's token."""
-
-    def __init__(self, path: Path, token: str) -> None:
-        """Hold the lock's path and the token written in it."""
-        self.path = path
-        self.token = token
-
-    def holds(self) -> bool:
-        """Return whether the lock's `owner` still holds this token."""
-        try:
-            return statefile.read(self.path / OWNER) == self.token
-        except OSError:
-            return False
-
-    def renew(self) -> None:
-        """Set the lock's time to now, while it holds this token."""
-        if self.holds():
-            with contextlib.suppress(OSError):
-                os.utime(self.path)
-
-    def release(self) -> None:
-        """Remove the lock, `owner` first, while it holds this token; else leave it."""
-        if self.holds():
-            with contextlib.suppress(OSError):
-                (self.path / OWNER).unlink()
-                self.path.rmdir()
-
-
-def _owned(path: Path) -> Holder:
-    """Write a fresh token in the lock just made; a failed write removes the lock."""
-    token = secrets.token_hex(16)
-    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
-    try:
-        with os.fdopen(os.open(path / OWNER, flags, 0o600), "w") as file:
-            file.write(token)
-    except OSError:
-        with contextlib.suppress(OSError):
-            (path / OWNER).unlink(missing_ok=True)
-            path.rmdir()
-        raise
-    return Holder(path, token)
-
-
-@contextmanager
-def lock(path: Path, wait: int = 0) -> Iterator[Holder]:
-    """Hold the lock `path`, made by `mkdir`, while the body runs; release it after.
-
-    A held lock is polled every `LOCK_POLL` seconds up to `wait`, then raises `Held`.
-    Why: 0139-debt design D6.
-    """
-    waited = 0
-    while True:
-        try:
-            path.mkdir()
-            break
-        except FileExistsError:
-            if waited >= wait:
-                raise Held from None
-            time.sleep(LOCK_POLL)
-            waited += LOCK_POLL
-    holder = _owned(path)
-    try:
-        yield holder
-    finally:
-        holder.release()
-
-
-def break_stale(path: Path, limit: int) -> int | None:
-    """Remove the lock `path` older than `limit` seconds, `owner` first; return its age.
-
-    A lock younger, holding any other entry, or no folder stays.
-    Why: 0139-debt design D6.
-    """
-    try:
-        status = path.lstat()
-        if not stat.S_ISDIR(status.st_mode):
-            return None
-        age = round(time.time() - status.st_mtime)
-        if age <= limit or set(os.listdir(path)) - {OWNER}:
-            return None
-        (path / OWNER).unlink(missing_ok=True)
-        path.rmdir()
-    except OSError:
-        return None
-    return age
 
 
 def write(path: Path, text: str, folder: int | None = None) -> None:

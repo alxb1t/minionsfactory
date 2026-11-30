@@ -335,16 +335,6 @@ def blocking(event: Event) -> int | None:
     return int(found[0]) if found else None
 
 
-def names_lock(text: str) -> bool:
-    """Return whether a halt names the debt lock or its old name.
-
-    e.g. "waited for .minions/debt.lock" → True; "waited for debt.lock" → False
-    """
-    here = Path()
-    locks = (layout.debt_lock(here), layout.backlog_lock(here))
-    return any(str(lock) in text for lock in locks)
-
-
 def names_debt(text: str) -> bool:
     """Return whether a halt is converge's debt step, or names an old lock's path.
 
@@ -393,8 +383,7 @@ def insert(
     if ended := next((e for e in map(ends, written[:-1]) if e), None):
         raise Refused(f"{ended} goes last in a call")
     top = next(iter(block.lines), "")
-    resumable = names_lock(top) or names_debt(top)
-    if (ended := ends(top)) and not (ended == "halt" and resumable):
+    if (ended := ends(top)) and not (ended == "halt" and names_debt(top)):
         raise Refused(f"the run ends on {ended}: open a {HEADING} for a new event")
     return [*lines[: at + 1], *reversed(written), *lines[at + 1 :]], written
 

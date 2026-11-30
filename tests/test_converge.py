@@ -3660,7 +3660,7 @@ def test_case_m_latest_reads_the_newest_run_to_a_blank_line_or_a_heading(
 def test_case_n_halted_is_anchored_at_the_end_and_locked_needs_the_run_folder() -> None:
     # Why: 0136-status-log design, the pin.
     converge = _converge()
-    halted, locked = converge["HALTED"], statuslog.names_lock
+    halted, locked = converge["HALTED"], statuslog.names_debt
     assert halted.sub("", "red · head abc123") == "red"
     assert halted.sub("", "red · head abc123 · more") == "red · head abc123 · more"
     assert locked("waited 2 minutes for .minions/debt.lock")
@@ -4258,7 +4258,7 @@ def test_debt_pin_debted(host: Host) -> None:
 
     assert converge["debted"](context) == ([], [], [], 1, {})
 
-    locked = statuslog.names_lock
+    locked = statuslog.names_debt
     assert locked("halt — .minions/debt.lock held for 10 minutes")
     assert locked("halt — .minions/backlog.lock is held")
     assert not locked("halt — .minions/queue.lock is held")

@@ -191,19 +191,9 @@ def debt_file(primary: Path) -> Path:
     return run_dir(primary) / "debt.md"
 
 
-def debt_lock(primary: Path) -> Path:
-    """Return the lock a writer of the debt file holds."""
-    return run_dir(primary) / "debt.lock"
-
-
 def backlog_file(primary: Path) -> Path:
     """Return the debt file's old name, read when no debt file stands."""
     return run_dir(primary) / "backlog.md"
-
-
-def backlog_lock(primary: Path) -> Path:
-    """Return the debt lock's old name."""
-    return run_dir(primary) / "backlog.lock"
 
 
 def gate_dir(primary: Path) -> Path:

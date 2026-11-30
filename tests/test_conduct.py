@@ -50,7 +50,7 @@ from fake_worker import (
     _findings,
     _git,
 )
-from mflib import layout, platform, runlog
+from mflib import layout, marks, platform, runlog
 from old_layout import ENTRIES, LOG, ROLES
 from old_layout import plant as plant_old
 
@@ -7090,6 +7090,26 @@ def test_a_queued_cut_is_cut_then_built(
 
 
 @pytest.mark.slow
+def test_a_run_starts_and_cuts_with_no_debt_commit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fake: Callable[..., Path]
+) -> None:
+    conduct = _conduct()
+    conduct["main"].__globals__["REJOIN_POLL"] = 0.1
+    calls = fake()
+    root = _primary(tmp_path)
+    (root / ".minions").mkdir()
+    (root / ".minions" / "debt.md").write_text("# Debt\n\n- **0000·R1 — a**\n")
+    brief = tmp_path / "brief.md"
+    brief.write_text("# brief\n")
+    _queued(conduct, root, "0001-a", brief)
+    assert _run_claude(conduct, root, monkeypatch) == 0
+    assert "cut-change 0001-a" in _calls(calls)
+    # Converge's own commit copies the old file's card; the conductor makes none.
+    touched = _git(root, "log", "--all", "--format=%s", "--", layout.debt_rel())
+    assert touched == "chore(0001-a): file the debt cards"
+
+
+@pytest.mark.slow
 def test_three_versions_cut_built_converged_and_closed_at_once(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -9743,249 +9763,6 @@ def test_a_build_dead_in_simplify_resumes_at_it(
         "release 0001-todo",
     ]
     assert _git(root, "tag", "-l") == "v0.1.0"
-
-
-@pytest.mark.slow
-def test_a_stale_lock_is_cleared_and_converge_resumes(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    fake: Callable[..., Path],
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    conduct = _conduct()
-    calls = fake()
-    root = _primary(tmp_path)
-    tree = _version(root, "0001-todo", "- [x] 1 — Todo\n")
-    _findings(root, "0001-todo", _git(tree, "rev-parse", "HEAD"))
-    log = root / ".minions" / "changes" / "0001-todo" / "status_log.md"
-    stage_of, find = conduct["stage_of"], conduct["find_version"]
-
-    def halted(why: str) -> tuple[str, str]:
-        log.write_text(f"# t\n\n## Run 1 — d\n10:00:00 · round 1 · halt — {why}\n")
-        return stage_of(root, find(root, "0001-todo"))
-
-    def run() -> int:
-        return _main(
-            conduct, root, "run", "--executor", "claude", monkeypatch=monkeypatch
-        )
-
-    # Twin: a halt on anything else is the person's.
-    assert halted("cap reached")[0] == "converge-halted"
-    for name in ("debt", "backlog"):
-        assert halted(f"waited 2 minutes for .minions/{name}.lock") == (
-            "converge",
-            "halted on the debt lock: resumes at Step 9",
-        )
-    lock = root / ".minions" / "debt.lock"
-    lock.mkdir()
-    stale = time.time() - 601
-    os.utime(lock, (stale, stale))
-    # A run starts its workers' scratch folder empty, and follows no link there.
-    scratch = root / ".minions" / "tmp"
-    scratch.mkdir()
-    (scratch / "left.txt").write_text("x\n")
-
-    assert run() == 0
-    # Converge resumes at Step 9, the debt write: it starts no worker.
-    assert _calls(calls) == ["probe", "release 0001-todo"]
-    assert not lock.exists()
-    assert any(
-        re.search(r" · run · unlock — \.minions/debt\.lock, 6\d\ds old$", line)
-        for line in _log(root)
-    )
-    # The run's own commands use the folder after its start.
-    assert scratch.is_dir() and not (scratch / "left.txt").exists()
-
-    lock.mkdir()
-    young = time.time() - (conduct["LOCK_STALE"] - 60)
-    os.utime(lock, (young, young))
-    outside = tmp_path / "outside"
-    outside.mkdir()
-    (outside / "kept.txt").write_text("x\n")
-    shutil.rmtree(scratch)
-    scratch.symlink_to(outside)
-    assert run() == 0
-    assert lock.is_dir()
-    assert not any(" · unlock — " in line for line in _log(root))
-    assert not scratch.is_symlink() and scratch.is_dir()
-    assert not list(scratch.iterdir())
-    assert (outside / "kept.txt").read_text() == "x\n"
-
-    # A claim the folder's open let through and the take refuses stops the run in
-    # a named line, not a traceback.
-    def refuse(path: Path) -> None:
-        raise OSError(errno.EACCES, "Permission denied")
-
-    with monkeypatch.context() as patch:
-        patch.setattr(mflib.claim, "take", refuse)
-        capsys.readouterr()
-        assert run() == 2
-    assert capsys.readouterr().out.startswith(
-        "run: cannot run — .minions/runs/active: Permission denied"
-    )
-
-    # A link at `.minions`, which a worker hides from git, stops the run at its
-    # claim: its target's `tmp` keeps its file and its `runs/` gains nothing.
-    # Why: 0084-ship-fixes-2's delta; 0155-roots design D1.
-    minions, aside = root / ".minions", tmp_path / "aside"
-    minions.rename(aside)
-    minions.symlink_to(aside)
-    (root / ".git" / "info" / "exclude").write_text(".minions\n")
-    (aside / "tmp" / "kept.txt").write_text("x\n")
-    listed = sorted(path.name for path in (aside / "runs").iterdir())
-    capsys.readouterr()
-    assert run() == 2
-    assert capsys.readouterr().out.startswith("run: cannot run — .minions/runs: ")
-    assert (aside / "tmp" / "kept.txt").read_text() == "x\n"
-    assert sorted(path.name for path in (aside / "runs").iterdir()) == listed
-    # A target with no `runs/` gains none: the run makes nothing through the link.
-    shutil.rmtree(aside / "runs")
-    assert run() == 2
-    assert not (aside / "runs").exists()
-
-
-@pytest.mark.slow
-def test_a_run_moves_an_old_backlog_to_the_debt(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fake: Callable[..., Path]
-) -> None:
-    conduct = _conduct()
-    fake()
-    root = _primary(tmp_path)
-    minions = root / ".minions"
-    minions.mkdir(exist_ok=True)
-    old, new = minions / "backlog.md", minions / "debt.md"
-    lock, held = minions / "backlog.lock", minions / "debt.lock"
-    moved = " · run · move — .minions/backlog.md → .minions/debt.md"
-    both = "run · halt — .minions/backlog.md and .minions/debt.md both stand"
-
-    def start() -> tuple[int, str]:
-        conductor = conduct["Run"](root, "claude")
-        code = conductor.ship()
-        logs = (minions / "runs").glob("*.md")
-        return code, "".join(log.read_text() for log in sorted(logs))
-
-    def stale_lock(path: Path = lock) -> None:
-        path.mkdir()
-        past = time.time() - 601
-        os.utime(path, (past, past))
-
-    old.write_text("# Backlog\n\n## 0001-a\n\n- **0001·R1 — a**\n")
-    code, text = start()
-    assert code == 0
-    assert not old.exists() and "0001·R1" in new.read_text()
-    assert text.count(moved) == 1
-
-    # Twin: a second start has nothing to move.
-    code, text = start()
-    assert code == 0 and text.count(moved) == 1
-
-    # A stale old lock with no old file is removed.
-    stale_lock()
-    code, text = start()
-    unlocked = r" · run · unlock — \.minions/backlog\.lock, 6\d\ds old"
-    assert code == 0 and not lock.exists()
-    assert len(re.findall(unlocked, text)) == 1 and text.count(moved) == 1
-
-    # A linked old file halts: the debt never becomes a second name of its target.
-    new.unlink()
-    key = tmp_path / "id_ed25519"
-    key.write_text("key\n")
-    old.symlink_to(key)
-    code, text = start()
-    assert key.stat().st_nlink == 1 and not new.exists()
-    assert code == 1 and old.is_symlink()
-    assert "run · halt — .minions/backlog.md is a link" in text
-
-    # Beside an old file, the move follows it.
-    old.unlink()
-    old.write_text("# Backlog\n")
-    stale_lock()
-    code, text = start()
-    assert code == 0 and not lock.exists() and new.is_file()
-    assert len(re.findall(unlocked, text)) == 2 and text.count(moved) == 2
-
-    # Both files, or a young old lock, halt before any move.
-    old.write_text("# Backlog\n")
-    code, text = start()
-    assert code == 1 and old.is_file() and new.is_file()
-    assert both in text
-    new.unlink()
-    lock.mkdir()
-    code, text = start()
-    assert code == 1 and old.is_file() and not new.exists() and lock.is_dir()
-    assert "run · halt — .minions/backlog.lock is held" in text
-    assert text.count(moved) == 2
-
-    # With no old file, neither a young old lock nor a plain file there halts.
-    old.unlink()
-    code, text = start()
-    assert code == 0 and lock.is_dir() and not new.exists()
-    lock.rmdir()
-    lock.write_text("")
-    code, text = start()
-    assert code == 0 and lock.is_file() and not new.exists()
-
-    # Beside an old file, a plain file at the old lock halts, naming its kind.
-    old.write_text("# Backlog\n")
-    code, text = start()
-    assert code == 1 and old.is_file() and not new.exists() and lock.is_file()
-    assert "run · halt — .minions/backlog.lock is a file" in text
-    assert text.count(moved) == 2
-
-    # A young debt lock halts the move: a hand-run converge writes the debt.
-    lock.unlink()
-    held.mkdir()
-    code, text = start()
-    assert code == 1 and old.is_file() and not new.exists() and held.is_dir()
-    assert "run · halt — .minions/debt.lock is held" in text
-    assert text.count(moved) == 2
-
-    # A plain file at the debt lock halts as a file: no stale clear removes it.
-    held.rmdir()
-    held.write_text("")
-    code, text = start()
-    assert code == 1 and old.is_file() and not new.exists() and held.is_file()
-    assert "run · halt — .minions/debt.lock is a file, not a lock" in text
-    assert text.count(moved) == 2
-
-    # A link at the debt lock halts as a file too, its target folder kept.
-    held.unlink()
-    folder = tmp_path / "a-folder"
-    folder.mkdir()
-    held.symlink_to(folder)
-    code, text = start()
-    assert code == 1 and old.is_file() and not new.exists() and held.is_symlink()
-    assert text.count("run · halt — .minions/debt.lock is a file, not a lock") == 2
-    assert folder.is_dir() and text.count(moved) == 2
-    held.unlink()
-    held.mkdir()
-
-    # Twin: a stale debt lock is removed, and the move releases its own.
-    held.rmdir()
-    stale_lock(held)
-    code, text = start()
-    assert code == 0 and not old.exists() and new.is_file() and not held.exists()
-    assert (
-        len(re.findall(r" · run · unlock — \.minions/debt\.lock, 6\d\ds old", text))
-        == 1
-    )
-    assert text.count(moved) == 3
-
-    # A debt file its lock's holder writes after the check stands, not replaced.
-    new.unlink()
-    old.write_text("# Backlog\n")
-    module = conduct["Run"].migrate_debt.__globals__
-    clear = module["_clear_stale_lock"]
-
-    def write_debt(primary: Path, name: str = ".minions/debt.lock") -> int | None:
-        if name.endswith("backlog.lock"):
-            new.write_text("# Debt\n\n## 0002-b\n\n- **0002·R1 — b**\n")
-        return clear(primary, name)
-
-    monkeypatch.setitem(module, "_clear_stale_lock", write_debt)
-    code, text = start()
-    assert code == 1 and old.is_file() and "0002·R1" in new.read_text()
-    assert text.count(both) == 2 and text.count(moved) == 3
 
 
 def _old_layout(root: Path) -> tuple[Path, Path]:
@@ -15773,6 +15550,43 @@ def test_case_o_only_a_halt_on_the_run_folders_lock_is_the_lock_stage(
         assert conduct["stage_of"](root, version)[0] == stage, why
 
 
+def _debt_halted(tmp_path: Path, detail: str) -> tuple[Path, Path, str, Any]:
+    """Return a primary, its version's tree, the halt's line, and the stage reader."""
+    conduct = _conduct()
+    root = _primary(tmp_path)
+    tree = _version(root, "0001-todo", "- [x] 1 — Todo\n")
+    log = root / ".minions" / "changes" / "0001-todo" / "status_log.md"
+    log.parent.mkdir(parents=True)
+    line = f"10:00:00 · round 1 · halt — {detail}"
+    log.write_text(f"# t\n\n## Run 1 — d\n{line}\n")
+    version = conduct["find_version"](root, "0001-todo")
+    return root, tree, line, lambda: conduct["stage_of"](root, version)
+
+
+def test_a_bad_card_halt_resumes_once_the_pool_reads_clean(tmp_path: Path) -> None:
+    where = f"{layout.debt_rel()}/0001-r1.md"
+    root, tree, line, stage = _debt_halted(
+        tmp_path, f"debt step · unreadable — {where}: it is no card's name"
+    )
+    bad = tree / where
+    bad.parent.mkdir(parents=True)
+    bad.write_text("x\n")
+    assert stage() == ("converge-halted", line)
+    bad.unlink()
+    old = root / ".minions"
+    (old / "debt.md").write_text("# Debt\n")
+    (old / "backlog.md").write_text("# Backlog\n")
+    assert stage() == ("converge-halted", line)
+    (old / "backlog.md").unlink()
+    resumed = ("converge", "halted on a debt entry that is gone: resumes at Step 9")
+    assert stage() == resumed
+
+
+def test_a_failed_commit_in_the_debt_step_stays_halted(tmp_path: Path) -> None:
+    _, _, line, stage = _debt_halted(tmp_path, "debt step — git commit failed: no name")
+    assert stage() == ("converge-halted", line)
+
+
 @pytest.mark.slow
 def test_a_status_log_link_or_fifo_halts_the_stage_and_status(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
@@ -17995,6 +17809,33 @@ def test_pin_j_conduct_unjudged_names_why(tmp_path: Path) -> None:
     assert why() is None
 
 
+def test_a_recorded_card_commit_leaves_a_version_judged(tmp_path: Path) -> None:
+    conduct = _conduct()
+    root, folder, head = _pin_judged(tmp_path)
+    runs = root / ".minions"
+    for role in _ROLES:
+        (folder / f"{role}.md").write_text(f"---\nhead: {head}\nverdict: clean\n---\n")
+    halt = f"halt — amend needed — R1 · head {head}"
+
+    def why() -> str | None:
+        return conduct["_unjudged"](runs, root, "0001-a", skips=frozenset())
+
+    _commit(root, {f"{layout.debt_rel()}/0001-R1.md": "card\n"}, "chore: cards")
+    assert why() == f"conformance: judged {head}, not HEAD"
+    assert conduct["_answered"](runs, root, "0001-a", halt) is True
+    parent, tree = (
+        _git(root, "rev-parse", "HEAD~1"),
+        _git(root, "rev-parse", "HEAD^{tree}"),
+    )
+    line = marks.record_commit("converge", parent, tree, ["0001·R1"], [])
+    marks.append(root, "0001-a", marks.DEBT_RECORD, line)
+    assert why() is None
+    assert conduct["_answered"](runs, root, "0001-a", halt) is False
+    _commit(root, {"x.txt": "x\n"}, "x")
+    assert why() == f"conformance: judged {head}, not HEAD"
+    assert conduct["_answered"](runs, root, "0001-a", halt) is True
+
+
 def test_pin_j_conduct_amendable_needs_both_files_clean(tmp_path: Path) -> None:
     amendable = _conduct()["_amendable"]
     runs = _pin_runs(tmp_path)
@@ -18310,119 +18151,6 @@ def test_debt_pin_cards(tmp_path: Path) -> None:
     (tree / ".factory").rename(tmp_path / "gone")
     (tree / ".factory").symlink_to(tmp_path / "gone")
     assert part(tree, primary, "0001-a") == "debt unreadable: .factory: it is a link"
-
-
-def test_debt_pin_stale_lock(tmp_path: Path) -> None:
-    conduct = _conduct()
-    clear, stale = conduct["_clear_stale_lock"], conduct["LOCK_STALE"]
-    name = ".minions/debt.lock"
-    lock = tmp_path / name
-    assert clear(tmp_path, name) is None
-    lock.mkdir(parents=True)
-    at = time.time() - stale
-    os.utime(lock, (at, at))
-    assert clear(tmp_path, name) is None
-    assert lock.is_dir()
-    past = time.time() - stale - 1
-    os.utime(lock, (past, past))
-    assert clear(tmp_path, name) == stale + 1
-    assert not lock.exists()
-    # A stale lock's token goes, then the lock; a lock with another entry stays.
-    lock.mkdir()
-    (lock / "owner").write_text("x\n")
-    os.utime(lock, (past, past))
-    assert clear(tmp_path, name) == stale + 1
-    assert not lock.exists()
-    lock.mkdir()
-    (lock / "owner").write_text("x\n")
-    (lock / "other").write_text("")
-    os.utime(lock, (past, past))
-    assert clear(tmp_path, name) is None
-    assert (lock / "owner").is_file()
-
-
-def test_debt_pin_migration(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    conduct = _conduct()
-    root = _primary(tmp_path)
-    minions = root / ".minions"
-    minions.mkdir(exist_ok=True)
-    old, new = minions / "backlog.md", minions / "debt.md"
-    old_lock, lock = minions / "backlog.lock", minions / "debt.lock"
-    conductor = conduct["Run"](root, "claude")
-    move = conductor.migrate_debt
-    both = (
-        ".minions/backlog.md and .minions/debt.md both stand: a person settles which"
-        " to keep"
-    )
-    held = "is held: a person or a hand-run writer holds it"
-    no_lock = "is a file, not a lock: a person removes it"
-
-    # A backlog.md that is no regular file halts, naming it.
-    old.symlink_to(minions / "gone.md")
-    assert move() == ".minions/backlog.md is a link: a person settles what it names"
-    assert old.is_symlink() and not new.exists()
-    old.unlink()
-    old.mkdir()
-    assert move() == (
-        ".minions/backlog.md is no regular file: a person settles what it is"
-    )
-    assert old.is_dir() and not new.exists()
-    old.rmdir()
-
-    # Both files beside a held old lock: both stand wins.
-    old.write_text("# Backlog\n")
-    new.write_text("# Debt\n")
-    old_lock.mkdir()
-    assert move() == both
-    new.unlink()
-    assert move() == f".minions/backlog.lock {held}"
-    old_lock.rmdir()
-    old_lock.write_text("")
-    assert move() == f".minions/backlog.lock {no_lock}"
-    old_lock.unlink()
-    lock.mkdir()
-    assert move() == f".minions/debt.lock {held}"
-    lock.rmdir()
-    lock.write_text("")
-    assert move() == f".minions/debt.lock {no_lock}"
-    lock.unlink()
-    lock.symlink_to(tmp_path)
-    assert move() == f".minions/debt.lock {no_lock}"
-    lock.unlink()
-    old.unlink()
-    target = tmp_path / "target.md"
-    target.write_text("# Backlog\n")
-    old.symlink_to(target)
-    assert move() == ".minions/backlog.md is a link: a person settles what it names"
-    old.unlink()
-    assert not new.exists() and target.read_text() == "# Backlog\n"
-
-    # The link-then-unlink runs under the debt lock, which it then releases.
-    real, seen = os.link, []
-
-    def link(source: str | Path, to: str | Path) -> None:
-        seen.append(lock.is_dir())
-        real(source, to)
-
-    monkeypatch.setattr(os, "link", link)
-    old.write_text("# Backlog\n\n## 0001-a\n")
-    assert move() is None
-    assert seen == [True] and not lock.exists() and not old.exists()
-    assert new.read_text() == "# Backlog\n\n## 0001-a\n"
-    moved = " · run · move — .minions/backlog.md → .minions/debt.md\n"
-    assert moved in conductor.log.path.read_text()
-
-    # A debt file made between the check and the link stands.
-    def late(source: str | Path, to: str | Path) -> None:
-        Path(to).write_text("# Debt\n")
-        real(source, to)
-
-    monkeypatch.setattr(os, "link", late)
-    new.unlink()
-    old.write_text("# Backlog\n")
-    assert move() == both
-    assert not lock.exists() and old.is_file()
-    assert new.read_text() == "# Debt\n"
 
 
 def _linked_minions(root: Path) -> Path:

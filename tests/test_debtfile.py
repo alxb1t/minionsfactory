@@ -6,7 +6,6 @@ Why: 0139-debt design D2 and D3.
 import errno
 import os
 import threading
-import time
 from pathlib import Path
 
 import pytest
@@ -173,127 +172,6 @@ def test_debtfile_qualify() -> None:
         "- **0001·R2 — a title, R2 — kept**\n  - **Status:** open\n"
     )
     assert debtfile.qualify(["- **S1 — b**"], "R2", "0001·R2") == "- **S1 — b**\n"
-
-
-def test_debtfile_lock(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    held = tmp_path / "debt.lock"
-    assert debtfile.LOCK_POLL == 5
-    with debtfile.lock(held):
-        assert held.is_dir()
-    assert not os.path.lexists(held)
-    with pytest.raises(RuntimeError), debtfile.lock(held):
-        raise RuntimeError
-    assert not os.path.lexists(held)
-
-    waits: list[float] = []
-    monkeypatch.setattr(time, "sleep", waits.append)
-    held.mkdir()
-    with pytest.raises(debtfile.Held), debtfile.lock(held):
-        pass
-    assert waits == []
-    with pytest.raises(debtfile.Held), debtfile.lock(held, 12):
-        pass
-    assert waits == [5, 5, 5]
-    assert held.is_dir()
-
-    waits.clear()
-    monkeypatch.setattr(time, "sleep", lambda s: (waits.append(s), held.rmdir()))
-    with debtfile.lock(held, 600):
-        assert held.is_dir()
-    assert waits == [5]
-    assert not os.path.lexists(held)
-
-
-def _age(path: Path, seconds: float) -> None:
-    at = time.time() - seconds
-    os.utime(path, (at, at), follow_symlinks=False)
-
-
-def test_debtfile_token(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    held = tmp_path / "debt.lock"
-    owner = held / "owner"
-    with debtfile.lock(held) as first:
-        token = owner.read_text()
-        assert first.token == token and first.holds()
-        assert oct(owner.stat().st_mode & 0o777) == "0o600"
-    assert not os.path.lexists(held)
-    with debtfile.lock(held) as second:
-        assert second.token != token
-
-    # The renewal sets the lock's time; a run's start then leaves a live hold.
-    with debtfile.lock(held) as holder:
-        _age(held, 700)
-        holder.renew()
-        assert debtfile.break_stale(held, 600) is None
-        assert held.is_dir() and holder.holds()
-
-    # A lock broken and taken by another stands after the release, and no error.
-    with debtfile.lock(held) as holder:
-        owner.unlink()
-        held.rmdir()
-        held.mkdir()
-        owner.write_text("another\n")
-        _age(held, 700)
-        holder.renew()
-        assert not holder.holds()
-    assert owner.read_text() == "another\n"
-    assert debtfile.break_stale(held, 600) is not None
-    # A lock gone is no error.
-    with debtfile.lock(held) as holder:
-        owner.unlink()
-        held.rmdir()
-        holder.renew()
-    assert not os.path.lexists(held)
-
-    # A token that cannot be written takes no lock.
-    def refused(*_: object) -> int:
-        raise OSError(errno.ENOSPC, "No space left on device")
-
-    monkeypatch.setattr(os, "open", refused)
-    with pytest.raises(OSError, match="No space"), debtfile.lock(held):
-        pass
-    monkeypatch.undo()
-    assert not os.path.lexists(held)
-
-
-def test_debtfile_token_break_stale(tmp_path: Path) -> None:
-    held = tmp_path / "debt.lock"
-    assert debtfile.break_stale(held, 600) is None
-    held.write_text("")
-    _age(held, 700)
-    assert debtfile.break_stale(held, 600) is None
-    held.unlink()
-    held.symlink_to(tmp_path)
-    _age(held, 700)
-    assert debtfile.break_stale(held, 600) is None
-    assert held.is_symlink()
-    held.unlink()
-
-    held.mkdir()
-    (held / "owner").write_text("x\n")
-    _age(held, 600)
-    assert debtfile.break_stale(held, 600) is None
-    _age(held, 601)
-    assert debtfile.break_stale(held, 600) == 601
-    assert not os.path.lexists(held)
-    # A lock with no owner, the release prose's, is broken as any other.
-    held.mkdir()
-    _age(held, 700)
-    assert debtfile.break_stale(held, 600) == 700
-    assert not os.path.lexists(held)
-
-    held.mkdir()
-    (held / "owner").write_text("x\n")
-    (held / "other").write_text("")
-    _age(held, 700)
-    assert debtfile.break_stale(held, 600) is None
-    assert sorted(os.listdir(held)) == ["other", "owner"]
-    (held / "other").unlink()
-    (held / "owner").unlink()
-    (held / "owner").mkdir()
-    _age(held, 700)
-    assert debtfile.break_stale(held, 600) is None
-    assert (held / "owner").is_dir()
 
 
 def test_debtfile_write(tmp_path: Path) -> None:
