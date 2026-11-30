@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 - The pin files of the debt move come into `tests/` as `test_debt_pins_debtfile.py`, `test_debt_pins_converge.py`, `test_debt_pins_release.py`, `test_debt_pins_conduct.py` and `test_debt_pins_match.py`, formatted, linted and typed for the gate, each one-file mark a `# turns: <decision>`; no script changes, so they prove the old behaviour first (0167-factory-folder, phase 1).
+- `skills/mflib/layout.py` names the debt folder (`debt_dir`, `debt_rel`), a card's file and id (`card_name`, `card_ident`) and the old lock's paths (`OLD_LOCKS`); `debtfile.py` reads the folder and the old file strictly and holds the pool, the skip set, a card's one write, its take-out and the copy; `marks.py` holds the `debt.record` mark; `statuslog.py` gains `names_debt`, which `insert` reads beside `names_lock`; the new `judged.py` holds the judged-head rule and the foreign-commit check. `tests/test_structure.py` holds `.factory` to the layout module. No script calls them yet (0167-factory-folder, phase 2).
 
 ## [0.134.1] - 2026-11-29
 

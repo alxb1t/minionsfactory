@@ -91,6 +91,28 @@ def test_a_generic_entry_is_its_spelled_path(
     assert name(tmp_path) == tmp_path / spelled
 
 
+def test_debt_dir_is_the_trees_factory_folder(tmp_path: Path) -> None:
+    assert layout.debt_dir(tmp_path) == tmp_path / ".factory" / "debt"
+
+
+def test_debt_rel_is_the_folders_relative_path(tmp_path: Path) -> None:
+    assert layout.debt_rel() == ".factory/debt"
+    assert layout.debt_dir(tmp_path) == tmp_path / layout.debt_rel()
+
+
+def test_old_locks_equal_the_paths_an_old_lock_halt_names() -> None:
+    assert layout.OLD_LOCKS == (".minions/debt.lock", ".minions/backlog.lock")
+
+
+@pytest.mark.parametrize(
+    ("ident", "name"),
+    [("0162·S3", "0162-S3.md"), ("0000·R1", "0000-R1.md"), ("12·M10", "12-M10.md")],
+)
+def test_a_card_file_name_is_its_id_with_a_hyphen(ident: str, name: str) -> None:
+    assert layout.card_name(ident) == name
+    assert layout.card_ident(name) == ident
+
+
 def test_a_cut_reservation_is_under_cuts(tmp_path: Path) -> None:
     assert layout.cut_reservation(tmp_path, "0001-todo") == (
         tmp_path / ".minions" / "cuts" / "0001-todo"

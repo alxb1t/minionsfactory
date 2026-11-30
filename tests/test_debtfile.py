@@ -10,10 +10,23 @@ import time
 from pathlib import Path
 
 import pytest
-from mflib import debtfile, statefile
+from mflib import debtfile, kept, layout, statefile
 
 _OLD = "- **0001·R1 — old**\n  - **Status:** open\n"
 _NEW = "- **0001·R2 — new**\n  - **Status:** open\n"
+
+
+def _folder(tree: Path) -> Path:
+    folder = layout.debt_dir(tree)
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
+def _old_file(primary: Path, text: str, name: str = "debt.md") -> Path:
+    (primary / ".minions").mkdir(exist_ok=True)
+    path = primary / ".minions" / name
+    path.write_text(text)
+    return path
 
 
 def test_debtfile_read(tmp_path: Path) -> None:
@@ -375,3 +388,237 @@ def test_debtfile_write(tmp_path: Path) -> None:
     finally:
         os.close(fd)
     assert (held / "debt.md").read_text() == "# Held\n"
+
+
+def test_a_folder_is_read_by_the_strict_rules(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert debtfile.folder_cards(tmp_path) == ({}, [])
+    folder = _folder(tmp_path)
+    (folder / "0001-R1.md").write_text(_OLD)
+    (folder / "0001-R2.md").write_text(_NEW)
+    (tmp_path / "target.md").write_text(_OLD)
+    (folder / "0002-R1.md").symlink_to(tmp_path / "target.md")
+    (folder / "0003-R1.md").write_bytes(b"- **0003\xb7R1 \xff")
+    (folder / "0004-R1.md").write_bytes(b"x" * (kept.BOUND + 1))
+    (folder / "0005-R1.md").mkdir()
+    found = debtfile.folder_cards(tmp_path)
+    assert found.cards == {"0001·R1": _OLD, "0001·R2": _NEW}
+    assert found.bad == [
+        ".factory/debt/0002-R1.md: it is a link",
+        ".factory/debt/0003-R1.md: it is not UTF-8",
+        f".factory/debt/0004-R1.md: it is over {kept.BOUND} bytes",
+        ".factory/debt/0005-R1.md: it is not a file",
+    ]
+    (folder / "0004-R1.md").write_bytes(b"x" * kept.BOUND)
+    assert "0004·R1" in debtfile.folder_cards(tmp_path).cards
+
+    def failing(fd: int) -> list[str]:
+        raise OSError(errno.EIO, "Input/output error")
+
+    monkeypatch.setattr(os, "listdir", failing)
+    with pytest.raises(debtfile.Unreadable) as unread:
+        debtfile.folder_cards(tmp_path)
+    assert unread.value.reason == ".factory/debt: Input/output error"
+
+
+def test_a_folder_that_cannot_be_opened_is_refused_by_its_part(tmp_path: Path) -> None:
+    (tmp_path / "elsewhere").mkdir()
+    (tmp_path / ".factory").symlink_to(tmp_path / "elsewhere")
+    with pytest.raises(debtfile.Unreadable) as outer:
+        debtfile.folder_cards(tmp_path)
+    assert outer.value.reason == ".factory: it is a link"
+    (tmp_path / ".factory").unlink()
+    (tmp_path / ".factory").mkdir()
+    (tmp_path / ".factory" / "debt").symlink_to(tmp_path / "elsewhere")
+    with pytest.raises(debtfile.Unreadable) as inner:
+        debtfile.folder_cards(tmp_path)
+    assert inner.value.reason == ".factory/debt: it is a link"
+    (tmp_path / ".factory" / "debt").unlink()
+    (tmp_path / ".factory" / "debt").write_text("")
+    with pytest.raises(debtfile.Unreadable) as file:
+        debtfile.folder_cards(tmp_path)
+    assert file.value.reason.startswith(".factory/debt: ")
+    nul = Path(f"{tmp_path}\x00x")
+    with pytest.raises(debtfile.Unreadable) as nulled:
+        debtfile.folder_cards(nul)
+    assert nulled.value.reason.startswith(".factory/debt: ")
+    assert "null" in nulled.value.reason
+
+
+def test_a_dot_name_is_passed_by_and_a_wrong_case_name_is_bad(tmp_path: Path) -> None:
+    folder = _folder(tmp_path)
+    (folder / ".DS_Store").write_bytes(b"\x00\xff")
+    (folder / "0001-R1.md").write_text(_OLD)
+    (folder / "0162-s3.md").write_text(_NEW)
+    (folder / "0162-S3.txt").write_text(_NEW)
+    (folder / "README.md").write_text("x")
+    found = debtfile.folder_cards(tmp_path)
+    assert list(found.cards) == ["0001·R1"]
+    assert found.bad == [
+        ".factory/debt/0162-S3.txt: it is not a card's name",
+        ".factory/debt/0162-s3.md: it is not a card's name",
+        ".factory/debt/README.md: it is not a card's name",
+    ]
+
+
+def test_the_old_file_is_read_strictly(tmp_path: Path) -> None:
+    assert debtfile.old_cards(tmp_path) == {}
+    body = f"# Debt\n\n## 0001-a\n\n{_OLD}{_NEW}"
+    old = _old_file(tmp_path, body)
+    assert debtfile.old_cards(tmp_path) == {"0001·R1": _OLD, "0001·R2": _NEW}
+    old.unlink()
+    _old_file(tmp_path, _OLD, "backlog.md")
+    assert debtfile.old_cards(tmp_path) == {"0001·R1": _OLD}
+    _old_file(tmp_path, _NEW)
+    with pytest.raises(debtfile.Unreadable) as both:
+        debtfile.old_cards(tmp_path)
+    assert both.value.reason == ".minions/debt.md and .minions/backlog.md both stand"
+    (tmp_path / ".minions" / "backlog.md").unlink()
+    debt = tmp_path / ".minions" / "debt.md"
+    debt.write_bytes(b"- **0001\xb7R1 \xff\n")
+    with pytest.raises(debtfile.Unreadable) as bad:
+        debtfile.old_cards(tmp_path)
+    assert bad.value.reason == ".minions/debt.md: it is not UTF-8"
+    debt.write_bytes(b"x" * (kept.REPOS_BOUND + 1))
+    with pytest.raises(debtfile.Unreadable) as big:
+        debtfile.old_cards(tmp_path)
+    assert big.value.reason == f".minions/debt.md: it is over {kept.REPOS_BOUND} bytes"
+    debt.write_bytes(b"x" * kept.REPOS_BOUND)
+    assert debtfile.old_cards(tmp_path) == {}
+    debt.unlink()
+    debt.symlink_to(tmp_path / "missing.md")
+    with pytest.raises(debtfile.Unreadable) as linked:
+        debtfile.old_cards(tmp_path)
+    assert linked.value.reason == ".minions/debt.md: it is a link"
+    debt.unlink()
+    debt.mkdir()
+    with pytest.raises(debtfile.Unreadable) as folder:
+        debtfile.old_cards(tmp_path)
+    assert folder.value.reason == ".minions/debt.md: it is not a file"
+    debt.rmdir()
+    nul = Path(f"{tmp_path}\x00x")
+    with pytest.raises(debtfile.Unreadable) as nulled:
+        debtfile.old_cards(nul)
+    assert nulled.value.reason.startswith(".minions/debt.md: ")
+    assert "null" in nulled.value.reason
+
+
+def test_the_old_file_as_a_pipe_is_refused_and_does_not_block(tmp_path: Path) -> None:
+    (tmp_path / ".minions").mkdir()
+    os.mkfifo(tmp_path / ".minions" / "debt.md")
+    said: list[str] = []
+
+    def piped() -> None:
+        try:
+            debtfile.old_cards(tmp_path)
+        except debtfile.Unreadable as unread:
+            said.append(unread.reason)
+
+    reader = threading.Thread(target=piped, daemon=True)
+    reader.start()
+    # A FIFO opened blocking waits for a writer: the join bounds a red run.
+    reader.join(10)
+    assert not reader.is_alive()
+    assert said == [".minions/debt.md: it is not a file"]
+
+
+def test_the_pool_is_the_union_by_id_the_folders_card_winning() -> None:
+    folder = {"0001·R1": "folder", "0002·S1": "only"}
+    old = {"0001·R1": "old", "0003·R1": "old only"}
+    assert debtfile.pool(folder, old) == {
+        "0001·R1": "folder",
+        "0002·S1": "only",
+        "0003·R1": "old only",
+    }
+    assert debtfile.pool({}, {}) == {}
+
+
+def test_a_changes_cards_are_those_of_its_number() -> None:
+    cards = {"0162·S3": "a", "0162·R1": "b", "0157·S2": "c", "01620·R1": "d"}
+    assert debtfile.change_cards(cards, "0162-todo") == {"0162·S3": "a", "0162·R1": "b"}
+    assert debtfile.change_cards(cards, "0162") == {"0162·S3": "a", "0162·R1": "b"}
+    assert debtfile.change_cards(cards, "0001-none") == {}
+
+
+def test_the_skip_set_keeps_a_taken_id_out_of_a_writers_old_file() -> None:
+    skip = debtfile.skip_set(["0001·R1"], ["0002·R1"], iter(["0003·R1"]))
+    assert skip == {"0001·R1", "0002·R1", "0003·R1"}
+    old = {ident: "old" for ident in ("0001·R1", "0002·R1", "0003·R1", "0004·R1")}
+    assert debtfile.pool({"0003·R1": "kept"}, old, skip) == {
+        "0003·R1": "kept",
+        "0004·R1": "old",
+    }
+    assert debtfile.pool({}, old) == old
+
+
+def test_a_card_is_written_once(tmp_path: Path) -> None:
+    assert debtfile.write_card(tmp_path, "0162·S3", "- **0162·S3 — é**\r\n") is True
+    card = layout.debt_dir(tmp_path) / "0162-S3.md"
+    assert card.read_bytes() == "- **0162·S3 — é**\r\n".encode()
+    assert debtfile.write_card(tmp_path, "0162·S3", "another\n") is False
+    assert card.read_bytes() == "- **0162·S3 — é**\r\n".encode()
+    card.unlink()
+    card.symlink_to(tmp_path / "target.md")
+    assert debtfile.write_card(tmp_path, "0162·S3", "x\n") is False
+    assert not (tmp_path / "target.md").exists()
+
+
+def test_a_card_that_cannot_be_written_names_its_file(tmp_path: Path) -> None:
+    with pytest.raises(debtfile.Unwritten) as lone:
+        debtfile.write_card(tmp_path, "0001·R1", "\ud800")
+    assert lone.value.reason.startswith(".factory/debt/0001-R1.md: ")
+    with pytest.raises(debtfile.Unwritten) as nul:
+        debtfile.write_card(tmp_path, "0001·R\x001", "x\n")
+    assert nul.value.reason.startswith(".factory/debt/0001-R\x001.md: ")
+    assert "null" in nul.value.reason
+    tree = tmp_path / "tree"
+    (tmp_path / "elsewhere").mkdir()
+    tree.mkdir()
+    (tree / ".factory").symlink_to(tmp_path / "elsewhere")
+    with pytest.raises(debtfile.Unwritten) as linked:
+        debtfile.write_card(tree, "0001·R1", "x\n")
+    assert linked.value.reason == ".factory: it is a link"
+    assert list((tmp_path / "elsewhere").iterdir()) == []
+
+
+def test_a_card_file_is_taken_out_by_its_id(tmp_path: Path) -> None:
+    assert debtfile.take_out(tmp_path, "0001·R1") is False
+    folder = _folder(tmp_path)
+    assert debtfile.take_out(tmp_path, "0001·R1") is False
+    (folder / "0001-R1.md").write_text(_OLD)
+    (folder / "0001-R2.md").write_text(_NEW)
+    assert debtfile.take_out(tmp_path, "0001·R1") is True
+    assert sorted(path.name for path in folder.iterdir()) == ["0001-R2.md"]
+    (folder / "0001-R1.md").mkdir()
+    (folder / "0001-R1.md" / "inner").write_text("x")
+    with pytest.raises(debtfile.Unwritten) as held:
+        debtfile.take_out(tmp_path, "0001·R1")
+    assert held.value.reason.startswith(".factory/debt/0001-R1.md: ")
+    (folder / "0001-R1.md" / "inner").unlink()
+    (folder / "0001-R1.md").rmdir()
+    (folder / "0001-R1.md").symlink_to(tmp_path / "target.md")
+    assert debtfile.take_out(tmp_path, "0001·R1") is True
+    assert (folder / "0001-R2.md").read_text() == _NEW
+    (tmp_path / ".factory").rename(tmp_path / "moved")
+    (tmp_path / ".factory").symlink_to(tmp_path / "moved")
+    with pytest.raises(debtfile.Unwritten) as linked:
+        debtfile.take_out(tmp_path, "0001·R2")
+    assert linked.value.reason == ".factory: it is a link"
+    assert (tmp_path / "moved" / "debt" / "0001-R2.md").exists()
+
+
+def test_the_copy_writes_the_missing_cards_once(tmp_path: Path) -> None:
+    folder = _folder(tmp_path)
+    (folder / "0001-R1.md").write_text("folder\n")
+    old = {"0001·R1": _OLD, "0001·R2": _NEW, "0001·R3": "skipped\n"}
+    assert debtfile.copy(tmp_path, old, {"0001·R3"}) == ["0001·R2"]
+    assert (folder / "0001-R1.md").read_text() == "folder\n"
+    assert (folder / "0001-R2.md").read_text() == _NEW
+    assert not (folder / "0001-R3.md").exists()
+    assert debtfile.copy(tmp_path, old, {"0001·R3"}) == []
+    assert debtfile.copy(tmp_path / "other", old, set()) == [
+        "0001·R1",
+        "0001·R2",
+        "0001·R3",
+    ]

@@ -1,6 +1,7 @@
-"""Write and parse the debt file: its read, cards, headings, lock and staged write.
+"""Write and parse the debt: its card folder, old file, pool, cards, lock and write.
 
-The callers find each path and word each halt. Why: 0139-debt design D2 and D3.
+The callers find each tree and word each halt. Why: 0139-debt design D2 and D3;
+0167-factory-folder design D4, D5 and D13.
 """
 
 import contextlib
@@ -10,11 +11,12 @@ import re
 import secrets
 import stat
 import time
-from collections.abc import Iterator
+from collections.abc import Collection, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
+from typing import NamedTuple
 
-from . import findings, statefile
+from . import findings, kept, layout, statefile
 
 # A card's title holds a qualified id. Why: 0139-debt design D4, D10.
 TITLE = re.compile(r"^- \*\*([0-9]+·[^\s*]+) — ", re.MULTILINE)
@@ -31,6 +33,9 @@ LINES = re.compile(r":\d+(?:-\d+)?$")
 LOCK_POLL = 5
 # The lock's entry that holds its holder's token.
 OWNER = "owner"
+# A card file's name, matched case-exactly. Why: 0167-factory-folder design D4.
+CARD_NAME = re.compile(r"[0-9]+-[A-Z]+[0-9]+\.md")
+_PHRASES = {errno.ELOOP: "it is a link", errno.EINVAL: "it is not a file"}
 
 
 class Unreadable(Exception):
@@ -42,8 +47,24 @@ class Unreadable(Exception):
         self.reason = reason
 
 
+class Unwritten(Exception):
+    """Say why a card's file cannot be written or taken out; the reason names it."""
+
+    def __init__(self, reason: str) -> None:
+        """Hold the reason."""
+        super().__init__(reason)
+        self.reason = reason
+
+
 class Held(Exception):
     """Say the lock is held past the wait given."""
+
+
+class Folder(NamedTuple):
+    """Hold a debt folder's cards by id, and its bad entries with their reasons."""
+
+    cards: dict[str, str]
+    bad: list[str]
 
 
 def read(path: Path) -> str:
@@ -317,3 +338,214 @@ def write(path: Path, text: str, folder: int | None = None) -> None:
     A failure raises `statefile.WriteFailed`.
     """
     statefile.write(path, text, refuse_link=True, folder=folder)
+
+
+def _why(error: OSError | ValueError, where: str) -> str:
+    """Return why `error` stopped a read or write at `where`, naming it.
+
+    e.g. a link at "a.md" → "a.md: it is a link"
+    """
+    if isinstance(error, ValueError):
+        return f"{where}: {error}"
+    return f"{where}: {_PHRASES.get(error.errno, str(error.strerror))}"
+
+
+def _part(error: OSError | ValueError) -> str:
+    """Return what a failed open of the folder names: its `.factory` part, else it."""
+    named = layout.FACTORY if getattr(error, "filename", None) == layout.FACTORY else ""
+    return named or layout.debt_rel()
+
+
+def _text(name: Path | str, folder: int | None, bound: int, where: str) -> str:
+    """Return a file's text, read through one descriptor and no link, strict UTF-8.
+
+    A link, a file that is no regular file, one over `bound` bytes or one not UTF-8
+    raises `Unreadable` naming `where`.
+    """
+    try:
+        data = statefile.read_bytes(name, folder=folder, limit=bound + 1)
+    except (OSError, ValueError) as error:
+        raise Unreadable(_why(error, where)) from error
+    if len(data) > bound:
+        raise Unreadable(f"{where}: it is over {bound} bytes")
+    try:
+        return data.decode()
+    except UnicodeDecodeError:
+        raise Unreadable(f"{where}: it is not UTF-8") from None
+
+
+def folder_cards(tree: Path) -> Folder:
+    """Return the cards of the tree's debt folder by id, and its bad entries.
+
+    A dot name is passed by; a bad name or card is an entry naming its path.
+    A missing folder holds none; an unopenable one raises `Unreadable`. Why: design D4.
+    """
+    where = layout.debt_rel()
+    try:
+        fd = statefile.open_folder(tree, layout.FACTORY, layout.DEBT)
+    except FileNotFoundError:
+        return Folder({}, [])
+    except (OSError, ValueError) as error:
+        raise Unreadable(_why(error, _part(error))) from error
+    cards: dict[str, str] = {}
+    bad: list[str] = []
+    try:
+        for name in sorted(os.listdir(fd)):
+            if name.startswith("."):
+                continue
+            path = f"{where}/{name}"
+            try:
+                if not CARD_NAME.fullmatch(name):
+                    raise Unreadable(f"{path}: it is not a card's name")
+                cards[layout.card_ident(name)] = _text(name, fd, kept.BOUND, path)
+            except Unreadable as unread:
+                bad.append(unread.reason)
+    except OSError as error:
+        raise Unreadable(_why(error, where)) from error
+    finally:
+        os.close(fd)
+    return Folder(cards, bad)
+
+
+def _stands(path: Path, where: str) -> bool:
+    """Return whether anything stands at `path`, a link not followed.
+
+    An error other than a missing name raises `Unreadable` naming `where`.
+    """
+    try:
+        os.lstat(path)
+    except FileNotFoundError:
+        return False
+    except (OSError, ValueError) as error:
+        raise Unreadable(_why(error, where)) from error
+    return True
+
+
+def _by_id(text: str) -> dict[str, str]:
+    """Return each card of `text` by its id, the first of an id winning."""
+    found: dict[str, str] = {}
+    for block in blocks(text):
+        found.setdefault(card_id(block), block)
+    return found
+
+
+def old_cards(primary: Path) -> dict[str, str]:
+    """Return the old file's cards by id: `debt.md`, else `backlog.md`, of `.minions`.
+
+    It is read as a card is, under `kept.REPOS_BOUND`; none standing holds no card.
+    A bad file, or both names standing, raises `Unreadable` naming it. Why: design D5.
+    """
+    names = {
+        path: str(path.relative_to(primary))
+        for path in (layout.debt_file(primary), layout.backlog_file(primary))
+    }
+    held = [path for path, where in names.items() if _stands(path, where)]
+    if len(held) == len(names):
+        raise Unreadable(f"{' and '.join(names.values())} both stand")
+    if not held:
+        return {}
+    return _by_id(_text(held[0], None, kept.REPOS_BOUND, names[held[0]]))
+
+
+def pool(
+    folder: Mapping[str, str],
+    old: Mapping[str, str],
+    skip: Collection[str] = frozenset(),
+) -> dict[str, str]:
+    """Return the cards of the folder and the old file by id, the folder's text winning.
+
+    A writer passes its skip set: the old file's card counts only for an id outside it.
+    """
+    return {
+        **{ident: text for ident, text in old.items() if ident not in skip},
+        **folder,
+    }
+
+
+def skip_set(
+    added: Iterable[str], deleted: Iterable[str], taken: Iterable[str]
+) -> frozenset[str]:
+    """Return a writer's skip set: the ids the old file must not bring back.
+
+    They are the ids the branch's history added under the folder, those the default
+    branch held and deleted, and those a record names as taken out.
+    """
+    return frozenset((*added, *deleted, *taken))
+
+
+def change_cards(cards: Mapping[str, str], change: str) -> dict[str, str]:
+    """Return the cards whose id's number, before the middle dot, is the change's.
+
+    e.g. {"0162·S3": …, "0157·S2": …}, "0162-todo" → {"0162·S3": …}
+    """
+    number = change.partition("-")[0]
+    return {i: t for i, t in cards.items() if i.partition("·")[0] == number}
+
+
+def write_card(tree: Path, ident: str, text: str) -> bool:
+    """Write the card `ident`'s file once, LF and UTF-8; a name that stands is left.
+
+    Return whether the file was written. A failure raises `Unwritten` naming the file.
+    """
+    name = layout.card_name(ident)
+    where = f"{layout.debt_rel()}/{name}"
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+    try:
+        data = text.encode()
+    except ValueError as error:
+        raise Unwritten(_why(error, where)) from error
+    try:
+        try:
+            fd = statefile.open_folder(tree, layout.FACTORY, layout.DEBT)
+        except FileNotFoundError:
+            fd = statefile.folder(tree, layout.FACTORY, layout.DEBT)
+    except (OSError, ValueError) as error:
+        raise Unwritten(_why(error, _part(error))) from error
+    try:
+        with os.fdopen(os.open(name, flags, 0o644, dir_fd=fd), "wb") as file:
+            file.write(data)
+    except FileExistsError:
+        return False
+    except (OSError, ValueError) as error:
+        raise Unwritten(_why(error, where)) from error
+    finally:
+        os.close(fd)
+    return True
+
+
+def take_out(tree: Path, ident: str) -> bool:
+    """Delete the card `ident`'s file by its name; return whether one stood.
+
+    A failure raises `Unwritten` naming the file.
+    """
+    name = layout.card_name(ident)
+    where = f"{layout.debt_rel()}/{name}"
+    try:
+        fd = statefile.open_folder(tree, layout.FACTORY, layout.DEBT)
+    except FileNotFoundError:
+        return False
+    except (OSError, ValueError) as error:
+        raise Unwritten(_why(error, _part(error))) from error
+    try:
+        os.unlink(name, dir_fd=fd)
+    except FileNotFoundError:
+        return False
+    except (OSError, ValueError) as error:
+        raise Unwritten(_why(error, where)) from error
+    finally:
+        os.close(fd)
+    return True
+
+
+def copy(tree: Path, old: Mapping[str, str], skip: Collection[str]) -> list[str]:
+    """Write the old file's cards no file of the tree holds and `skip` does not name.
+
+    Each is written once; return their ids in the old file's order.
+    Why: 0167-factory-folder design D13.
+    """
+    held = folder_cards(tree).cards
+    return [
+        ident
+        for ident, text in old.items()
+        if ident not in held and ident not in skip and write_card(tree, ident, text)
+    ]

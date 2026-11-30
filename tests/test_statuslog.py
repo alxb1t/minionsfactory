@@ -168,6 +168,37 @@ def test_names_lock_needs_the_run_folder(text: str, names: bool) -> None:
 @pytest.mark.parametrize(
     ("text", "names"),
     [
+        ("debt step — a card write failed", True),
+        ("debt step · unreadable — .factory/debt/0001-R1.md: it is a link", True),
+        ("10:00:00 · round 2 · halt — debt step — git commit exit 1", True),
+        ("10:00:00 · round 2 · halt — debt step · unreadable — x", True),
+        ("halt — waited for .minions/debt.lock", True),
+        ("10:00:00 · round 1 · halt — waited for .minions/backlog.lock", True),
+        ("halt — waited for debt.lock", False),
+        ("a debt step — x", False),
+        ("debt step", False),
+        ("10:00:00 · round 2 · halt — red before the debt step — x", False),
+    ],
+    ids=[
+        "detail",
+        "unreadable-detail",
+        "line",
+        "unreadable-line",
+        "debt-lock",
+        "backlog-lock-line",
+        "bare-lock",
+        "not-opening",
+        "no-dash",
+        "line-not-opening",
+    ],
+)
+def test_names_debt_reads_a_debt_step_and_the_old_lock(text: str, names: bool) -> None:
+    assert statuslog.names_debt(text) == names
+
+
+@pytest.mark.parametrize(
+    ("text", "names"),
+    [
         ("converge-conformance-r1 worker exit 1 · head abc1234", True),
         ("converge-fix-r2 worker exit -9", True),
         ("converge-fix-r1 timed out after 3600s; its group was killed", True),
@@ -236,8 +267,26 @@ def test_insert_puts_the_events_on_top_the_last_given_on_top() -> None:
             ["round 2 · start"],
             "the run ends on halt: open a ## Run for a new event",
         ),
+        (
+            "# t\n\n## Run 1 — d\n10:00:00 · round 1 · done — debt step — x\n",
+            ["round 2 · start"],
+            "the run ends on done: open a ## Run for a new event",
+        ),
+        (
+            "# t\n\n## Run 1 — d\n10:00:00 · round 1 · halt — red · debt step — x\n",
+            ["round 2 · start"],
+            "the run ends on halt: open a ## Run for a new event",
+        ),
     ],
-    ids=["no-heading", "done-first", "done-past-a-blank", "done-naming-lock", "halt"],
+    ids=[
+        "no-heading",
+        "done-first",
+        "done-past-a-blank",
+        "done-naming-lock",
+        "halt",
+        "done-naming-debt",
+        "halt-not-opening-debt",
+    ],
 )
 def test_insert_refuses(text: str, events: list[str], reason: str) -> None:
     with pytest.raises(statuslog.Refused) as refused:
@@ -250,9 +299,11 @@ def test_insert_refuses(text: str, events: list[str], reason: str) -> None:
     "top",
     [
         "10:00:00 · round 1 · halt — waited for .minions/debt.lock",
+        "10:00:00 · round 1 · halt — debt step — a card write failed",
+        "10:00:00 · round 1 · halt — debt step · unreadable — a bad entry",
         "10:00:00 · round 1 · predone — x",
     ],
-    ids=["halt-naming-lock", "predone"],
+    ids=["halt-naming-lock", "halt-of-the-debt-step", "halt-unreadable", "predone"],
 )
 def test_insert_takes_an_event_over_a_top_that_ends_no_run(top: str) -> None:
     _, written = statuslog.insert(

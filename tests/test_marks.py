@@ -444,6 +444,122 @@ def test_write_refuses_a_folder_at_the_mark(tmp_path: Path) -> None:
         marks.write(tmp_path, _CHANGE, marks.INTEGRATE_MD, "new\n")
 
 
+def _record(primary: Path, text: str, change: str = _CHANGE) -> None:
+    """Plant the change's `debt.record`."""
+    folder = layout.change_dir(primary, change)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / marks.DEBT_RECORD).write_text(text)
+
+
+_PARENT, _TREE, _COMMIT_SHA = "b" * 40, "c" * 40, "d" * 40
+
+
+def test_the_record_names_a_commit_by_its_sha_or_by_its_parent_and_tree(
+    tmp_path: Path,
+) -> None:
+    assert marks.DEBT_RECORD == "debt.record"
+    marks.append(
+        tmp_path,
+        _CHANGE,
+        marks.DEBT_RECORD,
+        marks.record_commit("converge", _PARENT, _TREE, ["0001·R1", "0001·R2"], []),
+    )
+    text = marks.record(tmp_path)
+    assert text == (
+        f"commit converge parent {_PARENT} tree {_TREE} wrote 0001·R1,0001·R2 took -\n"
+    )
+    assert marks.scripts_commit(text, _SHA, _PARENT, _TREE)
+    assert not marks.scripts_commit(text, _SHA, _PARENT, "e" * 40)
+    assert not marks.scripts_commit(text, _SHA, "e" * 40, _TREE)
+    marks.append(tmp_path, _CHANGE, marks.DEBT_RECORD, marks.record_sha(_COMMIT_SHA))
+    text = marks.record(tmp_path)
+    assert marks.scripts_commit(text, _COMMIT_SHA, "e" * 40, "f" * 40)
+    assert marks.commits(text) == [
+        marks.Commit(
+            "converge", _PARENT, _TREE, ("0001·R1", "0001·R2"), (), _COMMIT_SHA
+        )
+    ]
+
+
+def test_a_record_that_cannot_be_read_names_no_commit(tmp_path: Path) -> None:
+    assert marks.record(tmp_path) == ""
+    line = marks.record_commit("release", _PARENT, _TREE, [], ["0001·R1"])
+    _plant(tmp_path, marks.DEBT_RECORD, "link", line)
+    assert marks.record(tmp_path) == ""
+    assert not marks.scripts_commit(marks.record(tmp_path), _COMMIT_SHA, _PARENT, _TREE)
+    (layout.change_dir(tmp_path, _CHANGE) / marks.DEBT_RECORD).unlink()
+    _plant(tmp_path, marks.DEBT_RECORD, "binary", line)
+    assert marks.record(tmp_path) == ""
+    (layout.change_dir(tmp_path, _CHANGE) / marks.DEBT_RECORD).unlink()
+    _plant(tmp_path, marks.DEBT_RECORD, "file", line)
+    assert marks.record(tmp_path) == line
+
+
+def test_every_change_folders_record_counts(tmp_path: Path) -> None:
+    one = marks.record_commit("converge", _PARENT, _TREE, ["0001·R1"], [])
+    two = marks.record_commit("release", _TREE, _COMMIT_SHA, [], ["0002·R1"])
+    _record(tmp_path, one, "0001-a")
+    _record(tmp_path, two.rstrip("\n"), "0002-b")
+    (layout.run_dir(tmp_path) / layout.CHANGES / "0003-file").write_text(one)
+    text = marks.record(tmp_path)
+    assert [entry.script for entry in marks.commits(text)] == ["converge", "release"]
+
+
+def test_a_commit_line_is_read_whole_and_a_sha_line_closes_the_last_open_one() -> None:
+    first = marks.record_commit("converge", _PARENT, _TREE, [], [])
+    other = marks.record_commit("release", _TREE, _PARENT, [], ["0001·R1"])
+    text = (
+        f"stray\n{first}sha {_COMMIT_SHA}\nsha {_SHA}\n"
+        f"{other}commit x parent short tree {_TREE} wrote - took -\n"
+        f"sha {'0' * 39}\n  {first}"
+    )
+    assert marks.commits(text) == [
+        marks.Commit("converge", _PARENT, _TREE, (), (), _COMMIT_SHA),
+        marks.Commit("release", _TREE, _PARENT, (), ("0001·R1",), None),
+    ]
+    assert marks.commits(f"sha {_SHA}\n") == []
+
+
+def test_taken_out_counts_a_landed_commit_and_a_cleared_line() -> None:
+    landed = marks.record_commit("release", _PARENT, _TREE, [], ["0001·R1"])
+    open_ = marks.record_commit("release", _TREE, _PARENT, [], ["0002·R1"])
+    cleared = marks.record_cleared("converge", ["0003·R1", "0003·R2"])
+    text = f"{landed}{marks.record_sha(_SHA)}{open_}{cleared}"
+    assert cleared == "cleared converge 0003·R1,0003·R2\n"
+    assert marks.taken_out(text, set()) == {"0001·R1", "0003·R1", "0003·R2"}
+    assert marks.taken_out(text, {(_TREE, _PARENT)}) == {
+        "0001·R1",
+        "0002·R1",
+        "0003·R1",
+        "0003·R2",
+    }
+    assert marks.taken_out("", set()) == set()
+    assert marks.record_cleared("converge", []) == "cleared converge -\n"
+
+
+def test_append_adds_a_line_and_refuses_a_link(tmp_path: Path) -> None:
+    marks.append(tmp_path, _CHANGE, marks.DEBT_RECORD, "one\n")
+    marks.append(tmp_path, _CHANGE, marks.DEBT_RECORD, "two\n")
+    path = layout.change_dir(tmp_path, _CHANGE) / marks.DEBT_RECORD
+    assert path.read_text() == "one\ntwo\n"
+    path.unlink()
+    _plant(tmp_path, marks.DEBT_RECORD, "link", "old\n")
+    with pytest.raises(marks.Unwritten, match=r"^debt\.record cannot be written: "):
+        marks.append(tmp_path, _CHANGE, marks.DEBT_RECORD, "new\n")
+    assert (tmp_path / f".other-{marks.DEBT_RECORD}").read_text() == "old\n"
+    path.unlink()
+    _plant(tmp_path, marks.DEBT_RECORD, "hard", "old\n")
+    with pytest.raises(marks.Unwritten):
+        marks.append(tmp_path, _CHANGE, marks.DEBT_RECORD, "new\n")
+    other = tmp_path / "other"
+    other.mkdir()
+    changes = layout.run_dir(tmp_path) / layout.CHANGES
+    (changes / "0009-linked").symlink_to(other)
+    with pytest.raises(marks.Unwritten):
+        marks.append(tmp_path, "0009-linked", marks.DEBT_RECORD, "x\n")
+    assert list(other.iterdir()) == []
+
+
 def test_remove_unlinks_by_name(tmp_path: Path) -> None:
     marks.remove(tmp_path, _CHANGE, marks.GATE_RED)
     path = _plant(tmp_path, marks.GATE_RED, "link", "x")

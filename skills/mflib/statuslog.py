@@ -26,6 +26,7 @@ NAMES = (
     *("pickup", "catch-up", "by rule", "debt", "halt", "done"),
 )
 ENDS = ("done", "halt")
+DEBT_STEP = ("debt step —", "debt step · unreadable —")
 FALLBACK = "fallback: codex usage limit"
 FAILED = "fallback: codex failed"
 _NUMBER = re.compile(r"## Run ([0-9]{1,18})(?![0-9])")
@@ -344,6 +345,19 @@ def names_lock(text: str) -> bool:
     return any(str(lock) in text for lock in locks)
 
 
+def names_debt(text: str) -> bool:
+    """Return whether a halt is converge's debt step, or names an old lock's path.
+
+    The detail of an event line, or `text` itself, opens a `DEBT_STEP` lead.
+    e.g. "debt step · unreadable — a.md: it is a link" → True. Why: design D15.
+    """
+    event = parse_event(text)
+    detail = event.detail if event else text
+    return detail.startswith(DEBT_STEP) or any(
+        lock in text for lock in layout.OLD_LOCKS
+    )
+
+
 def names_worker(text: str) -> bool:
     """Return whether a halt names a worker's exit or timeout.
 
@@ -379,7 +393,8 @@ def insert(
     if ended := next((e for e in map(ends, written[:-1]) if e), None):
         raise Refused(f"{ended} goes last in a call")
     top = next(iter(block.lines), "")
-    if (ended := ends(top)) and not (ended == "halt" and names_lock(top)):
+    resumable = names_lock(top) or names_debt(top)
+    if (ended := ends(top)) and not (ended == "halt" and resumable):
         raise Refused(f"the run ends on {ended}: open a {HEADING} for a new event")
     return [*lines[: at + 1], *reversed(written), *lines[at + 1 :]], written
 

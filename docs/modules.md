@@ -62,9 +62,10 @@ name `integrate.py`, `"run integrate.py"` names nothing. The `names` cell lists 
 | `skills/mf-ui/scripts/viewer.py` | reader | conduct.py, converge.py, findings.py, kept.py, layout.py, platform.py, queue.py, runlog.py, statefile.py, statuslog.py |
 | `skills/mflib/__init__.py` | home | — |
 | `skills/mflib/claim.py` | home | layout.py, statefile.py |
-| `skills/mflib/debtfile.py` | home | findings.py, statefile.py |
+| `skills/mflib/debtfile.py` | home | findings.py, kept.py, layout.py, statefile.py |
 | `skills/mflib/eras.py` | home | layout.py, statuslog.py |
 | `skills/mflib/findings.py` | home | layout.py, statefile.py |
+| `skills/mflib/judged.py` | home | layout.py, marks.py |
 | `skills/mflib/kept.py` | home | layout.py, statefile.py |
 | `skills/mflib/layout.py` | home | — |
 | `skills/mflib/marks.py` | home | layout.py, statefile.py |
