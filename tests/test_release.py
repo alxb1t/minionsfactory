@@ -1333,18 +1333,172 @@ def _paying(repo: Repo, front: str, debt: str | None = DEBT) -> None:
         (repo.root / ".minions" / "debt.md").write_text(debt)
 
 
+FOLDER_OF_CARDS = ".factory/debt"
+CARD_FILE = "- **{id} — held**\n  - **Status:** open\n"
+
+
+def _record_head(repo: Repo, wrote: list[str], took: list[str]) -> None:
+    """Record `HEAD` in the change's `debt.record`, as a script's commit."""
+    marks = repo.ns.mflib.marks
+    parent = repo.git("rev-parse", "HEAD~1").strip()
+    tree = repo.git("rev-parse", "HEAD^{tree}").strip()
+    line = marks.record_commit("converge", parent, tree, wrote, took)
+    marks.append(repo.root, CHANGE, marks.DEBT_RECORD, line)
+
+
+def _card_commit(repo: Repo, *names: str, link: bool = False) -> None:
+    """Commit card files as converge's debt step does, and record the commit."""
+    ident = repo.ns.mflib.layout.card_ident
+    for name in names:
+        path = repo.root / FOLDER_OF_CARDS / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if link:
+            path.symlink_to(repo.root / "CHANGELOG.md")
+        else:
+            path.write_text(CARD_FILE.format(id=ident(name)))
+    repo.commit("chore: file the debt cards")
+    _record_head(repo, [ident(name) for name in names], [])
+
+
+@pytest.mark.slow
+def test_the_release_at_converges_recorded_card_commit_passes_its_converge_check(
+    repo: Repo,
+) -> None:
+    _card_commit(repo, "0000-R1.md")
+    code, lines = repo.pre()
+    assert (code, lines[-1]) == (0, "release: tag — v0.2.0")
+    assert f"release: ok — head · {repo.head[:8]}" in lines
+
+
+@pytest.mark.slow
+def test_mark_still_halts_when_head_moved_past_pres_head(repo: Repo) -> None:
+    repo.ready()
+    _card_commit(repo, "0000-R1.md")
+    code, lines = repo.finish()
+    assert code == 1
+    assert lines[-1].startswith("release: halt — release.pre: head ")
+    assert lines[-1].endswith(
+        f"is not HEAD {repo.head[:8]} — run release.py pre {CHANGE}"
+    )
+
+
+@pytest.mark.slow
+def test_pre_halts_on_a_foreign_commit_to_the_folder(repo: Repo) -> None:
+    repo.put(f"{FOLDER_OF_CARDS}/0000-R1.md", CARD_FILE.format(id="0000·R1"))
+    repo.settle()
+    code, lines = repo.pre()
+    path = f"{FOLDER_OF_CARDS}/0000-R1.md"
+    assert code == 1
+    assert lines[-1].startswith(
+        f"release: halt — commit {repo.head} changes {path}, and no script made it"
+    )
+    assert not (repo.run_folder / "release.pre").exists()
+
+
+@pytest.mark.parametrize(
+    "path", [f"{FOLDER_OF_CARDS}/0000-R1.md", ".FACTORY/note.md", ".factory"]
+)
+def test_workers_refuses_an_uncommitted_path_under_the_folder(
+    repo: Repo, path: str
+) -> None:
+    repo.put(path, "x\n")
+    with pytest.raises(repo.ns.Stop) as stop:
+        repo.ns._workers(repo.ns.Git(repo.root))
+    assert (stop.value.code, str(stop.value)) == (
+        1,
+        f"release: halt — paths: {path} is uncommitted, and only the scripts write it",
+    )
+
+
 @pytest.mark.parametrize("key", ["debt", "backlog"])
 @pytest.mark.slow
 def test_finish_clears_the_paid_cards(repo: Repo, key: str) -> None:
     _paying(repo, f"{key}: [0000·R1, 0000·R1]\n")
     repo.ready()
+    start = repo.head
     code, lines = repo.finish()
     assert (code, lines[-1]) == (0, DONE)
     assert "release: ok — debt: 0000·R1 cleared" in lines
-    assert (repo.root / ".minions" / "debt.md").read_text() == (
-        "# Debt\n\n## 0000-other\n\n- **0000·R2 — kept**\n  - **Status:** open\n"
+    assert "release: ok — debt: 0000·R2 copied" in lines
+    held = repo.git("ls-tree", "-r", "--name-only", "HEAD", FOLDER_OF_CARDS)
+    assert held.split() == [f"{FOLDER_OF_CARDS}/0000-R2.md"]
+    assert (repo.root / ".minions" / "debt.md").read_text() == DEBT
+    tree = repo.git("rev-parse", "HEAD^{tree}").strip()
+    assert (repo.run_folder / "debt.record").read_text() == (
+        f"commit release parent {start} tree {tree} wrote 0000·R2 took 0000·R1\n"
+        f"sha {repo.head}\n"
     )
-    assert not (repo.root / ".minions" / "debt.lock").exists()
+
+
+@pytest.mark.slow
+def test_finish_pays_the_card_files_in_the_release_commit(repo: Repo) -> None:
+    _paying(repo, "debt: [0000·R1]\n", None)
+    _card_commit(repo, "0000-R1.md", "0000-R2.md")
+    repo.ready()
+    code, lines = repo.finish()
+    assert (code, lines[-1]) == (0, DONE)
+    assert "release: ok — debt: 0000·R1 cleared" in lines
+    assert f"{FOLDER_OF_CARDS}/0000-R1.md" in _shown(repo)
+    held = repo.git("ls-tree", "-r", "--name-only", "HEAD", FOLDER_OF_CARDS)
+    assert held.split() == [f"{FOLDER_OF_CARDS}/0000-R2.md"]
+    assert "wrote - took 0000·R1\n" in (repo.run_folder / "debt.record").read_text()
+
+
+@pytest.mark.slow
+def test_finish_pays_a_card_the_default_branch_no_longer_holds(repo: Repo) -> None:
+    _card_commit(repo, "0000-R3.md")
+    path = f"{FOLDER_OF_CARDS}/0000-R3.md"
+    repo.git("switch", "-q", "main")
+    repo.put(path, CARD_FILE.format(id="0000·R3"))
+    repo.commit("main holds the card")
+    repo.git("rm", "-q", path)
+    repo.commit("main pays the card")
+    repo.git("switch", "-q", CHANGE)
+    repo.git("merge", "-q", "-m", "chore(integrate): merge main", "main")
+    repo.judge("conformance")
+    repo.judge("adversarial")
+    repo.ready()
+    code, lines = repo.finish()
+    assert (code, lines[-1]) == (0, DONE)
+    assert "release: ok — debt: 0000·R3 dropped — main no longer holds it" in lines
+    assert path in _shown(repo)
+    assert repo.git("ls-tree", "-r", "--name-only", "HEAD", FOLDER_OF_CARDS) == ""
+
+
+@pytest.mark.slow
+def test_a_paid_card_whose_file_is_a_link_halts(repo: Repo) -> None:
+    _paying(repo, "debt: [0000·R1]\n", None)
+    _card_commit(repo, "0000-R1.md", link=True)
+    repo.ready()
+    head = repo.head
+    code, lines = repo.finish()
+    said = f"release: halt — debt: {FOLDER_OF_CARDS}/0000-R1.md: it is a link"
+    assert (code, lines[-1]) == (1, said)
+    _untouched(repo, head)
+
+
+@pytest.mark.slow
+def test_a_release_that_died_after_the_copy_resumes_with_a_clean_tree(
+    repo: Repo, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _paying(repo, "debt: [0000·R1]\n")
+    real = repo.ns._cards
+
+    def dies(*args: object, **kwargs: object) -> object:
+        real(*args, **kwargs)
+        raise Died("_cards")
+
+    monkeypatch.setattr(repo.ns, "_cards", dies)
+    with pytest.raises(Died):
+        _conducted(repo)
+    assert (repo.root / FOLDER_OF_CARDS / "0000-R2.md").is_file()
+    monkeypatch.setattr(repo.ns, "_cards", real)
+    assert _conducted(repo)[1][-1] == DONE
+    assert repo.git("status", "--porcelain") == ""
+    held = repo.git("ls-tree", "-r", "--name-only", "HEAD", FOLDER_OF_CARDS)
+    assert held.split() == [f"{FOLDER_OF_CARDS}/0000-R2.md"]
+    for saved in repo.run_folder.glob("*discarded*"):
+        assert FOLDER_OF_CARDS not in saved.read_text()
 
 
 @pytest.mark.slow
@@ -1369,20 +1523,15 @@ def test_finish_records_debt_none(repo: Repo, front: str) -> None:
 
 @pytest.mark.slow
 def test_finish_halts_on_an_old_backlog_file(repo: Repo) -> None:
-    _paying(repo, "debt: [0000·R1]\n", None)
+    _paying(repo, "debt: [0000·R1]\n")
     (repo.root / ".minions" / "backlog.md").write_text(DEBT)
     repo.ready()
     code, lines = repo.finish()
     assert (code, lines[-1]) == (
         1,
-        "release: halt — .minions/backlog.md is the old debt file: /mf-ship moves it",
+        "release: halt — debt: .minions/debt.md and .minions/backlog.md both stand",
     )
-    assert repo.git("cat-file", "-t", "v0.2.0").strip() == "tag"
-
-
-def _held(repo: Repo) -> None:
-    (repo.root / ".minions" / "debt.lock").mkdir()
-    repo.swap("DEBT_WAIT", 0)
+    assert repo.git("tag", "--list", "v0.2.0") == ""
 
 
 def _linked_debt(repo: Repo) -> None:
@@ -1393,20 +1542,19 @@ def _linked_debt(repo: Repo) -> None:
 @pytest.mark.parametrize(
     ("change", "want", "said"),
     [
-        (_held, 1, "release: halt — .minions/debt.lock held for 0 minutes"),
         (
             _linked_debt,
             1,
-            "release: halt — .minions/debt.md cannot be read: it is a link",
+            "release: halt — debt: .minions/debt.md: it is a link",
         ),
         (
             "write",
             2,
-            "release: cannot run — .minions/debt.md could not be written:"
+            f"release: cannot run — debt: {FOLDER_OF_CARDS}/0000-R2.md:"
             " Permission denied",
         ),
     ],
-    ids=["held", "link", "write-fails"],
+    ids=["link", "write-fails"],
 )
 @pytest.mark.slow
 def test_finish_halts_when_the_debt_cannot_be_cleared(
@@ -1420,12 +1568,11 @@ def test_finish_halts_when_the_debt_cannot_be_cleared(
     repo.ready()
     if isinstance(change, str):
         debtfile = repo.ns.mflib.debtfile
-        failed = repo.ns.mflib.statefile.WriteFailed
 
         def refuse(*_: object, **__: object) -> None:
-            raise failed("create", OSError(13, "Permission denied"))
+            raise debtfile.Unwritten(f"{FOLDER_OF_CARDS}/0000-R2.md: Permission denied")
 
-        monkeypatch.setattr(debtfile, "write", refuse)
+        monkeypatch.setattr(debtfile, "write_card", refuse)
     else:
         change(repo)
     code, lines = repo.finish()
@@ -1533,7 +1680,8 @@ _STEPS = (
     "_gate",
     "_committed",
     "_tag_at",
-    "_debt",
+    "_cards",
+    "_sealed",
 )
 
 
@@ -1561,9 +1709,12 @@ def test_a_second_finish_after_a_death_at_each_step_ends_the_same(
     repo.git("reset", "-q", "--hard", start)
     (repo.root / ".minions" / "debt.md").write_text(DEBT)
     (repo.run_folder / "release.pre").unlink()
+    (repo.run_folder / "debt.record").unlink()
     real = getattr(repo.ns, step)
 
     def dies(*args: object, **kwargs: object) -> object:
+        if step == "_sealed":
+            raise Died(step)
         done = real(*args, **kwargs)
         if step != "_gate" or kwargs.get("fresh"):
             raise Died(step)
@@ -1622,9 +1773,27 @@ def test_finish_at_a_release_commit_halts_on_a_dirty_tree(repo: Repo) -> None:
 
 
 def _forged(repo: Repo, path: str, subject: str = "chore(release): v0.2.0") -> None:
-    """Commit `path` under a release subject, on top of `HEAD`."""
+    """Commit `path` under a release subject, on top of `HEAD`, as the scripts'."""
     repo.put(path, "x = 1\n")
     repo.commit(subject)
+    _record_head(repo, [], [])
+
+
+@pytest.mark.slow
+def test_a_worker_made_release_commit_is_no_release_commit_the_scripts_made(
+    repo: Repo,
+) -> None:
+    repo.ready()
+    parent = repo.head
+    repo.put("README.md", "# readme\n")
+    repo.commit("chore(release): v0.2.0")
+    said = (
+        f"release: halt — release commit: {repo.head[:8]} is none the scripts made"
+        f" — a person resets it by hand to release.pre's {parent[:8]}"
+    )
+    assert repo.finish()[1][-1] == said
+    assert repo.pre()[1][-1] == said
+    assert repo.git("tag", "--list", "v0.2.0") == ""
 
 
 @pytest.mark.slow
@@ -2026,4 +2195,72 @@ def test_merge_halts_when_the_merged_tree_differs(
     assert (code, lines[-1]) == (
         1,
         f"release: halt — merge: main's tree is not {CHANGE}'s",
+    )
+
+
+OLD_FILE = ".minions/debt.md"
+
+
+@pytest.mark.slow
+def test_merge_takes_the_old_file_out_when_every_card_is_accounted_for(
+    repo: Repo, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _paying(repo, "debt: [0000·R1]\n")
+    _cut_release(repo)
+    _linked(repo, monkeypatch)
+    code, lines = _merge(repo, "--run")
+    assert (code, lines[-1]) == (0, MERGED)
+    assert f"release: ok — old debt file · {OLD_FILE} taken out" in lines
+    assert not (repo.root / OLD_FILE).exists()
+
+
+@pytest.mark.parametrize(
+    ("change", "kept"),
+    [
+        (
+            lambda r: (r.root / OLD_FILE).write_text(
+                DEBT + CARD_FILE.format(id="0000·R7")
+            ),
+            "0000·R7 on no card file, taken out by no record",
+        ),
+        (
+            lambda r: (r.root / ".minions" / "backlog.md").write_text(DEBT),
+            ".minions/debt.md and .minions/backlog.md both stand",
+        ),
+    ],
+    ids=["an-unaccounted-card", "a-bad-old-file"],
+)
+@pytest.mark.slow
+def test_merge_keeps_the_old_file_and_names_an_unaccounted_card(
+    repo: Repo,
+    monkeypatch: pytest.MonkeyPatch,
+    change: Callable[[Repo], object],
+    kept: str,
+) -> None:
+    _paying(repo, "debt: [0000·R1]\n")
+    _cut_release(repo)
+    change(repo)
+    _linked(repo, monkeypatch)
+    code, lines = _merge(repo, "--run")
+    assert (code, lines[-1]) == (0, MERGED)
+    assert f"release: ok — old debt file · kept — {kept}" in lines
+    assert (repo.root / OLD_FILE).is_file()
+
+
+@pytest.mark.slow
+def test_merge_cannot_run_when_the_old_file_cannot_be_removed(
+    repo: Repo, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _paying(repo, "debt: [0000·R1]\n")
+    _cut_release(repo)
+    _linked(repo, monkeypatch)
+
+    def refuse(self: Path, *_: object, **__: object) -> None:
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(Path, "unlink", refuse)
+    code, lines = _merge(repo, "--run")
+    assert (code, lines[-1]) == (
+        2,
+        f"release: cannot run — {OLD_FILE} cannot be removed: Permission denied",
     )

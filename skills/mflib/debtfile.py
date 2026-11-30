@@ -63,20 +63,6 @@ class Folder(NamedTuple):
     bad: list[str]
 
 
-def read(path: Path) -> str:
-    """Return the debt's text, "" when missing, a bad byte replaced.
-
-    A link, a folder or a pipe raises `Unreadable`.
-    """
-    try:
-        return statefile.read(path)
-    except FileNotFoundError:
-        return ""
-    except OSError as error:
-        link = error.errno == errno.ELOOP
-        raise Unreadable("it is a link" if link else str(error.strerror)) from error
-
-
 def ids(text: str) -> list[str]:
     """Return each title's id.
 
@@ -133,40 +119,6 @@ def matched(block: str, changed: set[str]) -> bool:
 def page(found: list[str]) -> str:
     """Return the cards file: its heading, a blank line, then the cards or `None.`."""
     return f"{HEADING}\n\n{''.join(found) or 'None.\n'}"
-
-
-def _section_end(lines: list[str], at: int) -> int:
-    """Return the index of the first `## ` heading at or past `at`, else the end."""
-    return next(
-        (i for i in range(at, len(lines)) if lines[i].startswith("## ")), len(lines)
-    )
-
-
-def unfiled(text: str, ident: str) -> str:
-    """Return the debt without the card `ident`, and its heading when left empty.
-
-    The card's extent is `findings.cards`'s, blanks inside it included.
-    """
-    lines = text.splitlines(keepends=True)
-    start = next(
-        i for i, line in enumerate(lines) if line.startswith(f"- **{ident} — ")
-    )
-    card = next(c for c in findings.cards(text, "") if c.id == ident)
-    del lines[start : start + len(card.lines)]
-    tops = [i for i in range(start) if lines[i].startswith("## ")]
-    if tops and not "".join(lines[tops[-1] + 1 : _section_end(lines, start)]).strip():
-        del lines[tops[-1] : _section_end(lines, start)]
-    return "".join(lines)
-
-
-def clear(text: str, ids: list[str]) -> str:
-    """Return the debt without each card of `ids`, in order; an unknown id raises.
-
-    Why: 0139-debt design D12.
-    """
-    for ident in ids:
-        text = unfiled(text, ident)
-    return text
 
 
 def spoiled(

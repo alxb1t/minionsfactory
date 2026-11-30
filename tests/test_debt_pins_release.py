@@ -1,11 +1,10 @@
-"""Cases for region C: the release's `_derived`, `_workers` and `_debt`, at 3ddacfdd.
+"""Cases for region C: the release's `_derived`, `_workers` and the debt of `finish`.
 
-Each test records what a caller sees today. The shapes of a bad debt file judge nothing.
-A test marked `# turns: <decision>` pins the one-file form (`.minions/debt.md`, lock).
+Each test records what a caller sees. The shapes of a bad old file judge nothing.
+A test marked `# turns: <decision>` pins what the move to the card folder changed.
 """
 
 import os
-import shutil
 import signal
 import subprocess
 import sys
@@ -13,17 +12,18 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from test_release import CHANGE, Repo, repo  # noqa: F401  (the fixture)
+from test_release import CHANGE, FOLDER, Repo, repo  # noqa: F401  (the fixture)
 
 _CARDS = (
     "# Debt\n\n## 0000-old\n\n- **0000·R1 — paid**\n  - **Status:** open\n\n"
     "## 0000-other\n\n- **0000·R2 — kept**\n  - **Status:** open\n"
 )
+_START = "pins-start"
 
 
 @pytest.fixture(autouse=True)
 def _no_hang() -> Iterator[None]:
-    """Fail a test that runs past 20 s, as a wait on a lock would."""
+    """Fail a test that runs past 20 s, as a read of a pipe would."""
 
     def fire(signum: int, frame: object) -> None:
         raise TimeoutError("hung")
@@ -41,18 +41,42 @@ def _debt_path(repo: Repo) -> Path:  # noqa: F811
     return repo.root / ".minions" / "debt.md"
 
 
-def _pay(repo: Repo, ids: str = "[0000·R1]") -> tuple[int, str, list[str]]:  # noqa: F811
-    """Run `_debt` for a proposal's `debt:`.
+def _start(repo: Repo, ids: str | None, key: str) -> None:  # noqa: F811
+    """Start the release again at the commit before the proposal, then run `pre`."""
+    if _START in repo.git("tag", "--list").split():
+        repo.git("reset", "-q", "--hard", _START)
+        if "v0.2.0" in repo.git("tag", "--list").split():
+            repo.git("tag", "-d", "v0.2.0")
+        for name in ("release.pre", "debt.record"):
+            (repo.run_folder / name).unlink(missing_ok=True)
+    else:
+        repo.git("tag", _START)
+    line = "" if ids is None else f"{key}: {ids}\n"
+    repo.put(f"{FOLDER}/proposal.md", f"---\nbump: minor\n{line}---\n\n# todo\n")
+    repo.git("add", "-A")
+    repo.git("commit", "-q", "--allow-empty", "-m", "work")
+    repo.judge("conformance")
+    repo.judge("adversarial")
+    repo.ready()
 
-    Return the exit code (0 none), the stop line and the ok lines.
+
+def _pay(
+    repo: Repo,  # noqa: F811
+    ids: str | None = "[0000·R1]",
+    key: str = "debt",
+) -> tuple[int, str, list[str]]:
+    """Run `finish` for a proposal's `debt:`; a second call starts the release again.
+
+    Return the exit code, the line of a halt ("" for none) and the debt lines.
     """
-    out: list[str] = []
-    repo.ns._ok = out.append  # ty: ignore[unresolved-attribute]
-    try:
-        repo.ns._debt(repo.root, {"debt": ids})
-    except repo.ns.Stop as stop:
-        return stop.code, str(stop), out
-    return 0, "", out
+    _start(repo, ids, key)
+    code, lines = repo.finish()
+    out = [
+        line.removeprefix("release: ok — ")
+        for line in lines
+        if line.startswith("release: ok — debt: ")
+    ]
+    return code, lines[-1] if code else "", out
 
 
 # --- _derived -----------------------------------------------------------------------
@@ -153,20 +177,19 @@ def test_workers_a_copy_halts_like_a_rename(repo: Repo) -> None:  # noqa: F811
     )
 
 
-# --- _debt --------------------------------------------------------------------------
+# --- the debt of `finish` -----------------------------------------------------------
 
 
+@pytest.mark.slow
 def test_debt_no_key_is_none(repo: Repo) -> None:  # noqa: F811
     # No `debt:` and no `backlog:` key, an empty value and `[]` all read as none
     # [269 271-273].
-    out: list[str] = []
-    repo.ns._ok = out.append  # ty: ignore[unresolved-attribute]
-    for keys in ({}, {"debt": ""}, {"debt": "[]"}, {"backlog": "[]"}):
-        repo.ns._debt(repo.root, keys)
-    assert out == ["debt: none"] * 4
+    for ids, key in ((None, "debt"), ("", "debt"), ("[]", "debt"), ("[]", "backlog")):
+        assert _pay(repo, ids, key) == (0, "", ["debt: none"])
     assert not _debt_path(repo).exists()
 
 
+@pytest.mark.slow
 def test_debt_a_missing_file_is_not_written_for_an_unknown_card(repo: Repo) -> None:  # noqa: F811
     # Nothing paid → nothing written: a missing debt file stays missing [305].
     code, _line, out = _pay(repo, "[0000·R9]")
@@ -174,109 +197,88 @@ def test_debt_a_missing_file_is_not_written_for_an_unknown_card(repo: Repo) -> N
     assert not _debt_path(repo).exists()
 
 
+@pytest.mark.slow
 def test_debt_a_bad_byte_stays_when_nothing_is_paid(repo: Repo) -> None:  # noqa: F811
-    _debt_path(repo).write_bytes(b"# Debt\n\xff\xfe\n")
-    _pay(repo, "[0000·R9]")
-    assert _debt_path(repo).read_bytes() == b"# Debt\n\xff\xfe\n"  # [305]
-    # Paid: the file is read with the bad byte replaced and written back so.
-    _debt_path(repo).write_bytes(
-        b"# Debt\n\xff\xfe\n\n## 0000-old\n" + "- **0000·R1 — x**\n".encode()
-    )
-    _pay(repo)
-    assert _debt_path(repo).read_text() == "# Debt\n��\n\n"
+    bad = b"# Debt\n\xff\xfe\n"
+    _debt_path(repo).write_bytes(bad)
+    said = "release: halt — debt: .minions/debt.md: it is not UTF-8"
+    # turns: G24 — a bad byte makes the file unreadable, paid or not.
+    assert _pay(repo, "[0000·R9]")[:2] == (1, said)
+    assert _debt_path(repo).read_bytes() == bad  # [305]
+    assert _pay(repo)[:2] == (1, said)
+    assert _debt_path(repo).read_bytes() == bad
 
 
-def test_debt_clears_through_the_lock_it_names(repo: Repo) -> None:  # noqa: F811
-    _debt_path(repo).write_text(_CARDS)
-    repo.swap("DEBT_WAIT", 0)
-    seen: list[bool] = []
-    real = repo.ns.mflib.debtfile.read
-
-    def watch(path: Path) -> str:
-        seen.append((repo.root / ".minions" / "debt.lock").is_dir())
-        return real(path)
-
-    repo.ns.mflib.debtfile.read = watch
-    try:
-        code, _line, out = _pay(repo)
-    finally:
-        repo.ns.mflib.debtfile.read = real
-    # The lock is `.minions/debt.lock`, held while the file is read; gone after [296].
-    # turns: G5 — the lock goes.
-    assert (code, out) == (0, ["debt: 0000·R1 cleared"])
-    assert seen == [True]
-    assert not (repo.root / ".minions" / "debt.lock").exists()
-
-
-def test_debt_held_names_whole_minutes(
+@pytest.mark.slow
+def test_debt_only_a_failed_write_is_cannot_run(
     repo: Repo,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    (repo.root / ".minions" / "debt.lock").mkdir()
     debtfile = repo.ns.mflib.debtfile
-    slept: list[float] = []
-    monkeypatch.setattr(debtfile, "LOCK_POLL", 30)
-    monkeypatch.setattr(debtfile.time, "sleep", slept.append)
-    # The lock waits `DEBT_WAIT` seconds in steps of `LOCK_POLL`; the message counts
-    # minutes [311].
-    repo.swap("DEBT_WAIT", 120)
-    code, line, _ = _pay(repo)
-    assert (code, line) == (1, "release: halt — .minions/debt.lock held for 2 minutes")
-    assert slept == [30, 30, 30, 30]
-    # Whole minutes, rounded down: 118 s is 1 minute [314].
-    repo.swap("DEBT_WAIT", 118)
-    assert (
-        _pay(repo)[1] == "release: halt — .minions/debt.lock held for 1 minutes"
-    )  # turns: G5
+    _debt_path(repo).write_text(_CARDS)
+
+    def refuse(*_: object, **__: object) -> None:
+        raise debtfile.Unwritten(".factory/debt/0000-R2.md: Permission denied")
+
+    monkeypatch.setattr(debtfile, "write_card", refuse)
+    # turns: G25 — a card write that fails is a halt naming the card file.
+    assert _pay(repo)[:2] == (
+        2,
+        "release: cannot run — debt: .factory/debt/0000-R2.md: Permission denied",
+    )
 
 
-def test_debt_only_a_failed_write_is_cannot_run(repo: Repo) -> None:  # noqa: F811
-    # No `.minions` folder: the lock's mkdir fails, and the OSError is not caught [333].
-    shutil.rmtree(repo.root / ".minions")
-    with pytest.raises(FileNotFoundError):
-        _pay(repo)
-
-
-# --- the shapes of the debt file, as `_debt` sees them --------------------------------
+# --- the shapes of the old file, as `finish` sees them --------------------------------
 
 _ONE = "## 0000-old\n\n- **0000·R1 — a — b**\n  - **Status:** open\n"
 
 
+@pytest.mark.slow
 def test_debt_shapes_that_read(repo: Repo) -> None:  # noqa: F811
     path = _debt_path(repo)
-    # Missing, empty and a bad byte: the card is `not found`; the file is untouched, and
-    # a missing file stays missing.
+    # Missing and empty: the card is `not found`; the file is untouched, and a missing
+    # file stays missing.
     assert _pay(repo)[2] == ["debt: 0000·R1 not found"]
     assert not path.exists()
     path.write_bytes(b"")
     assert _pay(repo)[2] == ["debt: 0000·R1 not found"]
     assert path.read_bytes() == b""
+    # A bad byte is no card: the file is unreadable, and a halt names it.
+    # turns: G24 — strict UTF-8.
     path.write_bytes(b"\xff\xfe")
-    assert _pay(repo)[2] == ["debt: 0000·R1 not found"]
+    assert _pay(repo)[:2] == (
+        1,
+        "release: halt — debt: .minions/debt.md: it is not UTF-8",
+    )
     assert path.read_bytes() == b"\xff\xfe"
-    # A title that holds ` — ` twice is one card: it clears, the section's heading goes
-    # with it.
+    # A title that holds ` — ` twice is one card: it is cleared, and the old file is
+    # not rewritten.
+    # turns: G5 — the release writes no old file.
     path.write_text("# Debt\n\n" + _ONE)
     assert _pay(repo)[2] == ["debt: 0000·R1 cleared"]
-    assert path.read_text() == "# Debt\n\n"
-    # CRLF: the card is found and cleared; the lines it leaves keep their CRLF.
-    path.write_bytes(("# Debt\r\n\r\n" + _ONE.replace("\n", "\r\n")).encode())
+    assert path.read_text() == "# Debt\n\n" + _ONE
+    # CRLF: the card is found and cleared; the file keeps its CRLF.
+    crlf = ("# Debt\r\n\r\n" + _ONE.replace("\n", "\r\n")).encode()
+    path.write_bytes(crlf)
     assert _pay(repo)[2] == ["debt: 0000·R1 cleared"]
-    assert path.read_bytes() == b"# Debt\r\n\r\n"
-    # Over 262,144 bytes: read whole, no cap; a loose line after the card stays under a
-    # section whose card is gone (the heading stays too).
-    path.write_text("# Debt\n\n" + _ONE + "x" * 262_200 + "\n")
-    assert _pay(repo)[2] == ["debt: 0000·R1 cleared"]
-    assert path.read_text() == "# Debt\n\n## 0000-old\n\n" + "x" * 262_200 + "\n"
+    assert path.read_bytes() == crlf
+    # Over 262,144 bytes: the file is unreadable, as a card over its bound is.
+    # turns: G24 — a size cap.
+    big = "# Debt\n\n" + _ONE + "x" * 262_200 + "\n"
+    path.write_text(big)
+    said = "release: halt — debt: .minions/debt.md: it is over 262144 bytes"
+    assert _pay(repo)[:2] == (1, said)
+    assert path.read_text() == big
 
 
+@pytest.mark.slow
 def test_debt_shapes_that_do_not(repo: Repo) -> None:  # noqa: F811
     path = _debt_path(repo)
     (repo.root / ".minions" / "target.md").write_text(_ONE)
     path.symlink_to(repo.root / ".minions" / "target.md")
     # A link, a dangling link and a folder halt with the read's reason; nothing is
     # written.
-    said = "release: halt — .minions/debt.md cannot be read: "
+    said = "release: halt — debt: .minions/debt.md: "
     assert _pay(repo)[:2] == (1, said + "it is a link")
     path.unlink()
     path.symlink_to(repo.root / ".minions" / "nowhere")
@@ -284,40 +286,42 @@ def test_debt_shapes_that_do_not(repo: Repo) -> None:  # noqa: F811
     path.unlink()
     path.mkdir()
     assert _pay(repo)[:2] == (1, said + "it is not a file")
-    assert not (repo.root / ".minions" / "debt.lock").exists()
     assert (repo.root / ".minions" / "target.md").read_text() == _ONE
 
 
+@pytest.mark.slow
 def test_debt_a_pipe_halts_in_a_child(repo: Repo) -> None:  # noqa: F811
+    _start(repo, "[0000·R1]", "debt")
     os.mkfifo(_debt_path(repo))
     code = (
         "import importlib.util, sys\nfrom pathlib import Path\n"
         "spec = importlib.util.spec_from_file_location('r', sys.argv[1])\n"
         "ns = importlib.util.module_from_spec(spec)\nspec.loader.exec_module(ns)\n"
-        "try:\n    ns._debt(Path(sys.argv[2]), {'debt': '[0000·R1]'})\n"
+        "try:\n    ns.finish(Path(sys.argv[2]), sys.argv[3], False, 'free')\n"
         "except ns.Stop as stop:\n    print(stop.code, stop)\n"
     )
     done = subprocess.run(
-        [sys.executable, "-c", code, str(repo.ns.__file__), str(repo.root)],
+        [sys.executable, "-c", code, str(repo.ns.__file__), str(repo.root), CHANGE],
         capture_output=True,
         text=True,
         timeout=30,
         env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)},
     )
-    assert done.stdout == (
-        "1 release: halt — .minions/debt.md cannot be read: it is not a file\n"
+    assert done.stdout.splitlines()[-1] == (
+        "1 release: halt — debt: .minions/debt.md: it is not a file"
     )
 
 
+@pytest.mark.slow
 def test_debt_the_old_backlog_file_halts_first(repo: Repo) -> None:  # noqa: F811
     (repo.root / ".minions" / "backlog.md").write_text(_ONE)
     _debt_path(repo).write_text(_ONE)
     code, line, out = _pay(repo)
-    # Even with a debt file beside it: the old name halts, before any read.
-    # turns: G26 — the old name halts first.
+    # Even with a debt file beside it: both names standing halt, before any card moves.
+    # turns: G26 — the halt names both files.
     assert (code, line, out) == (
         1,
-        "release: halt — .minions/backlog.md is the old debt file: /mf-ship moves it",
+        "release: halt — debt: .minions/debt.md and .minions/backlog.md both stand",
         [],
     )
     assert _debt_path(repo).read_text() == _ONE

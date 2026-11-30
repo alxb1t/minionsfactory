@@ -43,39 +43,43 @@ def _bounded(seconds: int = 5) -> Iterator[None]:
         signal.signal(signal.SIGALRM, old)
 
 
-def _seen(path: Path) -> tuple[str, str, int | None] | str:
+def _seen(path: Path) -> tuple[str, str, int | None] | dict[str, str]:
     try:
-        return debtfile.read(path)
+        return debtfile.file_cards(path, "old")
     except debtfile.Unreadable as error:
         cause = error.__cause__
-        assert isinstance(cause, OSError)
-        return ("Unreadable", error.reason, cause.errno)
+        return ("Unreadable", error.reason, getattr(cause, "errno", None))
 
 
-# --- read ---------------------------------------------------------------------------
+# --- the old file's read ------------------------------------------------------------
 
 
 def test_read_shapes(tmp_path: Path) -> None:
-    assert debtfile.read(tmp_path / "missing") == ""
+    assert debtfile.file_cards(tmp_path / "missing", "old") == {}
     (tmp_path / "empty").write_bytes(b"")
-    assert debtfile.read(tmp_path / "empty") == ""
+    assert debtfile.file_cards(tmp_path / "empty", "old") == {}
+    # turns: G24 — a bad byte makes the file unreadable.
     (tmp_path / "bad").write_bytes(b"\xff\xfe")
-    assert debtfile.read(tmp_path / "bad") == "\ufffd\ufffd"
-    # No size cap: a file over 262,144 bytes is read whole.
+    assert _seen(tmp_path / "bad") == ("Unreadable", "old: it is not UTF-8", None)
+    # turns: G24 — a size cap: a file over 262,144 bytes is unreadable.
     (tmp_path / "big").write_bytes(b"a" * 262_145)
-    assert len(debtfile.read(tmp_path / "big")) == 262_145
+    said = ("Unreadable", "old: it is over 262144 bytes", None)
+    assert _seen(tmp_path / "big") == said
     (tmp_path / "target").write_text("# Debt\n")
     (tmp_path / "link").symlink_to(tmp_path / "target")
-    assert _seen(tmp_path / "link") == ("Unreadable", "it is a link", errno.ELOOP)
+    assert _seen(tmp_path / "link") == ("Unreadable", "old: it is a link", errno.ELOOP)
     # A dangling link reads as a link too, not as a missing file.
     (tmp_path / "dangling").symlink_to(tmp_path / "nowhere")
-    assert _seen(tmp_path / "dangling") == ("Unreadable", "it is a link", errno.ELOOP)
+    said = ("Unreadable", "old: it is a link", errno.ELOOP)
+    assert _seen(tmp_path / "dangling") == said
     (tmp_path / "dir").mkdir()
     # why: macOS and Linux word a folder alike here: the read names its kind
-    assert _seen(tmp_path / "dir") == ("Unreadable", "it is not a file", errno.EINVAL)
+    said = ("Unreadable", "old: it is not a file", errno.EINVAL)
+    assert _seen(tmp_path / "dir") == said
     # A name too long is an OSError that is no link: its message is the reason.
     long = _seen(tmp_path / ("a" * 300))
-    assert long == ("Unreadable", os.strerror(errno.ENAMETOOLONG), errno.ENAMETOOLONG)
+    said = f"old: {os.strerror(errno.ENAMETOOLONG)}"
+    assert long == ("Unreadable", said, errno.ENAMETOOLONG)
 
 
 def test_read_fifo_in_a_child(tmp_path: Path) -> None:
@@ -83,7 +87,7 @@ def test_read_fifo_in_a_child(tmp_path: Path) -> None:
     os.mkfifo(fifo)
     code = (
         "import sys\nfrom pathlib import Path\nfrom mflib import debtfile\n"
-        "try:\n    debtfile.read(Path(sys.argv[1]))\n"
+        "try:\n    debtfile.file_cards(Path(sys.argv[1]), 'old')\n"
         "except debtfile.Unreadable as e:\n"
         "    print('U', e.reason, e.__cause__.errno)\n"
     )
@@ -94,23 +98,24 @@ def test_read_fifo_in_a_child(tmp_path: Path) -> None:
         timeout=30,
         env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)},
     )
-    assert done.stdout == f"U it is not a file {errno.EINVAL}\n"
+    assert done.stdout == f"U old: it is not a file {errno.EINVAL}\n"
 
 
 def test_read_only_an_oserror_is_unreadable(tmp_path: Path) -> None:
-    # An embedded NUL escapes as the ValueError the open raises.
-    with pytest.raises(ValueError, match="embedded null"):
-        debtfile.read(Path("a\0b"))
+    # turns: G25 — an embedded NUL is a refusal naming the path, no ValueError.
+    with pytest.raises(debtfile.Unreadable, match=r"^old: .*null"):
+        debtfile.file_cards(Path("a\0b"), "old")
+    (tmp_path / "x").write_text("# Debt\n")
 
     # An OSError without a message reads as the word "None".
-    def boom(path: Path) -> str:
+    def boom(*_: object, **__: object) -> bytes:
         raise OSError("boom")
 
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(statefile, "read", boom)
+        patch.setattr(statefile, "read_bytes", boom)
         with pytest.raises(debtfile.Unreadable) as error:
-            debtfile.read(tmp_path / "x")
-    assert error.value.reason == "None"
+            debtfile.file_cards(tmp_path / "x", "old")
+    assert error.value.reason == "old: None"
 
 
 def test_unreadable_holds_the_reason() -> None:
@@ -140,9 +145,6 @@ def test_card_with_two_dashes_in_the_title() -> None:
     assert debtfile.qualify(["- **R1 — R1 — R1 — z**"], "R1", "0001·R1") == (
         "- **0001·R1 — R1 — R1 — z**\n"
     )
-    assert debtfile.unfiled(text + "- **0001·R2 — x**\n", "0001·R1") == (
-        "## 0001-a\n- **0001·R2 — x**\n"
-    )
 
 
 def test_ids_and_blocks_over_crlf() -> None:
@@ -157,11 +159,6 @@ def test_ids_and_blocks_over_crlf() -> None:
         "- **0001·R2 — b**\n  - **Status:** open\n",
     ]
     assert debtfile.card_id("- **0001·R1 — a**\r\n") == "0001·R1"
-    # `unfiled` keeps the CRLF of the lines it leaves.
-    assert debtfile.unfiled(crlf, "0001·R1") == (
-        "# Debt\r\n\r\n## 0001-a\r\n\r\n- **0001·R2 — b**\r\n  - **Status:** open\r\n"
-    )
-    assert debtfile.clear(crlf, ["0001·R1", "0001·R2"]) == "# Debt\r\n\r\n"
 
 
 # --- paths, matched, page -------------------------------------------------------------
@@ -221,60 +218,3 @@ def test_matched_shapes() -> None:
     )
     # A card with CRLF ends still matches.
     assert debtfile.matched(_card("`src/a.py:3`.").replace("\n", "\r\n"), {"src/a.py"})
-
-
-# --- unfiled --------------------------------------------------------------------------
-
-
-def test_unfiled_takes_the_whole_id() -> None:
-    # turns: G5 — the id is taken whole.
-    text = "## 0001-a\n- **0001·R10 — x**\n- **0001·R1 — y**\n"
-    assert debtfile.unfiled(text, "0001·R1") == "## 0001-a\n- **0001·R10 — x**\n"
-    assert debtfile.clear(text, ["0001·R1"]) == "## 0001-a\n- **0001·R10 — x**\n"
-    # A repeated id: one `unfiled` takes the first card, a second call the next.
-    twice = "## 0001-a\n- **0001·R1 — x**\n- **0001·R1 — y**\n"
-    assert debtfile.unfiled(twice, "0001·R1") == "## 0001-a\n- **0001·R1 — y**\n"
-    assert debtfile.clear(twice, ["0001·R1", "0001·R1"]) == ""
-    # An id with no title after it is no card.
-    with pytest.raises(StopIteration):
-        debtfile.unfiled("## 0001-a\n- **0001·R1**\n", "0001·R1")
-
-
-def test_unfiled_a_note_is_no_section_heading() -> None:
-    # turns: G5 — a `### ` line does not open a section.
-    text = "## 0001-a\n\n### a note\n- **0001·R1 — x**\n"
-    assert debtfile.unfiled(text, "0001·R1") == "## 0001-a\n\n### a note\n"
-
-
-def test_unfiled_keeps_a_heading_over_the_line_after_it() -> None:
-    # turns: G5 — any line under the heading keeps it.
-    text = "## 0001-a\nprose\n- **0001·R1 — x**\n"
-    assert debtfile.unfiled(text, "0001·R1") == "## 0001-a\nprose\n"
-    text = "## 0001-a\n\n- **0001·R1 — x**\n"
-    assert debtfile.unfiled(text, "0001·R1") == ""
-
-
-def test_unfiled_among_sections() -> None:
-    # turns: G5 — the last heading above the card is the one that goes.
-    text = "## 0000-z\n- **0000·R1 — z**\n## 0001-a\n- **0001·R1 — x**\n"
-    assert debtfile.unfiled(text, "0001·R1") == "## 0000-z\n- **0000·R1 — z**\n"
-    # An emptied section followed by another loses its heading, not the next one.
-    text = "## 0001-a\n- **0001·R1 — x**\n## 0002-b\n- **0002·R1 — y**\n"
-    assert debtfile.unfiled(text, "0001·R1") == "## 0002-b\n- **0002·R1 — y**\n"
-    text = "## 0000-z\n- **0000·R1 — z**\n## 0001-a\n- **0001·R1 — x**\n## 0002-b\n"
-    assert (
-        debtfile.unfiled(text, "0001·R1") == "## 0000-z\n- **0000·R1 — z**\n## 0002-b\n"
-    )
-
-
-def test_unfiled_the_title_needs_its_dash_and_space() -> None:
-    # turns: G5 — `—x` after the id is no title; the card after it goes.
-    text = "## 0001-a\n- **0001·R1 —x**\n- **0001·R1 — y**\n"
-    assert debtfile.unfiled(text, "0001·R1") == "## 0001-a\n- **0001·R1 —x**\n"
-
-
-def test_unfiled_a_form_feed_inside_a_card_leaves_its_tail() -> None:
-    # turns: G5 — the card's extent counts `\n` lines, the delete counts
-    # `splitlines` lines, so a form feed in the card leaves the rest of its line.
-    text = "## 0001-a\n- **0001·R1 — x**\n  - **Status:** o\x0cpen\n- **0001·R2 — y**\n"
-    assert debtfile.unfiled(text, "0001·R1") == "## 0001-a\npen\n- **0001·R2 — y**\n"

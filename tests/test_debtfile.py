@@ -31,25 +31,28 @@ def _old_file(primary: Path, text: str, name: str = "debt.md") -> Path:
 
 def test_debtfile_read(tmp_path: Path) -> None:
     debt = tmp_path / "debt.md"
-    assert debtfile.read(debt) == ""
+    assert debtfile.file_cards(debt, "old") == {}
+    # turns: G24 — a bad byte makes the file unreadable, no replacement character.
     debt.write_bytes(b"# Debt\n\xff\n")
-    assert debtfile.read(debt) == "# Debt\n�\n"
+    with pytest.raises(debtfile.Unreadable) as bad:
+        debtfile.file_cards(debt, "old")
+    assert bad.value.reason == "old: it is not UTF-8"
     debt.unlink()
     target = tmp_path / "target.md"
     target.write_text("# Debt\n")
     debt.symlink_to(target)
     with pytest.raises(debtfile.Unreadable) as linked:
-        debtfile.read(debt)
-    assert linked.value.reason == "it is a link"
+        debtfile.file_cards(debt, "old")
+    assert linked.value.reason == "old: it is a link"
     cause = linked.value.__cause__
     assert isinstance(cause, OSError)
     assert cause.errno == errno.ELOOP
     debt.unlink()
     debt.mkdir()
     with pytest.raises(debtfile.Unreadable) as folder:
-        debtfile.read(debt)
+        debtfile.file_cards(debt, "old")
     # why: Linux opens a folder and the read names its kind; macOS refuses the open
-    assert folder.value.reason in {"it is not a file", "Is a directory"}
+    assert folder.value.reason in {"old: it is not a file", "old: Is a directory"}
     debt.rmdir()
 
     os.mkfifo(debt)
@@ -57,7 +60,7 @@ def test_debtfile_read(tmp_path: Path) -> None:
 
     def piped() -> None:
         try:
-            debtfile.read(debt)
+            debtfile.file_cards(debt, "old")
         except debtfile.Unreadable as unread:
             said.append(unread.reason)
 
@@ -66,7 +69,7 @@ def test_debtfile_read(tmp_path: Path) -> None:
     # A FIFO opened blocking waits for a writer: the join bounds a red run.
     reader.join(10)
     assert not reader.is_alive()
-    assert said == ["it is not a file"]
+    assert said == ["old: it is not a file"]
 
 
 def test_debtfile_read_holds_the_title_and_the_preamble() -> None:
@@ -147,38 +150,6 @@ def test_debtfile_match() -> None:
     assert debtfile.page([card, card]) == (
         f"# Debt cards on the diff's files\n\n{card}{card}"
     )
-
-
-def test_debtfile_unfiled() -> None:
-    gapped = "- **0001·R3 — gapped**\n  - **Status:** open\n\n  - **Round:** 1\n"
-    text = (
-        f"# Debt\n\n## 0001-a\n\n{_OLD}{gapped}{_NEW}\n## 0000-z\n\n- **0000·R1 — z**\n"
-    )
-    # The card's extent holds its blank line and its indented lines, the id whole.
-    assert debtfile.unfiled(text, "0001·R3") == (
-        f"# Debt\n\n## 0001-a\n\n{_OLD}{_NEW}\n## 0000-z\n\n- **0000·R1 — z**\n"
-    )
-    # An emptied section loses its heading.
-    alone = f"# Debt\n\n## 0001-a\n\n{_OLD}\n## 0000-z\n\n- **0000·R1 — z**\n"
-    assert debtfile.unfiled(alone, "0001·R1") == (
-        "# Debt\n\n## 0000-z\n\n- **0000·R1 — z**\n"
-    )
-    assert debtfile.unfiled(f"{_OLD}", "0001·R1") == ""
-    with pytest.raises(StopIteration):
-        debtfile.unfiled(text, "0001·R")
-
-
-def test_debtfile_clear() -> None:
-    text = f"# Debt\n\n## 0001-a\n\n{_OLD}{_NEW}\n## 0000-z\n\n- **0000·R1 — z**\n"
-    assert debtfile.clear(text, []) == text
-    assert debtfile.clear(text, ["0001·R2", "0000·R1"]) == (
-        f"# Debt\n\n## 0001-a\n\n{_OLD}\n"
-    )
-    assert debtfile.clear(text, ["0001·R1", "0001·R2"]) == (
-        "# Debt\n\n## 0000-z\n\n- **0000·R1 — z**\n"
-    )
-    with pytest.raises(StopIteration):
-        debtfile.clear(text, ["0001·R1", "0001·R1"])
 
 
 def test_debtfile_spoiled() -> None:

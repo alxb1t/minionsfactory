@@ -55,7 +55,7 @@ name `integrate.py`, `"run integrate.py"` names nothing. The `names` cell lists 
 | `skills/mf-mutate/scripts/operators.py` | reader | — |
 | `skills/mf-plan/scripts/brief_check.py` | station | conduct.py, layout.py, modelsfile.py, verify_check.py |
 | `skills/mf-release/scripts/next_tag.py` | station | — |
-| `skills/mf-release/scripts/release.py` | station | debtfile.py, findings.py, gate_check.py, gate_run.py, layout.py, marks.py, metrics.py, modelsfile.py, next_tag.py, statefile.py |
+| `skills/mf-release/scripts/release.py` | station | debtfile.py, findings.py, gate_check.py, gate_run.py, judged.py, layout.py, marks.py, metrics.py, modelsfile.py, next_tag.py, statefile.py |
 | `skills/mf-review-metrics/scripts/review_metrics.py` | reader | conduct.py, eras.py, findings.py, kept.py, layout.py, metrics.py, overlap.py, prices.py, runlog.py, statuslog.py |
 | `skills/mf-ship/scripts/conduct.py` | conductor | brief_check.py, claim.py, converge.py, cut_check.py, debtfile.py, findings.py, gate_run.py, integrate.py, kept.py, layout.py, marks.py, metrics.py, modelsfile.py, pin.py, plan_check.py, platform.py, queue.py, release.py, runlog.py, statefile.py, statuslog.py |
 | `skills/mf-ship/scripts/pin.py` | conductor | conduct.py, kept.py, layout.py |
