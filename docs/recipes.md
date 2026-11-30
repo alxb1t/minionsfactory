@@ -16,7 +16,7 @@ A new `mf-*` skill, with or without scripts.
 
 | file | edit |
 |---|---|
-| `skills/mf-<name>/SKILL.md` | the station's instructions; `pin.py` exports the `skills/` tree and links each `mf-*` folder, so the pin needs no edit |
+| `skills/mf-<name>/SKILL.md` | the station's instructions; its frontmatter follows the Agent Skills standard, with `name`, `description`, `license` and `compatibility`; `pin.py` exports the `skills/` tree and links each `mf-*` folder, so the pin needs no edit |
 | `skills/mf-<name>/scripts/<script>.py` | each script, a `uv` script per [the coding standards](../CODING_STANDARDS.md) |
 | `tests/test_<script>.py` | each script's tests |
 | `skills/mf-ship/scripts/conduct.py` | when `mf-ship` starts it: `STATIONS` or `PLANNED`, and its prompt in `PROMPTS` |

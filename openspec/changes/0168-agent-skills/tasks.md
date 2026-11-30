@@ -6,7 +6,7 @@ The folders take the standard's names, the standard comes with its scan, the rec
 
 - [x] 1 — The folders · moderate
 - [x] 2 — The standard · hard
-- [ ] 3 — The record · moderate
+- [x] 3 — The record · moderate
 
 ## 1 — The folders
 
@@ -74,11 +74,11 @@ The folders take the standard's names, the standard comes with its scan, the rec
 
 ## 3 — The record
 
-- [ ] 3.1 In `docs/decisions.md`, add D93 at the end of the page, in Repo conventions, as [D8](design.md#d8) drafts it, and add D93 to Repo conventions' line of the diagram at the top.
+- [x] 3.1 In `docs/decisions.md`, add D93 at the end of the page, in Repo conventions, as [D8](design.md#d8) drafts it, and add D93 to Repo conventions' line of the diagram at the top.
   Verify: `uv run pytest tests/test_skills.py tests/test_structure.py -n auto -q` exits `0`.
-- [ ] 3.2 In `docs/decisions.md`, D42 gains in its list the skills' frontmatter and size by the standard (D93), and its *Accepts* line says the plan-review scan reads *Suggesting models* in `references/models.md`.
+- [x] 3.2 In `docs/decisions.md`, D42 gains in its list the skills' frontmatter and size by the standard (D93), and its *Accepts* line says the plan-review scan reads *Suggesting models* in `references/models.md`.
   Verify: `uv run pytest tests/test_skills.py tests/test_structure.py -n auto -q` exits `0`.
-- [ ] 3.3 In `AGENTS.md`, the Layout bullet for `skills/` says each skill follows the Agent Skills standard, held by `tests/test_skills.py`, and that `mflib` is the suite's library and no skill (D93).
+- [x] 3.3 In `AGENTS.md`, the Layout bullet for `skills/` says each skill follows the Agent Skills standard, held by `tests/test_skills.py`, and that `mflib` is the suite's library and no skill (D93).
   Verify: `uv run pytest tests/test_skills.py tests/test_structure.py -n auto -q` exits `0`.
-- [ ] 3.4 In `docs/recipes.md`, the `skills/mf-<name>/SKILL.md` row of a station says its frontmatter follows the standard, with `name`, `description`, `license` and `compatibility`.
+- [x] 3.4 In `docs/recipes.md`, the `skills/mf-<name>/SKILL.md` row of a station says its frontmatter follows the standard, with `name`, `description`, `license` and `compatibility`.
   Verify: `uv run pytest tests/test_skills.py tests/test_structure.py -n auto -q` exits `0`.
