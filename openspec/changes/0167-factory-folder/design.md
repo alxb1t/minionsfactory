@@ -183,7 +183,7 @@ Reason: a move commit before the cutter fails `cut_pre.py`, which wants `HEAD` t
 
 ### D14
 
-**A name leaves with its last caller.** Phase 3 takes out the `change` argument of `ids` and `count`. Phase 4 takes out `filed`, `_heads`, `PREAMBLE`, `converge.debt_lock`, `_write_debt`, `_debt_text` and `LOCK_WAIT`. Phase 5 takes out `unfiled`, `_section_end`, `clear`, `debtfile.read`, `release._debt` and `DEBT_WAIT`. Phase 6 takes out `Holder`, `_owned`, `lock`, `break_stale`, `Held`, `LOCK_POLL`, `OWNER`, `migrate_debt`, `_clear_stale_lock`, `Run.unlock`, `LOCK_STALE`, `statuslog.names_lock`, `layout.debt_lock` and `layout.backlog_lock`.
+**A name leaves with its last caller.** Phase 3 takes out the `change` argument of `ids` and `count`. Phases 4, 5 and 6 each take out the names of the write path, the clear and the lock that their last caller leaves, the names listed in tasks 4.5, 5.7 and 6.5; the design names none of them, which the diff removes.
 
 `debtfile.write`, `debtfile.Unreadable` and `converge.unlocked` stay. After phase 4 the conductor still reads a lock halt through `names_lock`, and it leaves in phase 6 with that last caller.
 
