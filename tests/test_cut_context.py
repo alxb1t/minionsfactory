@@ -278,11 +278,30 @@ def test_the_debt_cards_on_cited_files_and_listed_ids(
         f"## Debt cards\n\n{cited}\n\n{listed}"
     )
     assert cut_context.debt_section(["debt: none"], []) == "## Debt cards\n\nNone."
+    folder = root / ".factory" / "debt"
+    folder.mkdir(parents=True)
+    won = "- **0060·S6 — the folder's text**\n  - **What it affects:** `src/a.py:3`"
+    (folder / "0060-S6.md").write_text(won + "\n")
+    (folder / "0061-s1.md").write_text("x\n")
+    assert cut_context.debt_section(None, placed) == (
+        f"## Debt cards\n\n{won}\n\n"
+        "Bad debt entry, read past — .factory/debt/0061-s1.md: it is not a card's name"
+    )
+    (folder / "0061-s1.md").unlink()
+    (folder / "0060-S6.md").unlink()
     (root / ".minions" / "debt.md").unlink()
     (root / ".minions" / "debt.md").mkdir()
     with pytest.raises(cut_context.Stop) as stop:
         cut_context.debt_section(None, placed)
-    assert stop.value.code == 2
+    assert (stop.value.code, ".minions/debt.md" in str(stop.value)) == (2, True)
+    (root / ".minions" / "debt.md").rmdir()
+    folder.rmdir()
+    folder.parent.rmdir()
+    folder.parent.write_text("a file at the folder's parent\n")
+    with pytest.raises(cut_context.Stop) as stop:
+        cut_context.debt_section(None, placed)
+    assert (stop.value.code, ".factory" in str(stop.value)) == (2, True)
+    folder.parent.unlink()
     outside = tmp_path / "not-a-repo"
     outside.mkdir()
     monkeypatch.chdir(outside)
@@ -307,14 +326,19 @@ def test_debt_pin_section(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
     debt.symlink_to(debt.with_name("gone.md"))
     with pytest.raises(cut_context.Stop) as linked:
         cut_context.debt_section(item, [])
+    # turns: G26 — the link's message names the path under the run directory.
     assert (linked.value.code, str(linked.value)) == (
         2,
-        f"cut_context: cannot write — {debt}: it is a link",
+        "cut_context: cannot write — .minions/debt.md: it is a link",
     )
     debt.unlink()
     debt.write_bytes(f"{listed}\n  - **Fix:** ".encode() + b"\xff\n")
-    assert cut_context.debt_section(item, []) == (
-        f"## Debt cards\n\n{listed}\n  - **Fix:** �"
+    # turns: G24 — a bad byte makes the old file unreadable, no replacement character.
+    with pytest.raises(cut_context.Stop) as bad:
+        cut_context.debt_section(item, [])
+    assert (bad.value.code, str(bad.value)) == (
+        2,
+        "cut_context: cannot write — .minions/debt.md: it is not UTF-8",
     )
 
 

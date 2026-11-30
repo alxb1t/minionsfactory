@@ -84,14 +84,7 @@ def test_debtfile_ids() -> None:
         "## 0000-z\n\n- **0000·R1 — z**\n## 0001-a\n- **0001·R3 — c**\n"
     )
     assert debtfile.ids(text) == ["0001·R1", "0001·R2", "0000·R1", "0001·R3"]
-    # A heading's trailing blanks are forgiven; a section ends at the next `## `.
-    assert debtfile.ids(text, "0001-a") == ["0001·R1", "0001·R2", "0001·R3"]
-    assert debtfile.ids(text, "0000-z") == ["0000·R1"]
-    assert debtfile.ids(text, "0002-b") == []
-    assert debtfile.ids("- **0001·R1 — before any heading**\n", "0001-a") == []
-    # A form feed or U+2028 inside a line ends no line.
-    split = "## 0001-a\n- **0001·R1 — a ## 0000-z**\n- **0001·R2 — b**\n"
-    assert debtfile.ids(split, "0001-a") == ["0001·R1", "0001·R2"]
+    assert debtfile.ids("- **0001·R1 — before any heading**\n") == ["0001·R1"]
 
 
 def test_debtfile_title() -> None:
@@ -102,11 +95,7 @@ def test_debtfile_title() -> None:
         "## 0000-z\n\n- **0000·S1 — z**\n- **S2 — unqualified**\n"
     )
     assert debtfile.ids(text) == ["0001·R1", "001·R3", "0001·M1", "00001·R5", "0000·S1"]
-    assert debtfile.ids(text, "0001-a") == ["0001·R1", "001·R3", "0001·M1", "00001·R5"]
     assert debtfile.count(text) == 5
-    assert debtfile.count(text, "0001-a") == 4
-    assert debtfile.count(text, "0000-z") == 1
-    assert debtfile.count(text, "0002-b") == 0
     assert debtfile.count("") == 0
     assert debtfile.card_id("- **R2 — unqualified**\n") == ""
 

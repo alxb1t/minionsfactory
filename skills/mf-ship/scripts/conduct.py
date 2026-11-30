@@ -9002,24 +9002,20 @@ def _merge_commit(primary: Path, version: Version) -> str | None:
     return None
 
 
-def _cards(debt: Path, change: str) -> list[str]:
-    """Return the ids of the cards under the change's debt heading.
+def _cards_part(tree: Path, primary: Path, change: str) -> str:
+    """Return the report's part for a change's debt cards, or why they cannot be read.
 
-    A debt it may not read raises `Unreadable`. e.g. "- **0016·R5 — a title**" →
-    "0016·R5"
-    """
-    return mflib.debtfile.ids(mflib.debtfile.read(debt), change)
-
-
-def _cards_part(debt: Path, change: str) -> str:
-    """Return the report's part for a change's debt cards, or why it may not read it.
-
-    e.g. "cards 0016·R5", "debt unreadable: it is a link". Why: 0139-debt design D9.
+    e.g. "cards 0016·R5 · bad entry <path>: <why>", "debt unreadable: <path>: <why>".
+    Why: 0139-debt design D9; 0167-factory-folder design D5 and D6.
     """
     try:
-        return f"cards {' '.join(_cards(debt, change)) or 'none'}"
+        found = mflib.debtfile.folder_cards(tree)
+        old = mflib.debtfile.old_cards(primary)
     except mflib.debtfile.Unreadable as unread:
         return f"debt unreadable: {unread.reason}"
+    mine = mflib.debtfile.change_cards(mflib.debtfile.pool(found.cards, old), change)
+    named = f"cards {' '.join(sorted(mine)) or 'none'}"
+    return " · ".join([named, *(f"bad entry {reason}" for reason in found.bad)])
 
 
 def _change_number(change: str) -> int:
@@ -9083,7 +9079,7 @@ def report(cwd: Path) -> str:
             else None
         )
         page = mflib.layout.metrics_page(primary, change)
-        cards = _cards_part(mflib.layout.debt_file(primary), change)
+        cards = _cards_part(version.tree or primary, primary, change)
         lines.append(
             " · ".join(
                 [

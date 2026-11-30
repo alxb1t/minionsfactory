@@ -577,6 +577,55 @@ def test_a_freeze_reads_the_cards_of_a_lone_backlog(host: Host) -> None:
     (host.primary / ".minions" / "debt.md").write_text("# Debt\n")
     converge["freeze"](context, base, head)
     assert "0000·R1" not in cards.read_text()
+    # The tree's folder is read beside the old file, and a bad entry is named.
+    folder = host.tree / ".factory" / "debt"
+    folder.mkdir(parents=True)
+    (folder / "0000-R1.md").write_text(
+        "- **0000·R1 — The folder's card**\n  - **What it affects:** `src/a.py:1`\n"
+    )
+    (folder / "0000-r2.md").write_text("x\n")
+    converge["freeze"](context, base, head)
+    assert "The folder's card" in cards.read_text()
+
+
+def test_a_catch_up_patch_holds_no_line_of_a_card_an_integrate_merge_brought(
+    host: Host,
+) -> None:
+    converge = _converge()
+    card = ".factory/debt/0166-R1.md"
+    judged = _head(host)
+    _git(host.tree, "checkout", "-q", "-b", "side")
+    _commit(host.tree, {card: "- **0166·R1 — side**\n"}, "chore: a card")
+    _git(host.tree, "checkout", "-q", _CHANGE)
+    _commit(host.tree, {card: "- **0166·R1 — ours**\n"}, "chore: a card")
+    # The card conflicts, so the merge's own diff holds its lines.
+    merging = subprocess.run(
+        ["git", "-c", "user.name=mf", "-c", "user.email=mf@example.invalid"]
+        + ["merge", "-q", "--no-ff", "--no-commit", "side"],
+        cwd=host.tree,
+        capture_output=True,
+        check=False,
+    )
+    assert merging.returncode == 1
+    (host.tree / card).write_text("- **0166·R1 — resolved**\n")
+    _git(host.tree, "add", card)
+    _git(host.tree, "commit", "-q", "-m", "chore(integrate): merge main")
+    merged = _head(host)
+    late = _commit(host.tree, {"src/late.py": "L = 1\n"}, "feat(0001-a): late")
+    parents = _git(host.tree, "rev-list", "--parents", "-n", "1", merged).split()[1:]
+    context = converge["Context"](host, _CHANGE, host.tree, _WORKERS, 1e12)
+    converge["open_run"](context)
+    chosen = [(merged, parents), (late, [merged])]
+
+    frozen = converge["scoped"](context, judged, chosen)
+
+    patch = (host.folder() / "diff.patch").read_text()
+    assert "0166" not in patch and ".factory" not in patch
+    assert f"commit {late}\n" in patch
+    assert (frozen.commits, frozen.files) == (2, 1)
+    # Twin: the same merge shown without the pathspec holds the card's lines.
+    plain = _git(host.tree, "show", "--remerge-diff", merged)
+    assert "resolved" in plain
 
 
 def test_the_freeze_writes_the_patch_the_bundle_and_the_debt_cards(host: Host) -> None:
@@ -589,6 +638,8 @@ def test_the_freeze_writes_the_patch_the_bundle_and_the_debt_cards(host: Host) -
         "  - **What it affects:** `src/b.py`\n"
     )
     _commit(host.tree, {"src/b.txt": "b\n"}, "feat(0001-a): two")
+    held = "- **0000·R3 — Held**\n  - **What it affects:** `src/b.txt`\n"
+    _commit(host.tree, {".factory/debt/0000-R3.md": held}, "chore(0001-a): a card")
     base = _git(host.tree, "merge-base", "main", "HEAD")
     head = _git(host.tree, "rev-parse", "HEAD")
     context = converge["Context"](host, _CHANGE, host.tree, _WORKERS, 1e12)
@@ -604,7 +655,11 @@ def test_the_freeze_writes_the_patch_the_bundle_and_the_debt_cards(host: Host) -
         2,
     )
     patch = (folder / "diff.patch").read_text()
-    assert patch == _git(host.tree, "diff", "--binary", base, head) + "\n"
+    # A card in the range is no line of the patch, no commit and no file of the counts.
+    assert ".factory" not in patch
+    exclude = ":(exclude).factory/debt/"
+    shown = _git(host.tree, "diff", "--binary", base, head, "--", exclude)
+    assert patch == shown + "\n"
     bundle = (folder / "bundle.md").read_text()
     assert bundle.startswith(f"# {_CHANGE} — bundle")
     assert "### D1 · One rule" in bundle
@@ -3994,6 +4049,13 @@ def test_debt_pin_empty_page(host: Host) -> None:
     assert str(halted.value) == ("debt_match.py exited 2 — the debt cannot be matched")
     assert not (host.folder() / "debt-cards.md").exists()
     assert not any(" · freeze — " in event for event in events(host))
+    # turns: G26 — a link at the tree's folder halts the freeze the same way.
+    debt.unlink()
+    (host.tree / ".factory").symlink_to(host.primary)
+    with pytest.raises(converge["Halt"]) as folder:
+        converge["freeze"](context, base, _head(host))
+    assert str(folder.value) == "debt_match.py exited 2 — the debt cannot be matched"
+    assert not (host.folder() / "debt-cards.md").exists()
 
 
 def test_debt_pin_backlog_no_file(host: Host) -> None:

@@ -53,6 +53,8 @@ PROGRESS = re.compile(r"^- \[([ x])\] (\d+) — ", re.MULTILINE)
 PLANNED = re.compile(r"(\d+\.\d+) — ")
 SUBTASK = re.compile(r"^  (\d+(?:\.\d+)+)(?: · uncommitted)?$", re.MULTILINE)
 REFERENCES = HERE.parent / "references"
+# No checker judges a card. Why: 0167-factory-folder design D10.
+NO_CARDS = f":(exclude){mflib.layout.debt_rel()}/"
 # The `## Prompt` placeholders. Why: design D2.
 PLACEHOLDERS = (
     *("change", "role", "round", "base", "range", "scope", "findings", "patch"),
@@ -496,7 +498,10 @@ def freeze(
     tree, folder = context.tree, context.folder
     folder.mkdir(parents=True, exist_ok=True)
     patch = folder / "diff.patch"
-    diff = git(tree, "diff", "--binary", base, head) if scope is None else scope[0]
+    if scope is None:
+        diff = git(tree, "diff", "--binary", base, head, "--", NO_CARDS)
+    else:
+        diff = scope[0]
     try:
         BUNDLE["write"](patch, diff)
     except BUNDLE["Stop"] as stop:
@@ -507,11 +512,12 @@ def freeze(
     except BUNDLE["Stop"] as stop:
         raise Halt(f"bundle: cannot bundle — {stop}") from stop
     primary = Path(context.host.primary)
-    debt = mflib.layout.debt_file(primary)
-    old = mflib.layout.backlog_file(primary)
-    debt = old if not os.path.lexists(debt) and os.path.lexists(old) else debt
+    old = mflib.layout.debt_file(primary)
+    lone = mflib.layout.backlog_file(primary)
+    old = lone if not os.path.lexists(old) and os.path.lexists(lone) else old
     cards = folder / "debt-cards.md"
-    if code := DEBT_MATCH["main"]([str(debt), str(patch), str(cards)]):
+    argv = [str(mflib.layout.debt_dir(tree)), str(old), str(patch), str(cards)]
+    if code := DEBT_MATCH["main"](argv):
         raise Halt(f"debt_match.py exited {code} — the debt cannot be matched")
     _evidence(context, base, head, diff)
     commits, files = scope[1:] if scope else counts(context, base, head)[:2]
@@ -525,8 +531,10 @@ def counts(context: Context, base: str, head: str) -> tuple[int, int, str]:
 
     e.g. "3 commits · 1 file"
     """
-    commits = int(git(context.tree, "rev-list", "--count", f"{base}..{head}"))
-    files = len(git(context.tree, "diff", "--name-only", base, head).splitlines())
+    span = f"{base}..{head}"
+    commits = int(git(context.tree, "rev-list", "--count", span, "--", NO_CARDS))
+    names = git(context.tree, "diff", "--name-only", base, head, "--", NO_CARDS)
+    files = len(names.splitlines())
     return commits, files, f"{_plural(commits, 'commit')} · {_plural(files, 'file')}"
 
 
@@ -1780,9 +1788,10 @@ def scoped(
     patches, paths = [], set()
     for sha, parents in chosen:
         kind = "--remerge-diff" if len(parents) == 2 else "--patch"
-        patches.append(git(context.tree, "show", "--format=fuller", kind, sha))
+        ends = (kind, sha, "--", NO_CARDS)
+        patches.append(git(context.tree, "show", "--format=fuller", *ends))
         paths.update(
-            git(context.tree, "show", "--format=", "--name-only", kind, sha).split()
+            git(context.tree, "show", "--format=", "--name-only", *ends).split()
         )
     return freeze(context, judged, now, ("".join(patches), len(chosen), len(paths)))
 

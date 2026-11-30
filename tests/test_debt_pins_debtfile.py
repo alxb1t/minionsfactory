@@ -123,13 +123,6 @@ def test_unreadable_holds_the_reason() -> None:
 # --- ids, card_id, blocks -------------------------------------------------------------
 
 
-def test_ids_heading_is_read_whole() -> None:
-    # turns: G2 — a heading is read whole.
-    text = "## 0001-bar\n- **0001·R1 — a**\n## 0001-ba\n- **0001·R2 — b**\n"
-    assert debtfile.ids(text, "0001-bar") == ["0001·R1"]
-    assert debtfile.ids(text, "0001-ba") == ["0001·R2"]
-
-
 def test_card_id_reads_the_first_line_only() -> None:
     assert debtfile.card_id("prose\n- **0001·R1 — a**\n") == ""
     assert debtfile.card_id("\n- **0001·R1 — a**\n") == ""
@@ -158,8 +151,6 @@ def test_ids_and_blocks_over_crlf() -> None:
         "- **0001·R2 — b**\r\n  - **Status:** open\r\n"
     )
     assert debtfile.ids(crlf) == ["0001·R1", "0001·R2"]
-    assert debtfile.ids(crlf, "0001-a") == ["0001·R1", "0001·R2"]
-    assert debtfile.count(crlf, "0001-a") == 2
     # The blocks come back with LF ends.
     assert debtfile.blocks(crlf) == [
         "- **0001·R1 — a**\n  - **Status:** open\n",

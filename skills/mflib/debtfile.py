@@ -81,26 +81,17 @@ def read(path: Path) -> str:
         raise Unreadable("it is a link" if link else str(error.strerror)) from error
 
 
-def ids(text: str, change: str | None = None) -> list[str]:
-    """Return each title's id, of the whole text or of the section `## <change>`.
+def ids(text: str) -> list[str]:
+    """Return each title's id.
 
     e.g. "- **0016·R5 — a title**" → ["0016·R5"]
     """
-    if change is None:
-        return TITLE.findall(text)
-    found: list[str] = []
-    inside = False
-    for line in re.split(r"\r?\n", text):
-        if line.startswith("## "):
-            inside = _heads(line, change)
-        elif inside and (card := TITLE.match(line)):
-            found.append(card[1])
-    return found
+    return TITLE.findall(text)
 
 
-def count(text: str, change: str | None = None) -> int:
-    """Return how many cards the text holds, or the section `## <change>` holds."""
-    return len(ids(text, change))
+def count(text: str) -> int:
+    """Return how many cards the text holds."""
+    return len(ids(text))
 
 
 def _heads(line: str, change: str) -> bool:
@@ -442,9 +433,17 @@ def old_cards(primary: Path) -> dict[str, str]:
     held = [path for path, where in names.items() if _stands(path, where)]
     if len(held) == len(names):
         raise Unreadable(f"{' and '.join(names.values())} both stand")
-    if not held:
+    return file_cards(held[0], names[held[0]]) if held else {}
+
+
+def file_cards(path: Path, where: str) -> dict[str, str]:
+    """Return the cards of the old-form file `path` by id; a missing file holds none.
+
+    It is read as `old_cards` reads, and a bad file raises `Unreadable` naming `where`.
+    """
+    if not _stands(path, where):
         return {}
-    return _by_id(_text(held[0], None, kept.REPOS_BOUND, names[held[0]]))
+    return _by_id(_text(path, None, kept.REPOS_BOUND, where))
 
 
 def pool(

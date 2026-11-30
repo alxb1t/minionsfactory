@@ -644,15 +644,20 @@ class Version:
         )
 
     def debt(self) -> int:
-        """Return the cards under the version's heading in `.minions/debt.md`."""
-        path = mflib.layout.debt_file(self.primary)
-        if not path.is_file():
-            raise Gap("no .minions/debt.md")
+        """Return the cards of the version's number in the pool of its tree.
+
+        The pool is the folder of `self.root` and the primary's old file; a bad entry
+        is named on stderr, and one that cannot be read is a gap.
+        """
         try:
-            text = mflib.debtfile.read(path)
+            found = mflib.debtfile.folder_cards(self.root)
+            old = mflib.debtfile.old_cards(self.primary)
         except mflib.debtfile.Unreadable as error:
-            raise Gap(f"no .minions/debt.md: {error.reason}") from error
-        return mflib.debtfile.count(text, self.change)
+            raise Gap(f"no debt: {error.reason}") from error
+        for reason in found.bad:
+            print(f"bad entry {reason}", file=sys.stderr)
+        pool = mflib.debtfile.pool(found.cards, old)
+        return len(mflib.debtfile.change_cards(pool, self.change))
 
 
 METRICS: dict[str, Callable[[Version], Number]] = {

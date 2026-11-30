@@ -18259,17 +18259,17 @@ def test_fix_read_conduct_refuses_a_link(tmp_path: Path) -> None:
 
 def test_debt_pin_cards(tmp_path: Path) -> None:
     conduct = _conduct()
-    cards, part = conduct["_cards"], conduct["_cards_part"]
-    debt = tmp_path / "debt.md"
-    assert cards(debt, "0001-a") == []
-    assert part(debt, "0001-a") == "cards none"
+    part = conduct["_cards_part"]
+    primary, tree = tmp_path / "main", tmp_path / "0001-a"
+    debt = primary / ".minions" / "debt.md"
+    debt.parent.mkdir(parents=True)
+    tree.mkdir()
+    assert part(tree, primary, "0001-a") == "cards none"
     # A debt it may not read is named in the change's line, and the report goes on.
     debt.mkdir()
-    with pytest.raises(mflib.debtfile.Unreadable):
-        cards(debt, "0001-a")
-    assert part(debt, "0001-a") in {
-        "debt unreadable: it is not a file",
-        "debt unreadable: Is a directory",
+    assert part(tree, primary, "0001-a") in {
+        "debt unreadable: .minions/debt.md: it is not a file",
+        "debt unreadable: .minions/debt.md: Is a directory",
     }
     debt.rmdir()
     text = (
@@ -18280,13 +18280,32 @@ def test_debt_pin_cards(tmp_path: Path) -> None:
     target = tmp_path / "target.md"
     target.write_text(text)
     debt.symlink_to(target)
-    assert part(debt, "0001-a") == "debt unreadable: it is a link"
+    assert part(tree, primary, "0001-a") == (
+        "debt unreadable: .minions/debt.md: it is a link"
+    )
     debt.unlink()
     debt.write_text(text)
-    assert cards(debt, "0001-a") == ["0001·R1"]
-    assert part(debt, "0001-a") == "cards 0001·R1"
+    # turns: G24 — the cards are the change's by its number, not by its section.
+    assert part(tree, primary, "0001-a") == "cards 0001·R1"
     debt.write_bytes(text.encode() + b"## 0001-a\n\n- **0001\xff - a**\n")
-    assert cards(debt, "0001-a") == ["0001·R1"]
+    # turns: G24 — a bad byte makes the old file unreadable, no replacement character.
+    assert part(tree, primary, "0001-a") == (
+        "debt unreadable: .minions/debt.md: it is not UTF-8"
+    )
+    debt.write_text(text)
+    # The tree's folder joins the old file's: its card wins by id, a bad entry is named.
+    folder = tree / ".factory" / "debt"
+    folder.mkdir(parents=True)
+    (folder / "0001-R1.md").write_text("- **0001·R1 — won**\n")
+    (folder / "0001-R2.md").write_text("- **0001·R2 — new**\n")
+    (folder / "0001-r3.md").write_text("x\n")
+    assert part(tree, primary, "0001-a") == (
+        "cards 0001·R1 0001·R2"
+        " · bad entry .factory/debt/0001-r3.md: it is not a card's name"
+    )
+    (tree / ".factory").rename(tmp_path / "gone")
+    (tree / ".factory").symlink_to(tmp_path / "gone")
+    assert part(tree, primary, "0001-a") == "debt unreadable: .factory: it is a link"
 
 
 def test_debt_pin_stale_lock(tmp_path: Path) -> None:

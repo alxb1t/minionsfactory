@@ -2,10 +2,10 @@
 # requires-python = ">=3.12"
 # dependencies = []
 # ///
-"""Print the open cards in the primary's `.minions/debt.md`; none is a gap, not zero.
+"""Print the open cards of the primary checkout's debt, its folder and old file.
 
-A card is the title `- **<digits>·<id> — ` that `debtfile.count` reads.
-Why: 0030-change-impact design D7.
+A bad entry is named on stderr; a folder or old file that cannot be read is a gap.
+Why: 0030-change-impact design D7; 0167-factory-folder design D5 and D6.
 """
 
 import subprocess
@@ -17,13 +17,13 @@ import mflib.debtfile
 import mflib.layout
 
 TIMEOUT_SECONDS = 600
-DEBT = mflib.layout.debt_file(Path())
 
 
-def cards(root: Path) -> int | None:
-    """Return the open cards, or None when the repo keeps no debt file.
+def cards(root: Path) -> int:
+    """Return the open cards of the primary checkout's pool, 0 when none stands.
 
-    A debt file `debtfile.read` refuses, a link, raises `debtfile.Unreadable`.
+    A folder or old file that cannot be read raises `debtfile.Unreadable`; a bad
+    entry of the folder is named on stderr.
     """
     common = subprocess.run(
         ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
@@ -33,17 +33,17 @@ def cards(root: Path) -> int | None:
         check=True,
         timeout=TIMEOUT_SECONDS,
     ).stdout.strip()
-    path = mflib.layout.debt_file(mflib.layout.primary_of(common))
-    if not path.is_file():
-        return None
-    return mflib.debtfile.count(mflib.debtfile.read(path))
+    primary = mflib.layout.primary_of(common)
+    found = mflib.debtfile.folder_cards(primary)
+    old = mflib.debtfile.old_cards(primary)
+    for reason in found.bad:
+        print(f"bad entry {reason}", file=sys.stderr)
+    return len(mflib.debtfile.pool(found.cards, old))
 
 
 if __name__ == "__main__":
     try:
         found = cards(Path.cwd())
     except mflib.debtfile.Unreadable as error:
-        sys.exit(f"no {DEBT}: {error.reason}")
-    if found is None:
-        sys.exit(f"no {DEBT}")
+        sys.exit(f"no debt: {error.reason}")
     print(found)

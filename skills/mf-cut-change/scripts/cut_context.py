@@ -347,22 +347,24 @@ def run_dir() -> Path:
 def debt_section(item: list[str] | None, placed: list[Any]) -> str:
     """Return the `## Debt cards` text: cards on a cited path or listed by the item.
 
-    The cards are the run directory's `debt.md`, read and cut by
-    `skills/mflib/debtfile.py`; a debt it may not read stops with exit 2.
+    The pool is the worktree's folder and the primary's old file; a bad entry is named
+    in the section, and a folder or old file it cannot read stops with exit 2.
     """
-    path = mflib.layout.debt_file(_primary())
     try:
-        text = mflib.debtfile.read(path)
+        folder = mflib.debtfile.folder_cards(Path.cwd())
+        old = mflib.debtfile.old_cards(_primary())
     except mflib.debtfile.Unreadable as unread:
-        raise Stop(2, f"cut_context: cannot write — {path}: {unread.reason}") from None
+        raise Stop(2, f"cut_context: cannot write — {unread.reason}") from None
     cited = {cite.path for one in placed for cite in one.cites}
     listed = set(_ids(item_flags(item or []).get("debt", "")))
+    pool = mflib.debtfile.pool(folder.cards, old)
     kept = [
         card.strip()
-        for card in mflib.debtfile.blocks(text)
-        if mflib.debtfile.matched(card, cited) or mflib.debtfile.card_id(card) in listed
+        for ident, card in sorted(pool.items())
+        if mflib.debtfile.matched(card, cited) or ident in listed
     ]
-    return _section("Debt cards", kept)
+    bad = [f"Bad debt entry, read past — {reason}" for reason in folder.bad]
+    return _section("Debt cards", [*kept, *bad])
 
 
 def item_flags(parts: list[str]) -> dict[str, str]:
