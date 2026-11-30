@@ -9765,6 +9765,76 @@ def test_a_build_dead_in_simplify_resumes_at_it(
     assert _git(root, "tag", "-l") == "v0.1.0"
 
 
+@pytest.mark.slow
+def test_a_run_empties_its_scratch_folder_and_refuses_a_claim_it_cannot_take(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    fake: Callable[..., Path],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # The half of the stale-lock test that proves code which stays; no lock is in it.
+    # Why: 0167-factory-folder converge card R1.
+    conduct = _conduct()
+    fake()
+    root = _primary(tmp_path)
+    tree = _version(root, "0001-todo", "- [x] 1 — Todo\n")
+    _findings(root, "0001-todo", _git(tree, "rev-parse", "HEAD"))
+
+    def run() -> int:
+        return _main(
+            conduct, root, "run", "--executor", "claude", monkeypatch=monkeypatch
+        )
+
+    # A run starts its workers' scratch folder empty, and follows no link there.
+    scratch = root / ".minions" / "tmp"
+    scratch.mkdir()
+    (scratch / "left.txt").write_text("x\n")
+    assert run() == 0
+    assert scratch.is_dir() and not (scratch / "left.txt").exists()
+
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "kept.txt").write_text("x\n")
+    shutil.rmtree(scratch)
+    scratch.symlink_to(outside)
+    assert run() == 0
+    assert not scratch.is_symlink() and scratch.is_dir()
+    assert not list(scratch.iterdir())
+    assert (outside / "kept.txt").read_text() == "x\n"
+
+    # A claim the folder's open let through and the take refuses stops the run in
+    # a named line, not a traceback.
+    def refuse(path: Path) -> None:
+        raise OSError(errno.EACCES, "Permission denied")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(mflib.claim, "take", refuse)
+        capsys.readouterr()
+        assert run() == 2
+    assert capsys.readouterr().out.startswith(
+        "run: cannot run — .minions/runs/active: Permission denied"
+    )
+
+    # A link at `.minions`, which a worker hides from git, stops the run at its
+    # claim: its target's `tmp` keeps its file and its `runs/` gains nothing.
+    # Why: 0084-ship-fixes-2's delta; 0155-roots design D1.
+    minions, aside = root / ".minions", tmp_path / "aside"
+    minions.rename(aside)
+    minions.symlink_to(aside)
+    (root / ".git" / "info" / "exclude").write_text(".minions\n")
+    (aside / "tmp" / "kept.txt").write_text("x\n")
+    listed = sorted(path.name for path in (aside / "runs").iterdir())
+    capsys.readouterr()
+    assert run() == 2
+    assert capsys.readouterr().out.startswith("run: cannot run — .minions/runs: ")
+    assert (aside / "tmp" / "kept.txt").read_text() == "x\n"
+    assert sorted(path.name for path in (aside / "runs").iterdir()) == listed
+    # A target with no `runs/` gains none: the run makes nothing through the link.
+    shutil.rmtree(aside / "runs")
+    assert run() == 2
+    assert not (aside / "runs").exists()
+
+
 def _old_layout(root: Path) -> tuple[Path, Path]:
     """Return a built version and one halted in its build, their files at old paths.
 
@@ -15578,13 +15648,31 @@ def test_a_bad_card_halt_resumes_once_the_pool_reads_clean(tmp_path: Path) -> No
     (old / "backlog.md").write_text("# Backlog\n")
     assert stage() == ("converge-halted", line)
     (old / "backlog.md").unlink()
+    card = f"{layout.debt_rel()}/0200-S1.md"
+    (tree / card).write_text("- **0200·S1 — x**\n")
+    assert stage() == ("converge-halted", line)
+    _git(tree, "add", card)
+    _git(tree, "commit", "-q", "-m", "a card the pool holds")
     resumed = ("converge", "halted on a debt entry that is gone: resumes at Step 9")
     assert stage() == resumed
 
 
 def test_a_failed_commit_in_the_debt_step_stays_halted(tmp_path: Path) -> None:
-    _, _, line, stage = _debt_halted(tmp_path, "debt step — git commit failed: no name")
+    root, tree, line, stage = _debt_halted(
+        tmp_path, "debt step — git commit failed: no name"
+    )
     assert stage() == ("converge-halted", line)
+    head = _git(tree, "rev-parse", "HEAD").strip()
+    halt = f"{line} · head {head}"
+    folder = root / ".minions" / "changes" / "0001-todo"
+    (folder / "status_log.md").write_text(
+        f"# t\n\n## Run 1 — d\n{halt}\n10:00:00 · round 1 · start — base a\n"
+    )
+    for role in ("conformance", "adversarial"):
+        text = f"---\nverdict: clean\nhead: {head}\nround: 1\n---\n"
+        (folder / f"{role}.md").write_text(text)
+    _git(tree, "commit", "-q", "--allow-empty", "-m", "a commit past the halt")
+    assert stage() == ("converge-halted", halt)
 
 
 @pytest.mark.slow
@@ -17809,6 +17897,7 @@ def test_pin_j_conduct_unjudged_names_why(tmp_path: Path) -> None:
     assert why() is None
 
 
+@pytest.mark.slow
 def test_a_recorded_card_commit_leaves_a_version_judged(tmp_path: Path) -> None:
     conduct = _conduct()
     root, folder, head = _pin_judged(tmp_path)

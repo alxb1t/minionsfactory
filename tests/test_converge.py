@@ -622,6 +622,7 @@ def test_a_freeze_reads_the_cards_of_a_lone_backlog(host: Host) -> None:
     assert "The folder's card" in cards.read_text()
 
 
+@pytest.mark.slow
 def test_a_catch_up_patch_holds_no_line_of_a_card_an_integrate_merge_brought(
     host: Host,
 ) -> None:
@@ -769,6 +770,7 @@ def test_the_freeze_writes_the_patch_the_bundle_and_the_debt_cards(host: Host) -
     assert "## Stale-claim candidates\nNone.\n" in (folder / "evidence.md").read_text()
 
 
+@pytest.mark.slow
 def test_a_builders_commit_that_touches_a_card_halts_the_freeze(host: Host) -> None:
     card = {".factory/debt/0157-S2.md": "- **0157·S2 — a card**\n"}
     foreign = _commit(host.tree, card, "feat(0001-a): a card")
@@ -789,6 +791,7 @@ def test_a_builders_commit_that_touches_a_card_halts_the_freeze(host: Host) -> N
     assert run(host) == 0
 
 
+@pytest.mark.slow
 def test_integrates_merge_bringing_a_card_passes_the_freeze(host: Host) -> None:
     card = {".factory/debt/0166-R1.md": "- **0166·R1 — main's card**\n"}
     _commit(host.primary, card, "chore(release): v0.2.0")
@@ -2238,6 +2241,7 @@ def test_behind_gives_no_catch_up_at_converges_own_card_commit(host: Host) -> No
     assert converge["behind"](context) == judged
 
 
+@pytest.mark.slow
 def test_a_card_commit_neither_answers_a_halt_nor_stops_an_answer(host: Host) -> None:
     converge = _converge()
     context = _pin_context(converge, host)

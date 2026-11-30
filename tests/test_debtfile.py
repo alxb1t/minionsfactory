@@ -363,6 +363,9 @@ def test_the_skip_set_keeps_a_taken_id_out_of_a_writers_old_file() -> None:
 
 
 def test_a_card_is_written_once(tmp_path: Path) -> None:
+    with pytest.raises(debtfile.Unwritten):
+        debtfile.write_card(tmp_path, "../../outside", "x\n")
+    assert not (tmp_path / "outside.md").exists()
     assert debtfile.write_card(tmp_path, "0162·S3", "- **0162·S3 — é**\r\n") is True
     card = layout.debt_dir(tmp_path) / "0162-S3.md"
     assert card.read_bytes() == "- **0162·S3 — é**\r\n".encode()
@@ -410,6 +413,11 @@ def test_a_card_file_is_taken_out_by_its_id(tmp_path: Path) -> None:
     (folder / "0001-R1.md").symlink_to(tmp_path / "target.md")
     assert debtfile.take_out(tmp_path, "0001·R1") is True
     assert (folder / "0001-R2.md").read_text() == _NEW
+    (tmp_path / "outside.md").write_text("x")
+    with pytest.raises(debtfile.Unwritten) as walked:
+        debtfile.take_out(tmp_path, "../../outside")
+    assert walked.value.reason.endswith("outside.md: it is not a card's name")
+    assert (tmp_path / "outside.md").read_text() == "x"
     (tmp_path / ".factory").rename(tmp_path / "moved")
     (tmp_path / ".factory").symlink_to(tmp_path / "moved")
     with pytest.raises(debtfile.Unwritten) as linked:

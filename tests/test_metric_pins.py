@@ -2161,6 +2161,8 @@ _CARDS = {
     "empty": ("", 0),
     "crlf": ("- **0023·a**\r\n- **0024·b**\r\n", 0),
     "sections": (_SECTIONS, 1),
+    # turns: G24 — 30_000 lines went over the read bound; 18_000 stay under it (252 KB).
+    "many": ("- **0023·a**\n" * 18_000, 0),
 }
 
 

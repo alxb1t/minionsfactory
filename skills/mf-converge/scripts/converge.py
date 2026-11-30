@@ -1433,13 +1433,7 @@ def _named(listing: str) -> set[str]:
 
     e.g. "<the folder>/0162-S3.md\0src/a.py" → {"0162·S3"}
     """
-    folder = f"{mflib.layout.debt_rel()}/"
-    return {
-        mflib.layout.card_ident(path.removeprefix(folder))
-        for path in (part.strip("\n") for part in listing.split("\0"))
-        if path.startswith(folder)
-        and mflib.debtfile.CARD_NAME.fullmatch(path.removeprefix(folder))
-    }
+    return mflib.debtfile.named(listing)
 
 
 def _held(context: Context) -> set[str]:
@@ -1506,12 +1500,7 @@ def _pool(
         if ident in mine and ident not in held:
             _take_out(context, ident)
     found = _folder(context)
-    rel = mflib.layout.debt_rel()
-    untracked = (
-        f"{rel}/{mflib.layout.card_name(ident)}: it is untracked"
-        for ident in found.cards
-        if ident not in held and ident not in (kept or set())
-    )
+    untracked = mflib.debtfile.untracked(found.cards, held, kept or ())
     if bad := [*found.bad, *untracked]:
         raise Halt(f"{UNREAD} {'; '.join(bad)}")
     return mflib.debtfile.pool(found.cards, old, skip)
@@ -1705,13 +1694,13 @@ def debt(context: Context) -> Debt:
         repeat = REPEAT.search(card.fields.get("Related", ""))
         text = pool.get(repeat[1], "") if repeat else ""
         repeated = next(iter(mflib.findings.cards(text, "")), None)
-        if repeated is None or repeated.id in cleared:
+        if repeated is None or repeat is None or repeat[1] in cleared:
             continue
         code, command = still_true(context, repeated.fields.get("Still true?", ""))
         if code == 1:
-            _take_out(context, repeated.id)
-            cleared.append(repeated.id)
-            checks[repeated.id] = command
+            _take_out(context, repeat[1])
+            cleared.append(repeat[1])
+            checks[repeat[1]] = command
     stamp(context, f"debt — {_debt_detail(Debt(written, moot, cleared, 0, checks))}")
     wrote = [i for i in [*written, *copied] if i not in cleared]
     gone = [i for i in cleared if i not in held]

@@ -1184,13 +1184,19 @@ def _converge_halt(runs: Path, change: str) -> str | None:
 
 
 def _pool_reads(primary: Path, tree: Path) -> bool:
-    """Return whether the worktree's folder and the old file read with no bad entry."""
+    """Return whether the worktree's folder and the old file read as a writer does.
+
+    A bad entry, or a card file `HEAD` does not hold, is not clean.
+    """
     try:
-        clean = not mflib.debtfile.folder_cards(tree).bad
+        found = mflib.debtfile.folder_cards(tree)
         mflib.debtfile.old_cards(primary)
     except mflib.debtfile.Unreadable:
         return False
-    return clean
+    rel = mflib.layout.debt_rel()
+    listed = _git(tree, "ls-tree", "-r", "-z", "--name-only", "HEAD", rel)
+    held = mflib.debtfile.named(listed)
+    return not found.bad and not mflib.debtfile.untracked(found.cards, held)
 
 
 def _debt_resumes(primary: Path, tree: Path, halt: str) -> str | None:
@@ -1319,13 +1325,13 @@ def _answered(runs: Path, tree: Path, change: str, halt: str) -> bool:
     """Return whether a commit answered a converge halt.
 
     Why: 0071-ship-fixes design D5; 0084-ship-fixes-2 design D1;
-    0092-amend-round design D2.
+    0092-amend-round design D2; 0167-factory-folder design D15.
     """
     found = HALT_HEAD.search(halt)
     halted = found and _maybe(
         tree, "rev-parse", "-q", "--verify", f"{found[1]}^{{commit}}"
     )
-    if not halted:
+    if not halted or mflib.statuslog.names_debt(halt):
         return False
     halted = halted.strip()
     if _judges(runs, tree, [halted], _git(tree, "rev-parse", "HEAD").strip()):

@@ -1471,6 +1471,31 @@ def test_finish_pays_a_card_the_default_branch_no_longer_holds(repo: Repo) -> No
 
 
 @pytest.mark.slow
+def test_finish_keeps_a_card_the_default_branch_deleted_and_holds_again(
+    repo: Repo,
+) -> None:
+    _card_commit(repo, "0000-R3.md")
+    path = f"{FOLDER_OF_CARDS}/0000-R3.md"
+    repo.git("switch", "-q", "main")
+    repo.put(path, CARD_FILE.format(id="0000·R3"))
+    repo.commit("main holds the card")
+    repo.git("rm", "-q", path)
+    repo.commit("main pays the card")
+    repo.put(path, CARD_FILE.format(id="0000·R3"))
+    repo.commit("main holds the card again")
+    repo.git("switch", "-q", CHANGE)
+    repo.git("merge", "-q", "-m", "chore(integrate): merge main", "main")
+    repo.judge("conformance")
+    repo.judge("adversarial")
+    repo.ready()
+    code, lines = repo.finish()
+    assert (code, lines[-1]) == (0, DONE)
+    assert "release: ok — debt: 0000·R3 dropped — main no longer holds it" not in lines
+    held = repo.git("ls-tree", "-r", "--name-only", "HEAD", FOLDER_OF_CARDS)
+    assert held.split() == [path]
+
+
+@pytest.mark.slow
 def test_a_paid_card_whose_file_is_a_link_halts(repo: Repo) -> None:
     _paying(repo, "debt: [0000·R1]\n", None)
     _card_commit(repo, "0000-R1.md", link=True)

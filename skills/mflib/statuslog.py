@@ -19,7 +19,7 @@ HEADING = "## Run"
 EVENT = re.compile(
     r"^\d\d:\d\d:\d\d · round (\d+) · (by rule|[a-z-]+)(?: —(?: (.*))?)?$"
 )
-LINE_BREAKS = re.compile(r"[\r\n]+")
+LINE_BREAKS = re.compile("[\r\n\x0b\x0c\x1c-\x1e\x85  ]+")
 WORKER = re.compile(r" worker exit -?\d+| timed out after ")
 NAMES = (
     *("start", "freeze", "fan-out", "verdicts", "shadow", "fix", "verify"),

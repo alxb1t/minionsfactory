@@ -341,9 +341,11 @@ def test_stamp_flattens_each_run_of_line_breaks_to_one_space(tmp_path: Path) -> 
     # Why: 0136-status-log design D8.
     log = _log(tmp_path, f"# t\n\n## Run 1 — d\n{_START}\n")
 
-    written = statuslog.stamp(log, ["round 1 · halt — a\nb\r\n\nc"], None, None)
+    # Why: 0167-factory-folder S2 — every separator `splitlines` cuts at flattens too.
+    cut = "a\nb\r\n\nc d\x0be\x0cf\x85g\x1ch i"
+    written = statuslog.stamp(log, [f"round 1 · halt — {cut}"], None, None)
 
-    assert written == ["10:02:03 · round 1 · halt — a b c"]
+    assert written == ["10:02:03 · round 1 · halt — a b c d e f g h i"]
     assert log.read_text().splitlines()[3:] == [written[0], _START]
 
 

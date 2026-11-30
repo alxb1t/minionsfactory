@@ -221,6 +221,32 @@ def folder_cards(tree: Path) -> Folder:
     return Folder(cards, bad)
 
 
+def named(listing: str) -> set[str]:
+    r"""Return the card ids of a NUL-separated path list, by the folder's file names.
+
+    e.g. "<the folder>/0162-S3.md\0src/a.py" → {"0162·S3"}
+    """
+    folder = f"{layout.debt_rel()}/"
+    parts = (part.strip("\n") for part in listing.split("\0"))
+    names = (part.removeprefix(folder) for part in parts if part.startswith(folder))
+    return {layout.card_ident(name) for name in names if CARD_NAME.fullmatch(name)}
+
+
+def untracked(
+    cards: Iterable[str], held: Collection[str], kept: Collection[str] = ()
+) -> list[str]:
+    """Return a bad entry, naming its file, for each card neither held nor kept.
+
+    e.g. ["0200·S1"], set() → [".factory/debt/0200-S1.md: it is untracked"]
+    """
+    rel = layout.debt_rel()
+    return [
+        f"{rel}/{layout.card_name(ident)}: it is untracked"
+        for ident in cards
+        if ident not in held and ident not in kept
+    ]
+
+
 def _stands(path: Path, where: str) -> bool:
     """Return whether anything stands at `path`, a link not followed.
 
@@ -312,6 +338,8 @@ def write_card(tree: Path, ident: str, text: str) -> bool:
     name = layout.card_name(ident)
     where = f"{layout.debt_rel()}/{name}"
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+    if "/" in name:
+        raise Unwritten(f"{where}: it is not a card's name")
     try:
         data = text.encode()
     except ValueError as error:
@@ -342,6 +370,8 @@ def take_out(tree: Path, ident: str) -> bool:
     """
     name = layout.card_name(ident)
     where = f"{layout.debt_rel()}/{name}"
+    if "/" in name:
+        raise Unwritten(f"{where}: it is not a card's name")
     try:
         fd = statefile.open_folder(tree, layout.FACTORY, layout.DEBT)
     except FileNotFoundError:

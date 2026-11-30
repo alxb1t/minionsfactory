@@ -361,24 +361,6 @@ by plan` or `<role>: skipped`.**
 - **Why:** left to judgement, a costly defect is graded a nit and a typo blocking. The anchors fix the floor; the
   drift tier keeps prose out of the loop.
 
-### D16 · Deferred work is a card in the repo's debt file
-
-**Once the loop is clean, converge fixes this run's small cards and its drift,
-checked by one verify pass that is no round ([D71](#d71--the-cut-and-converge-read-what-changed)). Everything else,
-save an amend card ([D15](#d15--anchored-harms-block-drift-never-does)), becomes a card — why, when, what,
-priority, fix and size, trigger, still true? — in the gitignored `.minions/debt.md`: one file per repository, in
-the primary's `.minions/`, shared by every worktree, written and parsed by `skills/mflib/debtfile.py`, and written
-under `.minions/debt.lock`, a lock that knows its holder. A card is a finding of
-the check loop, or of the hand read that stands in for it; work with no finding behind it is planning, and lives
-outside the repo. The debt never blocks a release; a paydown change lists the cards it closes and its release
-deletes them.**
-
-- **Why:** small fixes are cheapest while the context is fresh. A debt that blocks would block every release, and
-  one kept outside the repo cannot cite `path:line`.
-- **Accepts:** superseded by [D92](#d92--the-debt-is-committed-cards-under-factorydebt): the debt file was
-  gitignored and lived on one machine, and a second person or a cloud run needed to read it.
-- **Superseded by:** [D92](#d92--the-debt-is-committed-cards-under-factorydebt).
-
 ### D92 · The debt is committed cards under `.factory/debt/`
 
 **Once the loop is clean, converge fixes this run's small cards and its drift, checked by one verify pass that is no
@@ -389,16 +371,18 @@ repository too. Only the scripts write a card file: converge, in one recorded co
 release commit. A card leaves only by a paydown change's `debt:` list, a still-true check that proves it gone, or the
 default branch no longer holding it. The old `.minions/debt.md` is read by id beside the folder, the committed card
 winning, until the version that moves the run state. A commit that is no commit of the scripts and touches the folder
-halts the version. The debt never blocks a release.**
+halts the version. A card is a finding of the check loop, or of the hand read that stands in for it; work with no
+finding behind it is planning, and lives outside the repo. The debt never blocks a release.**
 
 - **Why:** a second machine and a cloud line cannot read an ignored file, and the lock kept for the file's two writers
-  goes with it. Cards read by strict rules and written once by scripts leave no whole-file rewrite to lose a byte.
+  goes with it. Cards read by strict rules and written once by scripts leave no whole-file rewrite to lose a byte. Small
+  fixes are cheapest while the context is fresh, and a debt that blocks would block every release.
 - **Accepts:** the debt is public in a public repository, security cards included, accepted by the person on
   2026-11-29 · `debt.record` stops a confused worker, not a hostile one · a card file that fails the strict read halts
   every writer · the fallback to the old file stays until the run state moves.
 - **Rejected:** a local pool or a setting · a commit at the cut · a card format beyond the text of today · a checker
   that judges a card.
-- **Supersedes:** [D16](#d16--deferred-work-is-a-card-in-the-repos-debt-file).
+- **Supersedes:** D16, deleted: the debt file in the primary's `.minions/`, the lock beside it, and the gitignore.
 
 ### D17 · The release verifies, folds, archives, tags, and on the person's yes merges and pushes
 

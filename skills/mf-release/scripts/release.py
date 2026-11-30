@@ -932,14 +932,7 @@ def _named(listing: str) -> set[str]:
 
     e.g. "<the folder>/0162-S3.md\0src/a.py" → {"0162·S3"}
     """
-    folder = f"{mflib.layout.debt_rel()}/"
-    parts = (part.strip("\n") for part in listing.split("\0"))
-    names = (part.removeprefix(folder) for part in parts if part.startswith(folder))
-    return {
-        mflib.layout.card_ident(name)
-        for name in names
-        if mflib.debtfile.CARD_NAME.fullmatch(name)
-    }
+    return mflib.debtfile.named(listing)
 
 
 def _held(git: Git) -> set[str]:
@@ -949,10 +942,11 @@ def _held(git: Git) -> set[str]:
 
 
 def _deleted(git: Git, default: str) -> set[str]:
-    """Return the ids of the card files the default branch held and has deleted."""
+    """Return the ids of the card files the default branch held and no longer holds."""
     rel = f"{mflib.layout.debt_rel()}/"
     listed = ("log", "--format=", "--name-only", "-z", "--diff-filter=D")
-    return _named(git.out(*listed, default, "--", rel))
+    now = _named(git.out("ls-tree", "-r", "-z", "--name-only", default, "--", rel))
+    return _named(git.out(*listed, default, "--", rel)) - now
 
 
 def _skip(git: Git, primary: Path, default: str) -> frozenset[str]:
