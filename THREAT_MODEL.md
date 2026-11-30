@@ -111,10 +111,10 @@ What a security review weighs MF's changes against. Read by the cut, build and c
   one halts its version alone. The findings files are read and written by `skills/mflib/findings.py`, through the read and
   the staged write of `skills/mflib/statefile.py`, which follow no link, the staged write opening its folder from the
   primary, `.minions` a part refused as a link; a malformed one reads, to the conductor's security readers, as a blocking security card. The debt is
-written through `skills/mflib/debtfile.py`, which holds the folder it opens from the primary, `.minions` a part it does
-not follow, and releases its lock only while the lock holds its token. The start-of-run move of an old layout's files,
-`migrate_layout`, and of an old `backlog.md`, `migrate_debt`, follow no link they find: each halts on one, and
-`migrate_debt` on a `backlog.md` that is no regular file. The marks of a change's folder are read by
+read and written through `skills/mflib/debtfile.py`: it opens the folder `.factory/debt/` from the tree through one
+descriptor, `.factory` and `debt` each refused as a link, reads a card through no link, refusing what is no regular file, a bad
+byte and a file over its bound, and writes a card once, where no file stands; the old `.minions/debt.md` is read by the same
+rules. The start-of-run move of an old layout's files, `migrate_layout`, follows no link it finds and halts on one. The marks of a change's folder are read by
   `skills/mflib/marks.py` through no link, refusing what is no regular file, a bad byte and a file over its bound: a stop
   mark so read halts its version and a pass mark reads as absent. Its read and its staged write open the change folder from
   the primary, `.minions` a part refused as a link, and follow no link at the mark or at the change folder; its stand test
@@ -164,7 +164,7 @@ round. A test module stays off it: conformance judges every test edit under *Gat
 hooks reshape the whole run, is on it.
 
 - `skills/*/scripts/*` — the bundled scripts, the conductor's among them, run on the operator's machine.
-- `skills/mflib/*` — the shared home: the port to the OS, the layout of the run directory and of the home folder, and the formats of the state files — the staged write, the status log, the findings files, `findings.py`, the debt file, `debtfile.py`, the run log, `runlog.py`, the claim, `claim.py`, the models file, `modelsfile.py`, the marks of a change's folder, `marks.py`, the kept files, kept.py, the pin's files and the read of `ship.toml` among them, the price table, `prices.py`, and the home queue, `queue.py`, each following no link, and the old forms of a run, `eras.py`, which reads and writes nothing, reads `layout.py`'s old names and no disk, and which no station loads — loaded by the scripts that run on the operator's machine.
+- `skills/mflib/*` — the shared home: the port to the OS, the layout of the run directory and of the home folder, and the formats of the state files — the staged write, the status log, the findings files, `findings.py`, the debt cards under `.factory/debt/`, `debtfile.py`, the run log, `runlog.py`, the claim, `claim.py`, the models file, `modelsfile.py`, the marks of a change's folder, `marks.py`, the kept files, kept.py, the pin's files and the read of `ship.toml` among them, the price table, `prices.py`, and the home queue, `queue.py`, each following no link, and the old forms of a run, `eras.py`, which reads and writes nothing, reads `layout.py`'s old names and no disk, and which no station loads — loaded by the scripts that run on the operator's machine.
 - `scripts/*` — the metric scripts the gate and the collector run, and the setup script a cloud environment runs as root.
 - `skills/mf-bootstrap/templates/*` — what a new repo's gate, ignore list and threat model start from.
 - `skills/mf-ship/SKILL.md` — the unattended run's instructions, its merges and pushes.
@@ -205,7 +205,9 @@ hooks reshape the whole run, is on it.
 - A malicious operator, and the host CLI's own security.
 - **A worker steering the conductor through what it may write.** A worker must write `.git`, its worktree and the run directory,
   and the unsandboxed conductor reads them: git config, worktree entries, the claim. A hostile worker may influence the conductor
-  this way. The person accepted this class on 2026-11-01, for confused and prompt-injected agents, with
+  this way. The run directory's `models.toml` and `debt.record` are in it: the record names the commits of the scripts
+  ([D92](docs/decisions.md#d92--the-debt-is-committed-cards-under-factorydebt)), and stops a confused worker, not a hostile
+  one. The person accepted this class on 2026-11-01, for confused and prompt-injected agents, with
   credentials denied on Claude; a Codex worker reads `~`, its network off. A route in this class is carded; only a new
   class blocks, anchors included. A converge fixer correcting the `design.md` prose a `drift` card names, appending a
   fix note, or rewording the spec delta and a decision's body under a `Plan-text:` trailer, is in this class too, as a
@@ -235,13 +237,17 @@ hooks reshape the whole run, is on it.
   status log's ` · grant` mark, which a worker writes, so a forged size or a dropped mark buys a converge round past a cap, at most
   one a version a run.
 - **A security card is the category its checker writes.** C4 of `0095-converge-roles`, confirmed by the person on 2026-11-11: the rescue and the supervisor are barred from a blocking adversarial card whose Priority's category is none of `stability`, `data integrity`, `functional correctness`, `performance` and `maintainability`, an unread one among them; `skills/mflib/findings.py` reads it so in converge as in `conduct.py`. A security harm graded under one of those categories reaches them under the version's switch ([D60](docs/decisions.md#d60--a-run-heals-its-own-halts), [D61](docs/decisions.md#d61--a-supervisor-answers-what-rescue-diagnoses)).
+- **The debt is public in a public repository.** Every card is a committed file under `.factory/debt/`, a security card
+  included, so a public repository publishes it. The person accepted this on 2026-11-29: security cards are closed first,
+  and an attacker does not need the list
+  ([D92](docs/decisions.md#d92--the-debt-is-committed-cards-under-factorydebt)).
 - **A planted skip.** `models.toml` is worker-writable, so a worker can write `skip = true` under `[converge]` or a checker's
   table and skip the check that would catch it ([D75](docs/decisions.md#d75--a-person-may-skip-converge-or-a-checker-per-version)).
   Accepted, as the `decide` switch is. The fix is moving the switches where no worker writes.
 
 ## Known gaps
 
-Carded in `.minions/debt.md`, accepted until paid down: `0034·R9`. D47 accepts `Ship tools:`.
+Carded in `.factory/debt/`, and in `.minions/debt.md` while it stands, accepted until paid down: `0034·R9`. D47 accepts `Ship tools:`.
 
 - A plugin enabled outside the user settings file, managed settings among them, still starts in a Claude worker (`0100·S6`).
 
@@ -295,7 +301,9 @@ Carded in `.minions/debt.md`, accepted until paid down: `0034·R9`. D47 accepts 
 - A Codex worker's untrusted trees rest on Codex's `-c` and trust code: the drill re-proves them after a Codex upgrade.
 - A worker can forge a gate record in `.minions/gate/`, so a later station reuses a green no gate ran; the release's
   post-fold gate runs fresh, so a red tree never reaches a tag. `release.py finish` runs it with `--fresh`, and
-  `test_finish_halts_on_a_red_gate` and `test_finish_commits_once_and_tags` of `tests/test_release.py` hold it.
+  `test_finish_halts_on_a_red_gate` and `test_finish_commits_once_and_tags` of `tests/test_release.py` hold it. This is true
+  again with `0152·S2` paid: `_released` halts on a release commit the scripts did not record, which
+  `test_a_worker_made_release_commit_is_no_release_commit_the_scripts_made` holds.
 - A station run by hand leaves no live mark, so an install or a run's end can move the `mf-*` links under it
   ([D55](docs/decisions.md#d55--one-pinned-mf-release-per-machine)).
 - A `make install-skills TAG=<tag>` exports from the checkout, so a tag a worker moved or an object it rewrote in the

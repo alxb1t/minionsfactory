@@ -10,7 +10,7 @@ The phases move the debt to `.factory/debt/`: the pins first, the home next, the
 - [x] 4 — Converge · hard
 - [x] 5 — The release · moderate
 - [x] 6 — The conductor · moderate
-- [ ] 7 — The record · moderate
+- [x] 7 — The record · moderate
 
 ## 1 — The pins
 
@@ -116,13 +116,13 @@ The phases move the debt to `.factory/debt/`: the pins first, the home next, the
 
 ## 7 — The record
 
-- [ ] 7.1 In `docs/decisions.md` add the next decision after [D16](../../../docs/decisions.md#d16--deferred-work-is-a-card-in-the-repos-debt-file): the debt is committed under `.factory/debt/`, one card a file, written by converge's commit and the release commit and taken out only by the `debt:` list, a still-true check, the cards the default branch no longer holds, the old file read until the version that moves the run state; mark [D16](../../../docs/decisions.md#d16--deferred-work-is-a-card-in-the-repos-debt-file) superseded by it, its **Accepts** line included.
+- [x] 7.1 In `docs/decisions.md` add the next decision after [D16](../../../docs/decisions.md#d16--deferred-work-is-a-card-in-the-repos-debt-file): the debt is committed under `.factory/debt/`, one card a file, written by converge's commit and the release commit and taken out only by the `debt:` list, a still-true check, the cards the default branch no longer holds, the old file read until the version that moves the run state; mark [D16](../../../docs/decisions.md#d16--deferred-work-is-a-card-in-the-repos-debt-file) superseded by it, its **Accepts** line included.
   Verify: `uv run pytest tests/test_structure.py -n auto -q` exits `0`.
-- [ ] 7.2 In `THREAT_MODEL.md` add under `## Out of scope` the line that the debt is public in a public repository, security cards included, accepted by the person on 2026-11-29; name `debt.record` in the first accepted class beside `models.toml`, as a record that stops a confused worker and not a hostile one; point the lines that name `.minions/debt.md` (113-117, 167 and 244) at the folder; make *Known gaps* name `.factory/debt/` and say the post-fold gate runs fresh, true again once `0152·S2` is paid.
+- [x] 7.2 In `THREAT_MODEL.md` add under `## Out of scope` the line that the debt is public in a public repository, security cards included, accepted by the person on 2026-11-29; name `debt.record` in the first accepted class beside `models.toml`, as a record that stops a confused worker and not a hostile one; point the lines that name `.minions/debt.md` (113-117, 167 and 244) at the folder; make *Known gaps* name `.factory/debt/` and say the post-fold gate runs fresh, true again once `0152·S2` is paid.
   Verify: `uv run pytest tests/test_structure.py -n auto -q` exits `0`.
-- [ ] 7.3 In `skills/mf-cut-change/SKILL.md` have each `debt:` id looked up in the pool; in `skills/mf-plan/SKILL.md` have the triggers and the count read as the pool, by id, from `.factory/debt/` at `<ref>` with `git ls-tree` and `git show`, and from the old file on disk; in `skills/mf-converge/references/worker.md` (lines 13 and 160) say a card is a file named by its id; in `skills/mf-release/SKILL.md` and `skills/mf-converge/SKILL.md` name the folder where they name the file.
+- [x] 7.3 In `skills/mf-cut-change/SKILL.md` have each `debt:` id looked up in the pool; in `skills/mf-plan/SKILL.md` have the triggers and the count read as the pool, by id, from `.factory/debt/` at `<ref>` with `git ls-tree` and `git show`, and from the old file on disk; in `skills/mf-converge/references/worker.md` (lines 13 and 160) say a card is a file named by its id; in `skills/mf-release/SKILL.md` and `skills/mf-converge/SKILL.md` name the folder where they name the file.
   Verify: `uv run pytest tests/test_skills.py -n auto -q` exits `0`.
-- [ ] 7.4 Add to `tests/test_structure.py` a test that `.betterleaks.toml` and `skills/mf-bootstrap/templates/.betterleaks.toml.tmpl` allowlist no path under `.factory/` ([G7](design.md#d16)).
+- [x] 7.4 Add to `tests/test_structure.py` a test that `.betterleaks.toml` and `skills/mf-bootstrap/templates/.betterleaks.toml.tmpl` allowlist no path under `.factory/` ([G7](design.md#d16)).
   Verify: `uv run pytest tests/test_structure.py -n auto -q` exits `0`.
-- [ ] 7.5 Say what is true after in `AGENTS.md` (line 54), `CONTRIBUTING.md` (lines 33-34) and `docs/recipes.md` (lines 58-59): the debt is the cards under `.factory/debt/`, written through `skills/mflib/debtfile.py` with its path from `layout.debt_dir`, and no lock.
+- [x] 7.5 Say what is true after in `AGENTS.md` (line 54), `CONTRIBUTING.md` (lines 33-34) and `docs/recipes.md` (lines 58-59): the debt is the cards under `.factory/debt/`, written through `skills/mflib/debtfile.py` with its path from `layout.debt_dir`, and no lock.
   Verify: `uv run pytest tests/test_structure.py tests/test_skills.py tests/test_converge.py tests/test_release.py tests/test_conduct.py -n auto -q` exits `0`.

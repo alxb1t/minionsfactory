@@ -135,14 +135,16 @@ changed path that is no spec and no Markdown file, then, in this order: writes `
 in `proposal.md` and moves the change to `openspec/changes/archive/<change-id>/`; renames `## [Unreleased]` to
 `## [<tag without the v>] - <today>`, seeds an empty one above it and writes the `Gate:` line (local time, CI time,
 the previous version's times); bumps the version file and its lock, or records `version file: none`; collects the
-metrics, or records `metrics: none — no catalogue`; stages by name; runs the gate fresh; halts on any unstaged change
+metrics, or records `metrics: none — no catalogue`; deletes the card files under `.factory/debt/` of the paid cards
+named by `debt:` (else `backlog:`) and of the cards the default branch no longer holds, or records `debt: none`; stages
+by name, those files among them; runs the gate fresh; halts on any unstaged change
 or untracked file; commits `chore(release): <tag>`, the skip lines of a skipped converge or checker in its body and
-`Change: <change-id>` alone as trailer; makes the annotated tag, local only; clears the paid cards named by `debt:`
-(else `backlog:`) from `.minions/debt.md`, or records `debt: none`; and halts while `release.flag` stands.
+`Change: <change-id>` alone as trailer; makes the annotated tag, local only; and halts while `release.flag` stands.
 
 A red gate halts with nothing committed or tagged: report it and stop, and never repair it by weakening anything. Name
 reverting the staged tree as the person's. A release that died after the commit is run again: `pre` prints `resume`,
-and `finish` tags a missing tag, runs the gate on the tree and clears the debt again.
+and `finish` tags a missing tag and runs the gate on the tree. A release commit the scripts did not make halts: a
+person resets it by hand.
 
 **Write no other changelog prose.** The phases that earned the entries wrote them.
 
@@ -168,7 +170,9 @@ On yes, in order. A failure is a **halt**: report the error and the commands sti
    checks that `HEAD` is the release commit with `<tag>` on it, that `release.flag` is absent, that the default
    branch is an ancestor of `HEAD` and that the primary's tree is clean, switches a primary that is this checkout to
    the default branch, merges with `--no-ff` and the message `Merge branch '<branch>'` with `Change: <change-id>`
-   alone as trailer, and checks that the default branch's tree is the branch's. A `base:` halt means the default
+   alone as trailer, and checks that the default branch's tree is the branch's; it then takes the old
+   `.minions/debt.md` out once every card it holds is on a card file or taken out, else names the ids that keep it.
+   A `base:` halt means the default
    branch moved past the release: run `/mf-release <change-id>` again, whose `pre` drops it.
 2. Under `merge=yes`, skip this: `conduct.py` pushes. **No `origin`:** `git remote get-url origin` fails → push
    nothing, and say so in your sentences.

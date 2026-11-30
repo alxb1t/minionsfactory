@@ -75,6 +75,7 @@ checker's `skip`, each argument over the file.
 ## Never
 
 - **Never review, fix or judge in your own context**, and never report a verdict the script did not print.
-- **Never edit a findings file, the status log or the debt.** The script and its workers own them.
+- **Never edit a findings file, the status log or a card file under `.factory/debt/`.** The script and its workers own
+  them; a commit of yours that touches the folder halts the version.
 - **Never weaken the gate**, archive, fold, tag, merge or push.
 - **Never write a secret or a real absolute path from the machine the run is on** into a tracked file.

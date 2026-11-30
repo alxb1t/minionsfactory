@@ -55,8 +55,8 @@ A writer stages the file through `write` of `skills/mflib/statefile.py`, which r
 `WriteFailed` for the writer to word; a reader takes `statefile.read`, which follows no link. The status log is
 written and parsed through `skills/mflib/statuslog.py`, its path `layout.status_log(primary, change)`. The findings
 files are written and parsed through `skills/mflib/findings.py`, their paths `layout.findings_file(primary, change, role)`,
-their folder found through `layout.beneath`. The debt file is written and parsed through `skills/mflib/debtfile.py`, its path `layout.debt_file(primary)`, and its
-lock taken through `debtfile.lock`. The run log is written and parsed through `skills/mflib/runlog.py`, its folder
+their folder found through `layout.beneath`. The debt is the cards under `.factory/debt/`, written through
+`skills/mflib/debtfile.py`, their folder `layout.debt_dir(tree)`, and no lock. The run log is written and parsed through `skills/mflib/runlog.py`, its folder
 `layout.runs_dir(primary)`, and the claim through `skills/mflib/claim.py`, its path `layout.claim_file(primary)`; each
 finds its folder through `layout.beneath`, which splits the path into the primary and the parts, `.minions` the first. The
 models file is written and parsed through `skills/mflib/modelsfile.py`, its path `layout.models_file(primary, change)`. The

@@ -10,7 +10,7 @@ whose mechanism a card holds in another form — the same code misreading the sa
 and keeps its grade: its **Priority** says it repeats that card's mechanism. The station names `repeat of <id>` in its
 **Related** field and grades a repeat up one level: adversarial one step, a conformance
 `nit` or `drift` to `blocking`. The station judges the match; `converge.py` judges nothing: `evidence.md` holds facts a tool found, never a verdict. No worker reads
-`.minions/debt.md`.
+`.factory/debt/`, where a card is a file named by its id.
 
 **A `timed out` line of the plan check in `evidence.md` is no finding**: a command past its limit under load is no defect.
 
@@ -157,7 +157,8 @@ count. Conformance still reports its stale-claim, test-cost, unplanned-file and 
 ## The card
 
 Every finding is a **card**: one top-level list line with its id and a plain title, then one nested bullet per
-field — never a heading, since the debt's headings are its changes. This reference owns the card;
+field — never a heading. A card filed to the debt is one file under `.factory/debt/`, named by its id, as `0162-S3.md`
+holds `0162·S3`. This reference owns the card;
 `tests/test_skills.py` fails if a skill carries it.
 
 | field | holds |

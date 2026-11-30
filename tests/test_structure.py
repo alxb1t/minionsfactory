@@ -3,6 +3,7 @@
 import ast
 import fnmatch
 import re
+import tomllib
 from collections import Counter
 from pathlib import Path
 
@@ -1324,3 +1325,30 @@ def test_check_surfaces_passes_a_file_a_surface_matches(tmp_path: Path) -> None:
     )
     files = {_THREATS: threats, _STATION: "", "skills/mflib/h.py": ""}
     assert check_surfaces(_plant(tmp_path, files)) == []
+
+
+_SCANS = (".betterleaks.toml", "skills/mf-bootstrap/templates/.betterleaks.toml.tmpl")
+_CARD_PATH = ".factory/debt/0162-S3.md"
+_PLANTED = r"""[[allowlists]]
+description = "planted"
+paths = ['''(?:^|/)\.factory/''']
+"""
+
+
+def _allowlisted(text: str, path: str) -> list[str]:
+    """Return the descriptions of the allowlists whose path patterns match `path`."""
+    lists = tomllib.loads(text).get("allowlists", [])
+    return [
+        entry["description"]
+        for entry in lists
+        if any(re.search(pattern, path) for pattern in entry.get("paths", []))
+    ]
+
+
+@pytest.mark.parametrize("name", _SCANS)
+def test_the_secret_scan_allowlists_no_path_under_the_debt_folder(name: str) -> None:
+    assert _allowlisted((_REPO / name).read_text(encoding="utf-8"), _CARD_PATH) == []
+
+
+def test_an_allowlist_of_the_debt_folder_is_found() -> None:
+    assert _allowlisted(_PLANTED, _CARD_PATH) == ["planted"]

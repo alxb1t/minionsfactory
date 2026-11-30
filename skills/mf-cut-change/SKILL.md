@@ -187,9 +187,11 @@ before each artifact, run `openspec instructions <artifact> --change <change-id>
 - `proposal.md` opens with `bump: <bump>` frontmatter; the CLI neither emits nor checks it.
 - A version cut with `after` also lists them: `after: [0047-x]`.
 - A version cut with `beside` also lists them: `beside: [0047-x]`.
-- A paydown change — cut to close cards from `.minions/debt.md` — also lists their qualified ids there:
-  `debt: [0012·S1, 0012·R4]`. `grep` each in `.minions/debt.md`; an id not found goes to the human, and unattended it is a halt. The cut
-  leaves the debt alone: `mf-release` deletes the cards.
+- A paydown change — cut to close cards of the debt — also lists their qualified ids there:
+  `debt: [0012·S1, 0012·R4]`. Look each up by id in the pool, the cards of `.factory/debt/` and of the old
+  `.minions/debt.md`, which `## Debt cards` of `context.md` prints for each listed id; an id not found goes to the human,
+  and unattended it is a halt. The cut
+  leaves the debt alone: `mf-release` deletes the cards' files.
 - A change with no behaviour change has `skip_specs: true` in its `.openspec.yaml` and `specs/.gitkeep`,
   together: a spec file beside `skip_specs` fails validation.
 - Each `## Progress` line ends ` · moderate` or ` · hard`, no exemption: `hard` when the phase matches
