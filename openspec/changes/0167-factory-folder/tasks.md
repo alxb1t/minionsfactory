@@ -11,6 +11,7 @@ The phases move the debt to `.factory/debt/`: the pins first, the home next, the
 - [x] 5 — The release · moderate
 - [x] 6 — The conductor · moderate
 - [x] 7 — The record · moderate
+- [ ] 8 — The merged test · moderate
 
 ## 1 — The pins
 
@@ -126,3 +127,8 @@ The phases move the debt to `.factory/debt/`: the pins first, the home next, the
   Verify: `uv run pytest tests/test_structure.py -n auto -q` exits `0`.
 - [x] 7.5 Say what is true after in `AGENTS.md` (line 54), `CONTRIBUTING.md` (lines 33-34) and `docs/recipes.md` (lines 58-59): the debt is the cards under `.factory/debt/`, written through `skills/mflib/debtfile.py` with its path from `layout.debt_dir`, and no lock.
   Verify: `uv run pytest tests/test_structure.py tests/test_skills.py tests/test_converge.py tests/test_release.py tests/test_conduct.py -n auto -q` exits `0`.
+
+## 8 — The merged test
+
+- [ ] 8.1 Merge `tests/test_conduct.py::test_a_run_starts_and_cuts_with_no_debt_commit` into `tests/test_conduct.py::test_a_queued_cut_is_cut_then_built`: plant the old debt file in that test, assert that no debt commit is made at the cut or at a run's start, and delete the 18 s test. The [Tests table](design.md#tests) names the merge ([T5](../../../CODING_STANDARDS.md)).
+  Verify: `uv run pytest tests/test_conduct.py -n auto -q` exits `0`.

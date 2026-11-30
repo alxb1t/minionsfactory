@@ -294,6 +294,7 @@ Each test the change deletes or merges, and what carries it ([T5](../../../CODIN
 | `tests/test_debtfile.py::test_debtfile_token_break_stale` | retired by removing `One module writes and parses the debt file` |
 | `tests/test_statuslog.py::test_names_lock_needs_the_run_folder` | carried by `tests/test_statuslog.py::test_names_debt_reads_a_debt_step_and_the_old_lock` |
 | `tests/test_layout.py::test_a_generic_entry_is_its_spelled_path`, the debt lock's rows | retired by removing `Every worktree shares the primary's run directory` |
+| `tests/test_conduct.py::test_a_run_starts_and_cuts_with_no_debt_commit`, added by task 6.3 and merged in phase 8 | carried by `tests/test_conduct.py::test_a_queued_cut_is_cut_then_built`, which gains its steps with the old debt file planted: [T2](../../../CODING_STANDARDS.md), an existing test reaches the same state (`_queued` and the conductor's run of the cut), so no 18 s end-to-end run is added |
 
 ## Dependencies
 
