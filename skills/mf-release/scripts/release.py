@@ -316,7 +316,7 @@ def _uncopy(git: Git, primary: Path) -> None:
     rel = mflib.layout.debt_rel()
     untracked = git.out("ls-files", "--others", "--exclude-standard", "-z", "--", rel)
     try:
-        for ident in sorted(_named(untracked) & old.keys()):
+        for ident in sorted(mflib.debtfile.named(untracked) & old.keys()):
             mflib.debtfile.take_out(git.cwd, ident)
     except mflib.debtfile.Unwritten as failed:
         raise cannot(f"debt: {failed.reason}") from None
@@ -927,26 +927,20 @@ def _old(primary: Path) -> dict[str, str]:
         raise halt(f"debt: {unread.reason}") from None
 
 
-def _named(listing: str) -> set[str]:
-    r"""Return the card ids of a NUL-separated path list, by the folder's file names.
-
-    e.g. "<the folder>/0162-S3.md\0src/a.py" → {"0162·S3"}
-    """
-    return mflib.debtfile.named(listing)
-
-
 def _held(git: Git) -> set[str]:
     """Return the ids of the cards `HEAD` holds in its debt folder."""
     rel = mflib.layout.debt_rel()
-    return _named(git.out("ls-tree", "-r", "-z", "--name-only", "HEAD", rel))
+    listing = git.out("ls-tree", "-r", "-z", "--name-only", "HEAD", rel)
+    return mflib.debtfile.named(listing)
 
 
 def _deleted(git: Git, default: str) -> set[str]:
     """Return the ids of the card files the default branch held and no longer holds."""
+    named = mflib.debtfile.named
     rel = f"{mflib.layout.debt_rel()}/"
     listed = ("log", "--format=", "--name-only", "-z", "--diff-filter=D")
-    now = _named(git.out("ls-tree", "-r", "-z", "--name-only", default, "--", rel))
-    return _named(git.out(*listed, default, "--", rel)) - now
+    now = named(git.out("ls-tree", "-r", "-z", "--name-only", default, "--", rel))
+    return named(git.out(*listed, default, "--", rel)) - now
 
 
 def _skip(git: Git, primary: Path, default: str) -> frozenset[str]:
@@ -961,7 +955,8 @@ def _skip(git: Git, primary: Path, default: str) -> frozenset[str]:
     pairs = (line.split("\0") for line in commits.splitlines())
     branch = {(parents, tree) for parents, tree in pairs if len(parents.split()) == 1}
     taken = mflib.marks.taken_out(mflib.marks.record(primary), branch)
-    return mflib.debtfile.skip_set(_named(added), _deleted(git, default), taken)
+    named = mflib.debtfile.named(added)
+    return mflib.debtfile.skip_set(named, _deleted(git, default), taken)
 
 
 def _cards(git: Git, primary: Path, keys: dict[str, str], default: str) -> Cards:

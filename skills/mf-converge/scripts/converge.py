@@ -1428,18 +1428,11 @@ def _debt_git(context: Context, *args: str) -> str:
     return done.stdout
 
 
-def _named(listing: str) -> set[str]:
-    r"""Return the card ids of a NUL-separated path list, by the folder's file names.
-
-    e.g. "<the folder>/0162-S3.md\0src/a.py" → {"0162·S3"}
-    """
-    return mflib.debtfile.named(listing)
-
-
 def _held(context: Context) -> set[str]:
     """Return the ids of the cards `HEAD` holds in its debt folder."""
     rel = mflib.layout.debt_rel()
-    return _named(_debt_git(context, "ls-tree", "-r", "-z", "--name-only", "HEAD", rel))
+    listing = _debt_git(context, "ls-tree", "-r", "-z", "--name-only", "HEAD", rel)
+    return mflib.debtfile.named(listing)
 
 
 def _skip(context: Context) -> frozenset[str]:
@@ -1456,7 +1449,8 @@ def _skip(context: Context) -> frozenset[str]:
     pairs = (line.split("\0") for line in commits.splitlines())
     branch = {(parents, tree) for parents, tree in pairs if len(parents.split()) == 1}
     taken = mflib.marks.taken_out(_record(context), branch)
-    return mflib.debtfile.skip_set(_named(added), _named(deleted), taken)
+    named = mflib.debtfile.named
+    return mflib.debtfile.skip_set(named(added), named(deleted), taken)
 
 
 def _folder(context: Context) -> mflib.debtfile.Folder:
