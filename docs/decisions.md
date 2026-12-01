@@ -12,7 +12,7 @@ An id in force is never reused or renumbered. A new decision takes the next numb
     └─ Planning ─┘       └─ The check loop and the release ─┘
      D5…D10, D38, D58, D59, D62, D81, D65, D69, D77, D80  D11…D17, D40, D43, D49, D50, D82, D63, D64, D66, D68, D71, D73, D74, D75, D78, D79, D92
 
-  The shape D1…D4, D52, D83 · The target repo D18, D46, D48 · Repo conventions D19…D23, D36, D37, D39, D41, D42, D44, D45, D47, D51, D53, D55, D56, D57, D60, D61, D67, D70, D72, D76, D84, D85, D86, D87, D88, D89, D91
+  The shape D1…D4, D52, D83 · The target repo D18, D46, D48 · Repo conventions D19…D23, D36, D37, D39, D41, D42, D44, D45, D47, D51, D53, D55, D56, D57, D60, D61, D67, D70, D72, D76, D84, D85, D86, D87, D88, D89, D91, D93
 ```
 
 ## The shape
@@ -664,7 +664,7 @@ install nothing ([D2](#d2--the-product-is-the-practice-and-its-skills)).**
 
 - **Why:** what travels between repos is a layout a reader can find, not a tool.
 - **Held in step by:** the layout scan in `tests/test_skills.py`: every entry of the tree has a template in
-  `skills/mf-bootstrap/templates/`.
+  `skills/mf-bootstrap/assets/`.
 
 ### D46 · A repo's own rules live in its coding standards and contribution guide
 
@@ -807,13 +807,15 @@ host, after `fix`, are the `[rescue]` and `[supervise]` tables: Sonnet 5.5 · hi
 
 **A skill's rules are held by its own text, the spec and review. A test over skill text checks structure a
 reader cannot see by eye — the shared id tables agreeing, the card's one owner, bundled references resolving,
-the bootstrap templates — never that a sentence exists.**
+the bootstrap templates, the skills' frontmatter and size by the standard
+([D93](#d93--the-skills-follow-the-agent-skills-standard)) — never that a sentence exists.**
 
 - **Why:** a phrase scan proves a sentence exists, not that a station obeys it, and it freezes the wording: no
   sentence can be reworded without editing a test, so skill text only grows.
 - **Gave up:** the gate failing when a rule's sentence is deleted. Review reads the diff for it.
 - **Accepts:** the plan-review scan of `tests/test_skills.py`, which reads the opening words of cells in the cut's review
-  table and *Suggesting models*: the Acceptance of [D65](#d65--a-lighter-plan-review-and-build) asked for it.
+  table and *Suggesting models*, which sits in `references/models.md`: the Acceptance of
+  [D65](#d65--a-lighter-plan-review-and-build) asked for it.
 
 ### D44 · Versions run side by side in worktrees; one primary merges them
 
@@ -1302,3 +1304,11 @@ script on an old layout halts, naming `/mf-ship`, each reading the one old-layou
   stays where it is.
 - **Rejected:** keeping `<id>_` prefixes · reading both layouts in the stage machine · a
   one-off migration of other repos · the probe's log in a change's folder.
+
+### D93 · The skills follow the Agent Skills standard
+
+**Each folder under `skills/`, save `skills/mflib/`, is a skill by the Agent Skills open standard: a `SKILL.md` with `name`, `description`, `license: Apache-2.0` and `compatibility`, a body of at most 500 lines, and it may hold `scripts/`, `references/`, `assets/` and other files. `tests/test_skills.py` holds it; `skills-ref validate` is run once, at this release, never as a package. `mflib` is the suite's library and no skill.**
+
+- **Why:** the hosts read the standard; one scan in the gate keeps each skill's file from drifting, and one description held a colon and a space no YAML parser loads.
+- **Accepts:** a reader stricter than `skills-ref`: a quoted or folded value is refused · a body over the limit splits, by the author · no skill runs alone: the suite installs whole ([D55](#d55--one-pinned-mf-release-per-machine)).
+- **Rejected:** `skills-ref` as a package or a gate step · a YAML package · `metadata.version` · `allowed-tools` · a license text in each skill folder.

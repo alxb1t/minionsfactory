@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.136.0] - 2026-12-01
+
+Gate: local 8m23s · CI not read under mf-ship · 0.135.0: local 8m16s · CI not read under mf-ship
+
+- The bootstrap's template folder and the viewer's page folder become `skills/mf-bootstrap/assets/` and `skills/mf-ui/assets/`, the standard's name for them, and each reader follows. The cut's `## Suggesting models` section moves to `skills/mf-cut-change/references/models.md`, linked from Step 6, Step 11 and `mf-plan`; the scans that read it read the file (0168-agent-skills, phase 1).
+- Each `skills/mf-*/SKILL.md` gains `license: Apache-2.0` and one `compatibility` line, and `mf-supervise`'s description loads as YAML; `LICENSE` holds the Apache-2.0 terms. `tests/test_skills.py` gains one scan of the Agent Skills standard (`_standard_problems`) over each frontmatter, body, link and `assets/` path, a planted case per rule and per misread, and prints each body's token estimate (0168-agent-skills, phase 2).
+- D93 records that the skills follow the Agent Skills standard, and D42 lists the frontmatter and size scan and the plan-review scan's read of `references/models.md`. The `skills/` bullet of `AGENTS.md` and the `SKILL.md` row of `docs/recipes.md` say it (0168-agent-skills, phase 3).
+
 ## [0.135.0] - 2026-11-30
 
 Gate: local 8m16s · CI not read under mf-ship · 0.134.1: local 7m57s · CI not read under mf-ship

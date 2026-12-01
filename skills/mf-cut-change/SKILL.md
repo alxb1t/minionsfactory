@@ -1,6 +1,8 @@
 ---
 name: mf-cut-change
 description: Cut a new in-repo change from a settled grilling — create its version branch, write the OpenSpec artifacts to mf-build's input contract, check them, commit, and show the human. Use when the decisions for the next change are settled, in the conversation or a brief file, and its change directory does not exist yet.
+license: Apache-2.0
+compatibility: Part of the MinionsFactory suite, installed whole by make install-skills and never alone. Needs uv, git, and Claude Code or Codex.
 ---
 
 # mf-cut-change — write a change `mf-build` can run without guessing
@@ -195,7 +197,7 @@ before each artifact, run `openspec instructions <artifact> --change <change-id>
 - A change with no behaviour change has `skip_specs: true` in its `.openspec.yaml` and `specs/.gitkeep`,
   together: a spec file beside `skip_specs` fails validation.
 - Each `## Progress` line ends ` · moderate` or ` · hard`, no exemption: `hard` when the phase matches
-  [*Suggesting models*](#suggesting-models)' strongest-tier row, else `moderate`. `mf-ship` builds a `moderate` phase
+  [*Suggesting models*](references/models.md#suggesting-models)' strongest-tier row, else `moderate`. `mf-ship` builds a `moderate` phase
   on `[build.moderate]` when the models file names it.
 - `design.md` always has `## Tests` (`A8`) and `## Dependencies`, the latter `None.` when empty. Else a table
   `| package | constraint | why |`, a row per package, each an exact package name and a version constraint, an npm package
@@ -334,7 +336,7 @@ Run `uv run --script scripts/awake.py stop <change-id>`.
 — then a last line, `Next: <the next act>`. The detail stays on disk; a halt is reported in full.
 
 Your sentences: the branch, the worktree when Step 4 made one, the commit id, and `git status --porcelain` printing
-nothing there. Then suggest models, as [Suggesting models](#suggesting-models) says. The last line:
+nothing there. Then suggest models, as [Suggesting models](references/models.md#suggesting-models) says. The last line:
 `Next: /mf-ship, in the primary.` when root `AGENTS.md` declares `Worktrees:`, else
 `Next: /mf-build <change-id>, in a fresh session.` Then stop.
 
@@ -427,96 +429,6 @@ Rules for a change's artifacts only; `mf-build` does not carry them.
 | **A6** | **A minor version delivers one feature; a patch delivers none.** The repo's `AGENTS.md` states what a patch may hold; a patch cut in a repo that states nothing is put to the human | why v0.12 and v0.13 are two versions |
 | **A7** | **A decision in force is edited where it lives** | when the repo has `docs/decisions.md`, a change that adds or overturns a decision in force names that page in a task. The page says what holds; `design.md` says how it came about |
 | **A8** | **`design.md` states the test cost** — a `## Tests` section after the decisions: the tests the change adds and removes by layer and the end-to-end runs it adds (tests × the engines each runs on), each count with the command that produced it; a reason per new end-to-end test (`T1`, `T2`); and the `I16` table when it removes a test | growth is decided at the grilling, not found in CI |
-
-## Suggesting models
-
-After the commit, suggest in chat a model for the build, the check loop and the release. Use the target's menu in
-`AGENTS.md` when it declares one, and honor the models the session actually offers; with no target menu, the
-session's menu; with no menu, describe the capability needed — never invent model names.
-
-When the brief's `## For the cut` item for this change names models, the person chose them at the plan's close, and
-`conduct.py` wrote them when it queued an unattended cut. A cut by hand writes exactly what
-`uv run --script ../mf-plan/scripts/brief_check.py --models <brief> <slug>` prints, `<slug>` the change id's part after
-its number, each host as its table's `executor`. Write `[converge.conformance]`, `[converge.adversarial]` or
-`[converge.fix]` from the Converge bullet when the brief's line lacks its part. A last `shadow` is `shadow = true` under
-`[converge]`. When the source names no models for the change, a root `AGENTS.md` line `**Converge:** skip`, `conformance skip`
-or `adversarial skip` pre-fills the suggestion with that part; the person confirms or changes it. Read the line for nothing
-else. A `converge skip` part is `skip = true` under `[converge]`, no worker tables beside it; a `conformance
-skip` or `adversarial skip` part is `skip = true` alone under that checker's table. A `build-moderate` part is
-`[build.moderate]`, its `model` and `effort` and no `executor`: the phases rated `moderate` build on it. A `build-close`
-part is `[build.close]`, the same keys and no `executor`: the close runs on it, else on `[build.moderate]`, else on
-`[build]`. A `rescue` part is `[rescue]` and a `supervise` part `[supervise]`, each its `model` and `effort` and no
-`executor`. Write `decide = "recommended"` before the tables when that item says
-`decide: recommended`.
-
-Suggest effort only when the host and the chosen model expose that setting; otherwise omit it. Do not change the
-selected model, authenticate or configure a provider: those are the operator's. Show the suggestion in chat, then
-write it to `.minions/changes/<change-id>/models.toml`, the run directory's, for `mf-ship`; never into tracked prose.
-
-| the change holds | build with |
-|---|---|
-| mechanical edits; a checklist to follow | the mid tier · medium |
-| settled text to place; small tests | the mid tier · high |
-| prose written fresh; moderate logic — **moderate** | Sonnet 5.5 · high, where the session offers it; else the strongest tier · medium |
-| new logic; a rule of a live skill or prompt written fresh; an irreversible phase | the strongest tier · high |
-
-The highest row any phase matches decides the capability; map it to the offered models and supported controls.
-A build whose highest row is the moderate one runs whole on Sonnet 5.5 · high, where the session offers it: one model
-a change for `[build]`.
-
-- **Close** — `[build.close]`, the simplify worker: Sonnet 5.5 · high, where the session offers it.
-- **Converge** — the conductor, `[converge]`, on Sonnet 5.5 · high, where the session offers it,
-  conformance on the mid tier · high, adversarial on the strongest tier · high, and the fixer on the mid tier · medium.
-  A new code path, a dependency, or an anchored harm — data loss, spend, exposure of personal data or secrets, silent
-  wrong output — calls for the tiers named. Say which you found. A `skip` is the person's: it stands in the
-  brief's models line, and you suggest none.
-- **Rescue** — `[rescue]`: Sonnet 5.5 · high, where the session offers it. **Supervisor** — `[supervise]`: the strongest
-  tier · high.
-- **Release** — the mid tier · medium; high when the change flags a hand-edit for the release.
-
-```
-Suggested models
-  build     <offered model or capability>   <reason from the phases>
-  converge  <offered model or capability | skip, from the brief's models line>   <reason>
-  release   <offered model or capability>   <reason>
-  effort    <include a supported setting per station when available>
-```
-
-```toml
-[build]
-model = "<offered model>"
-effort = "<effort>"        # only where the host exposes it
-# [build.moderate]  # optional, from the brief's build-moderate: the phases rated moderate
-# model = "<offered model>"
-# effort = "<effort>"
-# [build.close]  # optional, from the brief's build-close: the close, else [build.moderate], else [build]
-# model = "<offered model>"
-# effort = "<effort>"
-[converge]
-model = "<offered model>"
-# executor = "codex"  # optional, per table, from the brief's host; absent, the run's, and converge's for a checker
-# shadow = true  # from the brief's shadow
-# skip = true  # from the brief's converge skip: no model, no worker tables
-[converge.conformance]
-model = "<offered model>"
-effort = "<effort>"
-[converge.adversarial]
-model = "<offered model>"
-effort = "<effort>"
-[converge.fix]
-model = "<offered model>"
-effort = "<effort>"
-[rescue]  # optional, from the brief's rescue
-model = "<offered model>"
-effort = "<effort>"
-[supervise]  # optional, from the brief's supervise
-model = "<offered model>"
-effort = "<effort>"
-[release]
-model = "<offered model>"
-```
-
-A suggestion, never an instruction: the human chooses — at the plan's close, where the brief names the models.
 
 ## Never
 

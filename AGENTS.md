@@ -46,7 +46,8 @@ The secret scan is Betterleaks, operator tooling per D52: `betterleaks 1.9.0`, r
   default branch unattended, `mf-rescue`, which `mf-ship` runs on a halted version to amend its plan or diagnose the
   halt, `mf-supervise`, which `mf-ship` runs under a version's switch when its rescue diagnosed or was spent, and
   `mf-simplify`, which the build runs to close a change, `mf-ui`, the operator's live page of the line, and `mf-mutate`, the operator's mutation runs. Tracked here;
-  `make install-skills` pins one exported release per machine, both hosts linked to it, per D55.
+  `make install-skills` pins one exported release per machine, both hosts linked to it, per D55. Each skill follows
+  the Agent Skills standard, held by `tests/test_skills.py`; `mflib` is the suite's library and no skill, per D93.
 - **`docs/`** — the map, the principles, the decisions, the module map `docs/modules.md` and the recipes
   `docs/recipes.md`, what an extension edits.
 - **`openspec/`** — the living specs and the changes. The OpenSpec CLI is operator tooling, recorded and not

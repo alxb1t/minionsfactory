@@ -1327,7 +1327,7 @@ def test_check_surfaces_passes_a_file_a_surface_matches(tmp_path: Path) -> None:
     assert check_surfaces(_plant(tmp_path, files)) == []
 
 
-_SCANS = (".betterleaks.toml", "skills/mf-bootstrap/templates/.betterleaks.toml.tmpl")
+_SCANS = (".betterleaks.toml", "skills/mf-bootstrap/assets/.betterleaks.toml.tmpl")
 _CARD_PATH = ".factory/debt/0162-S3.md"
 _PLANTED = r"""[[allowlists]]
 description = "planted"

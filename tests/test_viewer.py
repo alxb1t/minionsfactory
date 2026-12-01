@@ -1240,7 +1240,7 @@ def test_the_page_sets_text_only() -> None:
     ]
     assert all(_SINK.search(each) for each in planted)
     assert not _SINK.search("a.textContent = x; document.createElement(t)")
-    page = _REPO / "skills" / "mf-ui" / "page" / "index.html"
+    page = _REPO / "skills" / "mf-ui" / "assets" / "index.html"
     assert 'new EventSource("/events")' in page.read_text(encoding="utf-8")
     folder = _REPO / "skills" / "mf-ui"
     files = [

@@ -1,6 +1,8 @@
 ---
 name: mf-build
 description: Build the active in-repo change phase by phase — one phase at a time, each verification run rather than summarized, each phase ending on a green make check, a CHANGELOG entry, a ticked box and one trailered commit; closes with mf-simplify, then the conductor's close runs the gate. Use when a change under openspec/changes/ has been cut and its phases need building.
+license: Apache-2.0
+compatibility: Part of the MinionsFactory suite, installed whole by make install-skills and never alone. Needs uv, git, and Claude Code or Codex.
 ---
 
 # mf-build — build the active change, one phase at a time

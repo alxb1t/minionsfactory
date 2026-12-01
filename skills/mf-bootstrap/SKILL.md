@@ -1,6 +1,8 @@
 ---
 name: mf-bootstrap
 description: Bootstrap a new repo for the mf-* line — write the gate and its .betterleaks.toml, openspec/, AGENTS.md, CODING_STANDARDS.md, CONTRIBUTING.md, THREAT_MODEL.md, docs/decisions.md, CHANGELOG.md, README.md and .gitignore from templates, run the gate, and commit once on main. Use in a new directory, or a freshly created repo, before the first mf-cut-change.
+license: Apache-2.0
+compatibility: Part of the MinionsFactory suite, installed whole by make install-skills and never alone. Needs uv, git, and Claude Code or Codex.
 ---
 
 # mf-bootstrap — a new repo the line can cut in
@@ -18,8 +20,8 @@ None. The **target** is the current directory; the **name** is its basename.
 
 ## The files
 
-A template's **target path** is its path under `templates/`, beside this file, without `.tmpl`:
-`templates/openspec/config.yaml.tmpl` → `openspec/config.yaml`.
+A template's **target path** is its path under `assets/`, beside this file, without `.tmpl`:
+`assets/openspec/config.yaml.tmpl` → `openspec/config.yaml`.
 
 | target path | when it already exists |
 |---|---|

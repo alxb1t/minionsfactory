@@ -16,7 +16,7 @@ A new `mf-*` skill, with or without scripts.
 
 | file | edit |
 |---|---|
-| `skills/mf-<name>/SKILL.md` | the station's instructions; `pin.py` exports the `skills/` tree and links each `mf-*` folder, so the pin needs no edit |
+| `skills/mf-<name>/SKILL.md` | the station's instructions; its frontmatter follows the Agent Skills standard, with `name`, `description`, `license` and `compatibility`; `pin.py` exports the `skills/` tree and links each `mf-*` folder, so the pin needs no edit |
 | `skills/mf-<name>/scripts/<script>.py` | each script, a `uv` script per [the coding standards](../CODING_STANDARDS.md) |
 | `tests/test_<script>.py` | each script's tests |
 | `skills/mf-ship/scripts/conduct.py` | when `mf-ship` starts it: `STATIONS` or `PLANNED`, and its prompt in `PROMPTS` |
@@ -81,7 +81,7 @@ A fact the page shows that a state file holds, per [D82](decisions.md#d82--the-v
 |---|---|
 | the format's module under `skills/mflib/` | the parser, beside the writer: it takes the text and gives a typed value |
 | `skills/mf-ui/scripts/viewer.py` | the projector: read the file through `statefile` and the module, add the value to `project`'s tree |
-| `skills/mf-ui/page/index.html` | the page: set the value as text |
+| `skills/mf-ui/assets/index.html` | the page: set the value as text |
 | `tests/test_<module>.py` | the parser's cases, each shape of the file |
 | `tests/test_viewer.py`, `tests/test_viewer_pins.py` | the projector's cases, through `project`, `projects` or `read_part` |
 

@@ -1,6 +1,8 @@
 ---
 name: mf-integrate
 description: Merge the default branch into the next version — take the named version, or the lowest-id ready one, merge in its worktree, apply the bundled script's fixed rules to the CHANGELOG, decision ids and spec delta, hand a semantic conflict to the person with the merge open, commit the merge, and gate. Use in the primary checkout when a finished version's base has moved, before its catch-up round and release.
+license: Apache-2.0
+compatibility: Part of the MinionsFactory suite, installed whole by make install-skills and never alone. Needs uv, git, and Claude Code or Codex.
 ---
 
 # mf-integrate — bring the next version onto the latest default branch
