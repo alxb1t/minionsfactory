@@ -69,7 +69,7 @@ Each site that passes `layout.MINIONS` as a path part passes `*layout.run_parts(
 
 ### D5
 
-The step runs in `run()` only in the run that takes the claim (`detach` false), and only when, before this run made anything, a folder stood at `.minions` and, at `.factory/local`, nothing or a folder holding `test-report.xml` alone. Whatever stands at `.factory/.gitignore` does not stop it: a second machine that pulled the step's commit moves its folder too.
+The step runs in `run()` only in the run that takes the claim (`detach` false), and only when, before this run made anything, a folder stood at `.minions` and, at `.factory/local`, nothing or a folder holding `test-report.xml` alone. A `.factory/.gitignore` that holds the `/local/` line does not stop it: a second machine that pulled the step's commit moves its folder too, and a failed move there is a refusal of 2, not a skip. One that lacks the line goes the commit's way, which appends it.
 
 `run()` reads this (`_move_wanted`) before it makes anything. When it holds, the folder that holds the state is `.minions` whatever the pick says, so the run takes its claim there as today: `.minions/runs` made through the parts `(layout.MINIONS,)`, a stale claim cleared, `claim.take` and `claim.mark`. A helper `_state_parts(primary)` gives those parts: `(layout.MINIONS,)` when `_move_wanted` holds, else `run_parts`. `run()`, `run --detach`, `_detach`, `_start_run` and `conduct.py upgrade` open their runs folder through it, so nothing makes `.factory/local` before the step.
 

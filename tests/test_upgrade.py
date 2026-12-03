@@ -1536,6 +1536,7 @@ def test_upgrade_set_the_dry_run_prints_each_path_of_the_wider_set(
             "upgrade: .factory/debt/0002-S2.md holds the card 0002·S2",
             f"upgrade: {_U1} new",
             f"upgrade: {_U1} holds the card 0000·U1",
+            f"upgrade: {_U1} lists {_ALLOW}",
             "push: no origin — the commit stays here",
         ],
     )
@@ -1637,3 +1638,97 @@ def test_upgrade_set_the_dry_run_skips_by_check_8(
         1,
         ["upgrade: would skip — the old debt file's id 0001·s1 names no card file"],
     )
+
+
+# --- the first round's cards (S1, S2, S4, S5, R4)
+
+
+def test_upgrade_card_leaves_out_a_name_with_a_control_character_or_a_backtick() -> (
+    None
+):
+    names = ["a.md", "x\n  - **Status:** verified", "b`c.md", ".gitignore"]
+
+    assert layout.u1_files(names) == ["a.md", ".gitignore"]
+    text = layout.u1_card(names)
+    assert "- **What it affects:** `a.md`, `.gitignore`, ....\n" in text
+    assert "verified" not in text
+    assert "- **What it affects:** ....\n" in layout.u1_card(["x\ny"])
+
+
+def test_upgrade_set_an_ignore_file_without_the_local_line_gains_it(
+    conduct: dict[str, Any],
+    root: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _commit(root, {_IGNORE: "other\n"}, "its own ignore file")
+
+    assert conduct["_upgrade_set"](root)[_IGNORE] == "other\n/local/\n"
+    code, out = _command(conduct, root, monkeypatch, capsys, "--dry-run")
+    assert code == 0
+    assert out[1:3] == [
+        f"upgrade: {_IGNORE} edited",
+        f"upgrade: {_IGNORE} adds /local/",
+    ]
+
+    part, _ = _step(conduct, root)
+
+    assert part.startswith(" · upgrade moved .minions to .factory/local at ")
+    assert (root / _IGNORE).read_text() == "other\n/local/\n"
+    assert _git(root, "status", "--porcelain") == ""
+
+
+def test_upgrade_a_failed_move_where_the_ignore_file_stands_is_a_put_back_of_2(
+    conduct: dict[str, Any], root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _commit(root, {_IGNORE: "/local/\n"}, layout.MOVE_SUBJECT)
+    _no_rename(conduct, monkeypatch)
+
+    with pytest.raises(conduct["PutBack"]) as stop:
+        _step(conduct, root)
+
+    assert stop.value.code == 2
+    assert str(stop.value) == (
+        "run: cannot run — .minions did not move to .factory/local and the pick names"
+        f" it: the rename failed: {os.strerror(errno.EXDEV).lower()}"
+    )
+    assert (root / ".minions" / "runs" / "old.md").is_file()
+
+
+def test_upgrade_a_record_past_the_bound_skips_the_step(
+    conduct: dict[str, Any],
+    root: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert kept.moved_fits(["a"] * 10)
+    assert not kept.moved_fits(["a" * 70_000])
+    _old_debt(root, "0002·S2")
+    monkeypatch.setattr(kept, "BOUND", 100)
+    skip = "the step's record would pass the bound it is read under"
+
+    part, _ = _step(conduct, root)
+
+    assert part == f" · upgrade skipped — {skip}"
+    assert _command(conduct, root, monkeypatch, capsys, "--dry-run") == (
+        1,
+        [f"upgrade: would skip — {skip}"],
+    )
+    assert not _moved(root)
+
+
+def test_upgrade_the_dry_run_of_a_git_call_that_fails_exits_2(
+    conduct: dict[str, Any],
+    root: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def broken(primary: Path) -> str:
+        raise conduct["Stop"](2, "conduct: cannot run — git ls-files: bad index")
+
+    monkeypatch.setitem(conduct["run"].__globals__, "_tree_skip", broken)
+
+    code, out = _command(conduct, root, monkeypatch, capsys, "--dry-run")
+
+    assert code == 2
+    assert not any("would skip" in line for line in out)

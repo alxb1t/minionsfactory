@@ -30,7 +30,7 @@ when a task names the file or a path `## Surfaces` of the threat model matches. 
 **`make gate`**, at the repository root, checks in order: the lock is in sync · format · lint (`D` docstrings, `ANN`
 annotations, `B` bug patterns and `S` security enabled, and the wider families of `pyproject.toml`) · the
 docstring check · the timeout rule of `sg-rules/` · strict types · the CI workflow's lint · the secret scan ·
-the tests on every core, under coverage, writing the junit report `.minions/test-report.xml` · 100% coverage of the lines changed since `DIFF_BASE`. The `Makefile` recipe
+the tests on every core, under coverage, writing the junit report `.factory/local/test-report.xml` · 100% coverage of the lines changed since `DIFF_BASE`. The `Makefile` recipe
 is the only list of the commands; the skills and CI (`.github/workflows/ci.yml`) run `make gate`, and no prose copies
 them. **`make check`** runs its fast steps, no `slow` test, between build phases. In this repository a test over 1 s is
 `slow`. **`make corpus`** runs the readers of run data over this checkout's run directory and Codex sessions; no gate

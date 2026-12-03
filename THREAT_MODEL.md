@@ -60,7 +60,8 @@ What a security review weighs MF's changes against. Read by the cut, build and c
   or a swapped `.git`, so `conduct.py` halts when git
   names a repo outside the folder it runs in and no run kept that repo's URLs, and `status`, `check` and `report` make no
   remote call for a repo no run kept, wherever they run: a first read is a run's alone. It pushes only a release a run took
-  to its release: the release ledger in the home folder holds each version's head from its release worker's start, and a head
+  to its release, save the upgrade step's commit, the one push of no release (*Out of scope*, "The upgrade step's commit
+  reaches the default branch with no gate"): the release ledger in the home folder holds each version's head from its release worker's start, and a head
   authorizes nothing once it is on `origin`, and a non-commit entry authorizes nothing, is named in the log and stays. The push check reads history in a clean scratch repo, through objects alone,
   with replacement disabled; no worker-written ref, graft or `shallow` file reaches it. Before any push, Betterleaks scans
   each pushed branch's range from the offline base, each two-parent merge by what it adds to the automatic merge, in such a

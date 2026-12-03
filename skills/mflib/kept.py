@@ -331,17 +331,31 @@ def close_releases(primary: Path, landed: Callable[[str], bool]) -> None:
             _remove(entry)
 
 
-def keep_moved(primary: Path, commit: str, parent: str, paths: list[str]) -> None:
-    """Record the upgrade step's commit, its parent and its paths, over an older record.
-
-    Why: 0169-factory-local design D7.
-    """
+def _moved_text(commit: str, parent: str, paths: list[str]) -> str:
+    """Return the step's record text: a commit line, a parent line, a line a path."""
     lines = [
         f"commit {commit}",
         f"parent {parent}",
         *(f"path {path}" for path in paths),
     ]
-    _replace(layout.moved_file(primary), "".join(f"{line}\n" for line in lines))
+    return "".join(f"{line}\n" for line in lines)
+
+
+def moved_fits(paths: list[str]) -> bool:
+    """Return whether a record of `paths` is within the bound `moved` reads under.
+
+    Why: 0169-factory-local design D7.
+    """
+    sha = "0" * 40
+    return len(_moved_text(sha, sha, paths).encode()) <= BOUND
+
+
+def keep_moved(primary: Path, commit: str, parent: str, paths: list[str]) -> None:
+    """Record the upgrade step's commit, its parent and its paths, over an older record.
+
+    Why: 0169-factory-local design D7.
+    """
+    _replace(layout.moved_file(primary), _moved_text(commit, parent, paths))
 
 
 def moved(primary: Path) -> Moved | None:

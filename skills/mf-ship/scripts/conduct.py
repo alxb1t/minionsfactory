@@ -7428,6 +7428,19 @@ def _ignore_rel() -> str:
     return f"{mflib.layout.FACTORY}/.gitignore"
 
 
+def _ignores_local(text: str | None) -> bool:
+    """Return whether the ignore file's `text` has the `/local/` line; None has not."""
+    return text is not None and f"/{mflib.layout.LOCAL}/" in text.splitlines()
+
+
+def _ignore_on_disk(primary: Path) -> str | None:
+    """Return the ignore file's text on disk, None when it is unreadable or gone."""
+    try:
+        return (primary / _ignore_rel()).read_text()
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
 def _is_folder(path: Path) -> bool:
     """Return whether a folder stands at `path`, no link followed."""
     try:
@@ -7649,8 +7662,14 @@ def _upgrade_set(primary: Path, rev: str = "HEAD") -> dict[str, str]:
     Check 8 is `Skipped`. Why: 0169-factory-local design D6, D7 and D11.
     """
     written: dict[str, str] = {}
-    if _maybe(primary, "cat-file", "-e", f"{rev}:{_ignore_rel()}") is None:
-        written[_ignore_rel()] = f"/{mflib.layout.LOCAL}/\n"
+    line = f"/{mflib.layout.LOCAL}/\n"
+    held = _show(primary, rev, _ignore_rel())
+    if held is None:
+        written[_ignore_rel()] = line
+    elif not _ignores_local(held):
+        written[_ignore_rel()] = (
+            held + ("" if held.endswith("\n") or not held else "\n") + line
+        )
     if (allowlist := _allowlist(primary, rev)) is not None:
         written[ALLOWLIST] = allowlist
     skip = _card_skip(primary, rev)
@@ -7669,6 +7688,8 @@ def _upgrade_commit(primary: Path) -> str | None:
     written = _upgrade_set(primary)
     if not written:
         return None
+    if not mflib.kept.moved_fits(sorted(written)):
+        raise Skipped("the step's record would pass the bound it is read under")
     head = _git(primary, "rev-parse", "HEAD").strip()
     with _scratch() as scratch:
         env = {**os.environ, "GIT_INDEX_FILE": str(Path(scratch) / "index")}
@@ -7780,6 +7801,22 @@ def _upgrade_move(primary: Path, sha: str | None) -> list[str]:
     return _repair(primary)
 
 
+def _move_alone(primary: Path) -> list[str]:
+    """Move the folder where the ignore file stands; a failure is a `PutBack` of 2.
+
+    The pick already names `.factory/local`, so a skip would leave the run's state in
+    `.minions` and its claim beside it. Why: 0169-factory-local design D6.
+    """
+    try:
+        return _upgrade_move(primary, None)
+    except (Skipped, OSError) as error:
+        raise PutBack(
+            2,
+            f"run: cannot run — {mflib.layout.MINIONS} did not move to {_local_rel()}"
+            f" and the pick names it: {_skip_why(error)}",
+        ) from None
+
+
 def _upgrade_origin(primary: Path, notes: list[str]) -> None:
     """Read origin as a run's start reads it, its notes into `notes`; check 2.
 
@@ -7807,17 +7844,16 @@ def _upgrade(primary: Path, notes: list[str]) -> str:
     renamed = f" · upgrade renamed {old} to {new}"
     if not _is_folder(primary / old):
         return ""
-    ignore = primary / _ignore_rel()
     try:
-        if _move_wanted(primary) and os.path.lexists(ignore):
-            notes += _upgrade_move(primary, None)
+        if _move_wanted(primary) and _ignores_local(_ignore_on_disk(primary)):
+            notes += _move_alone(primary)
             return renamed
         _refuse_config_commands(primary)
         _upgrade_origin(primary, notes)
         if (entry := _in_the_way(primary)) is not None:
             raise Skipped(f"{entry} stands")
-        if os.path.lexists(ignore):
-            notes += _upgrade_move(primary, None)
+        if _ignores_local(_ignore_on_disk(primary)):
+            notes += _move_alone(primary)
             return renamed
         if why := _upgrade_skip(primary):
             raise Skipped(why)
@@ -7876,7 +7912,12 @@ def _path_lines(path: str, held: str | None, text: str) -> list[str]:
     line before and after, a card file its id, the rest their text.
     """
     lines = [f"upgrade: {path} {'new' if held is None else 'edited'}"]
-    if held is not None:
+    if held is not None and text.startswith(held) and text != held:
+        lines += [
+            f"upgrade: {path} adds {add.strip()}"
+            for add in text[len(held) :].splitlines()
+        ]
+    elif held is not None:
         pairs = zip(held.splitlines(), text.splitlines(), strict=True)
         for was, now in (pair for pair in pairs if pair[0] != pair[1]):
             lines.append(f"upgrade: {path} before {was.strip()}")
@@ -7909,12 +7950,18 @@ def _dry_lines(primary: Path) -> list[str]:
         elif _ancestor(primary, head, tip):
             lines.append(f"upgrade: a fast-forward to origin's {tip[:7]} comes first")
             rev, checked = tip, None
-    if _maybe(primary, "cat-file", "-e", f"{rev}:{_ignore_rel()}") is not None:
+    if _ignores_local(_show(primary, rev, _ignore_rel())):
         return lines + _replay_lines(primary)
     if why := _tree_skip(primary) or (checked and _tip_skip(primary, checked)):
         raise Skipped(why)
-    for path, text in _upgrade_set(primary, rev).items():
+    written = _upgrade_set(primary, rev)
+    if not mflib.kept.moved_fits(sorted(written)):
+        raise Skipped("the step's record would pass the bound it is read under")
+    for path, text in written.items():
         lines += _path_lines(path, _show(primary, rev, path), text)
+        if path == _card_path(mflib.layout.U1_ID):
+            named = mflib.layout.u1_files(_naming(primary, rev))
+            lines += [f"upgrade: {path} lists {name}" for name in named]
     lines += _replay_lines(primary)
     pushes = (_kept_origin(primary) or _urls(primary))[1]
     if pushes:
@@ -7928,16 +7975,18 @@ def _dry_lines(primary: Path) -> list[str]:
 def _upgrade_dry(primary: Path) -> int:
     """Print what the step would do; exit 0 for a move, 1 for a skip.
 
-    It takes no claim and no lock, fetches nothing and writes nothing.
+    A `Stop` of 2, a failed git call, passes out. It takes no claim, no lock.
     Why: 0169-factory-local design D9.
     """
     old, new = mflib.layout.MINIONS, _local_rel()
     try:
-        if _move_wanted(primary) and os.path.lexists(primary / _ignore_rel()):
+        if _move_wanted(primary) and _ignores_local(_ignore_on_disk(primary)):
             lines = _replay_lines(primary)
         else:
             lines = _dry_lines(primary)
     except (Skipped, Stop, OSError) as error:
+        if isinstance(error, Stop) and error.code == 2:
+            raise
         print(f"upgrade: would skip — {_skip_why(error)}")
         return 1
     print(f"upgrade: would move {old} to {new}")

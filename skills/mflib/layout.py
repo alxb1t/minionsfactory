@@ -227,15 +227,28 @@ def card_ident(name: str) -> str:
     return name.removesuffix(CARD_SUFFIX).replace("-", "·", 1)
 
 
+def u1_files(files: Sequence[str]) -> list[str]:
+    """Return the names the upgrade card lists: `.gitignore` last, an odd name left out.
+
+    A name with a control character or a backtick is left out of the card's text.
+    e.g. ["b.md", ".gitignore", "a.md", "x<newline>y"] → ["a.md", "b.md", ".gitignore"]
+    """
+    ignore = ".gitignore"
+    safe = [name for name in files if name.isprintable() and "`" not in name]
+    ordered = sorted(name for name in safe if name != ignore)
+    return ordered + [name for name in safe if name == ignore]
+
+
 def u1_card(files: Sequence[str]) -> str:
     """Return the card of the tracked `files` that still name `MINIONS`.
 
-    The files are listed with `.gitignore` last. Why: 0169-factory-local design D11.
+    The files are listed with `.gitignore` last, and `...` after them when a name was
+    left out by `u1_files`. Why: 0169-factory-local design D11.
     """
-    ignore = ".gitignore"
-    ordered = sorted(name for name in files if name != ignore)
-    ordered += [name for name in files if name == ignore]
+    ordered = u1_files(files)
     listed = ", ".join(f"`{name}`" for name in ordered)
+    if len(ordered) < len(files):
+        listed += ", ..." if ordered else "..."
     local = f"{FACTORY}/{LOCAL}"
     skip = f"':!openspec/changes/archive' ':!CHANGELOG.md' ':!{debt_rel()}'"
     return (
