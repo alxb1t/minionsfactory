@@ -150,7 +150,7 @@ def run_case(case: dict[str, Any], minions: Path, root: Path) -> tuple[list[str]
         out.mkdir(parents=True)
         values = {
             "minions": str(minions),
-            "primary": str(minions.parent),
+            "primary": str(mflib.layout.run_primary(minions)),
             "input": "" if path is None else str(path),
             "out": str(out),
         }

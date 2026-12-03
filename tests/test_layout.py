@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 from fake_worker import _commit, _git
-from mflib import layout
+from mflib import layout, runlog
 from old_layout import ENTRIES, LOG, ROLES, plant
 
 
@@ -128,6 +128,89 @@ def test_beneath_takes_the_nearest_minions(tmp_path: Path) -> None:
         inner,
         (".minions", "runs"),
     )
+
+
+def _name_at_gitignore(primary: Path, kind: str) -> None:
+    """Plant a `kind` of entry, or none, at `<primary>/.factory/.gitignore`."""
+    (primary / ".factory").mkdir()
+    name = primary / ".factory" / ".gitignore"
+    if kind == "file":
+        name.write_text("/local/\n")
+    elif kind == "folder":
+        name.mkdir()
+    elif kind == "link":
+        name.symlink_to(primary / "nowhere")
+
+
+@pytest.mark.parametrize("kind", ["file", "folder", "link"])
+def test_factory_pick_a_name_at_the_gitignore_picks_the_local_folder(
+    tmp_path: Path, kind: str
+) -> None:
+    """A file, a folder or a link, a dangling one too, counts as standing."""
+    _name_at_gitignore(tmp_path, kind)
+
+    assert layout.run_parts(tmp_path) == (".factory", "local")
+    assert layout.run_dir(tmp_path) == tmp_path / ".factory" / "local"
+
+
+def test_factory_pick_no_name_at_the_gitignore_picks_minions(tmp_path: Path) -> None:
+    _name_at_gitignore(tmp_path, "none")
+
+    assert layout.run_parts(tmp_path) == (".minions",)
+    assert layout.run_dir(tmp_path) == tmp_path / ".minions"
+
+
+def test_factory_pick_a_local_folder_with_no_gitignore_picks_minions(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / ".factory" / "local").mkdir(parents=True)
+
+    assert layout.run_parts(tmp_path) == (".minions",)
+
+
+@pytest.mark.parametrize("kind", ["file", "none"])
+def test_factory_pick_the_primary_of_either_folder_is_the_primary(
+    tmp_path: Path, kind: str
+) -> None:
+    _name_at_gitignore(tmp_path, kind)
+
+    assert layout.run_primary(layout.run_dir(tmp_path)) == tmp_path
+
+
+def test_factory_pick_the_local_part_alone_is_no_run_folder_of_the_factory(
+    tmp_path: Path,
+) -> None:
+    assert layout.run_primary(tmp_path / "local") == tmp_path
+    assert layout.run_primary(tmp_path / ".factory" / "debt") == tmp_path / ".factory"
+
+
+def test_factory_pick_beneath_stops_at_the_local_part(tmp_path: Path) -> None:
+    runs = tmp_path / ".factory" / "local" / "runs"
+
+    assert layout.beneath(runs) == (tmp_path, (".factory", "local", "runs"))
+    assert layout.beneath(tmp_path / ".factory" / "debt") == (
+        tmp_path / ".factory" / "debt",
+        (),
+    )
+
+
+def test_factory_pick_a_claim_stands_under_the_local_runs(tmp_path: Path) -> None:
+    _name_at_gitignore(tmp_path, "file")
+
+    assert layout.claim_file(tmp_path) == (
+        tmp_path / ".factory" / "local" / "runs" / "active"
+    )
+
+
+def test_factory_pick_a_run_log_is_made_under_the_local_runs(tmp_path: Path) -> None:
+    _name_at_gitignore(tmp_path, "file")
+    runs = layout.runs_dir(tmp_path)
+
+    log = runlog.RunLog(runs, "20261101-100000")
+
+    assert log.path == tmp_path / ".factory" / "local" / "runs" / "20261101-100000.md"
+    assert log.path.is_file()
+    assert not (tmp_path / ".minions").exists()
 
 
 def test_a_path_follows_the_primary_it_is_given(tmp_path: Path) -> None:

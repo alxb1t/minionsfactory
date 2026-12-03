@@ -20,6 +20,7 @@ GRANTS = "grants"
 STATUS_LOG = "status_log.md"
 MODELS = "models.toml"
 FACTORY = ".factory"
+LOCAL = "local"
 DEBT = "debt"
 CARD_SUFFIX = ".md"
 # The old debt lock's paths, relative to a tree, as an old halt names them.
@@ -61,23 +62,47 @@ def primary_of(common: str | Path) -> Path:
     return Path(common).parent
 
 
+def run_parts(primary: Path) -> tuple[str, ...]:
+    """Return the run directory's parts; it reads the disk for `.factory/.gitignore`.
+
+    e.g. <primary> → (".factory", "local") where it stands, else (".minions",)
+    Why: 0169-factory-local design D2.
+    """
+    if os.path.lexists(primary / FACTORY / ".gitignore"):
+        return (FACTORY, LOCAL)
+    return (MINIONS,)
+
+
 def run_dir(primary: Path) -> Path:
     """Return the primary's run directory.
 
-    e.g. <primary> → <primary>/.minions
+    e.g. <primary> → <primary>/.minions, or <primary>/.factory/local once moved
     """
-    return primary / MINIONS
+    return primary.joinpath(*run_parts(primary))
+
+
+def run_primary(run: Path) -> Path:
+    """Return the primary of a run directory `run_dir` gave.
+
+    e.g. <p>/.factory/local → <p>; <p>/.minions → <p>
+    Why: 0169-factory-local design D3.
+    """
+    if run.name == LOCAL and run.parent.name == FACTORY:
+        return run.parent.parent
+    return run.parent
 
 
 def beneath(path: Path) -> tuple[Path, tuple[str, ...]]:
-    """Return the root and the parts to open `path` from, at its nearest `.minions`.
+    """Return the root and the parts to open `path` from, at its nearest run folder.
 
     e.g. <p>/.minions/runs → (<p>, (".minions", "runs")); <p>/tmp → (<p>/tmp, ())
-    Why: 0155-roots design D2.
+    Why: 0155-roots design D2; 0169-factory-local design D3.
     """
     parts = path.parts
     for at in reversed(range(len(parts))):
         if parts[at] == MINIONS:
+            return Path(*parts[:at]), parts[at:]
+        if parts[at] == FACTORY and parts[at + 1 : at + 2] == (LOCAL,):
             return Path(*parts[:at]), parts[at:]
     return path, ()
 

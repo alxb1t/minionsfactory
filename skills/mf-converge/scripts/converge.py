@@ -305,9 +305,10 @@ def _change_folder(context: Context) -> Iterator[int]:
 
     Why: card 0109·S1; 0136-status-log design D7.
     """
-    parts = (mflib.layout.MINIONS, mflib.layout.CHANGES, context.change)
+    primary = Path(context.host.primary)
+    parts = (*mflib.layout.run_parts(primary), mflib.layout.CHANGES, context.change)
     try:
-        fd = mflib.statefile.folder(Path(context.host.primary), *parts)
+        fd = mflib.statefile.folder(primary, *parts)
     except OSError:
         raise Cannot(
             f"converge: cannot run — {context.log} cannot be stamped"

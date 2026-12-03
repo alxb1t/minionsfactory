@@ -547,7 +547,7 @@ def _findings(runs: Path, change: str, role: str) -> str | None:
 
     Why: 0138-findings design D9.
     """
-    file = mflib.layout.findings_file(runs.parent, change, role)
+    file = mflib.layout.findings_file(mflib.layout.run_primary(runs), change, role)
     try:
         return mflib.findings.read(file)
     except OSError:
@@ -921,7 +921,7 @@ def _log_text(runs: Path, change: str) -> str:
 
     A FIFO halts as a link does. Why: 0136-status-log design D5.
     """
-    log = mflib.layout.status_log(runs.parent, change)
+    log = mflib.layout.status_log(mflib.layout.run_primary(runs), change)
     try:
         return mflib.statefile.read(log)
     except (FileNotFoundError, NotADirectoryError):
@@ -929,7 +929,7 @@ def _log_text(runs: Path, change: str) -> str:
     except OSError as error:
         if error.errno not in (errno.ELOOP, errno.EINVAL):
             raise
-        name = log.relative_to(runs.parent)
+        name = log.relative_to(mflib.layout.run_primary(runs))
         raise Stop(1, f"conduct: halt — {name} is a link") from None
 
 
@@ -952,7 +952,7 @@ def _granted_run(runs: Path, change: str) -> bool:
 
 def _closed(runs: Path, tree: Path, change: str) -> bool:
     """Return whether `.minions/changes/<change>/build.done` names the tree's `HEAD`."""
-    if (done := mflib.marks.done_head(runs.parent, change)) is None:
+    if (done := mflib.marks.done_head(mflib.layout.run_primary(runs), change)) is None:
         return False
     named = _maybe(tree, "rev-parse", "-q", "--verify", f"{done}^{{commit}}")
     return (named or "").strip() == _git(tree, "rev-parse", "HEAD").strip()
@@ -1067,7 +1067,7 @@ def _build_halt(runs: Path, tree: Path, change: str) -> tuple[str, str] | None:
     """
     name = mflib.marks.BUILD_HALT
     try:
-        found = mflib.marks.build_halt(runs.parent, change)
+        found = mflib.marks.build_halt(mflib.layout.run_primary(runs), change)
     except mflib.marks.Broken as error:
         return name, str(error).removeprefix(f"{name} ")
     if found is None:
@@ -1094,7 +1094,7 @@ def _fresh_tmp(primary: Path) -> str | None:
     """
     if mflib.layout.run_dir(primary).is_symlink():
         return ".minions is a link: a person settles what it names"
-    fd = _folder_fd(primary, mflib.layout.MINIONS)
+    fd = _folder_fd(primary, *mflib.layout.run_parts(primary))
     try:
         try:
             mode = os.lstat("tmp", dir_fd=fd).st_mode
@@ -1373,12 +1373,12 @@ def _restamp(runs: Path, change: str, buried: str) -> int:
     e.g. "10:00:00 · round 2 · done — ok" → "round 2 · done — re-stamped by the run"
     Why: card 0109·S1; 0136-status-log design D7.
     """
-    primary = runs.parent
+    primary = mflib.layout.run_primary(runs)
     log = mflib.layout.status_log(primary, change)
     found = re.search(r"· (round \d+) · done\b", buried)
     event = f"{found[1] if found else 'round 1'} · done — re-stamped by the run"
     try:
-        parts = (mflib.layout.MINIONS, mflib.layout.CHANGES, change)
+        parts = (*mflib.layout.run_parts(primary), mflib.layout.CHANGES, change)
         fd = mflib.statefile.folder(primary, *parts)
     except OSError as error:
         print(f"stamp: cannot stamp — {log}: {error.strerror}")
@@ -1405,7 +1405,9 @@ def _judges(runs: Path, tree: Path, heads: list[str], tip: str) -> bool:
         if resolved is None:
             return False
         full.add(resolved.strip())
-    return mflib.judged.judged(run, full, tip, mflib.marks.record(runs.parent))
+    return mflib.judged.judged(
+        run, full, tip, mflib.marks.record(mflib.layout.run_primary(runs))
+    )
 
 
 def _unjudged(
@@ -1426,7 +1428,7 @@ def _unjudged(
     front = mflib.findings.frontmatter
     heads: list[str] = []
     for role in ROLES:
-        file = mflib.layout.findings_file(runs.parent, change, role)
+        file = mflib.layout.findings_file(mflib.layout.run_primary(runs), change, role)
         try:
             text = mflib.findings.read(file)
         except OSError as error:
@@ -2753,7 +2755,7 @@ def _models_data(runs: Path, change: str) -> dict[str, object]:
     Why: 0142-models design D2.
     """
     try:
-        return mflib.modelsfile.read(runs.parent, change)
+        return mflib.modelsfile.read(mflib.layout.run_primary(runs), change)
     except mflib.modelsfile.Broken as error:
         raise Stop(
             1, f"conduct: halt — changes/{change}/models.toml: {error}"
@@ -3433,7 +3435,7 @@ def sandboxed(
     root = primary or trees[0]
     minions = mflib.layout.run_dir(root)
     try:
-        os.close(_folder_fd(root, mflib.layout.MINIONS))
+        os.close(_folder_fd(root, *mflib.layout.run_parts(root)))
     except OSError as error:
         raise Stop(2, f"conduct: cannot run — run folder {minions}: {error}") from error
     tmp = _temp_folder("mf-sandbox-")
@@ -3525,19 +3527,40 @@ def _brief_refused(brief: Path, executor: str, remedy: str) -> str | None:
 
 
 def _run_dir(primary: Path) -> Path:
-    """Return the primary's `.minions`, stopping with 1 when it is a link or no folder.
+    """Return the run directory; stop with 1 at a part that is a link or no folder.
 
     A cutter is given it by name, and its parent is every other worker's to rename
-    in. Why: 0082-cut-station design D5.
+    in. Why: 0082-cut-station design D5; 0169-factory-local design D4.
     """
-    minions = mflib.layout.run_dir(primary)
-    try:
-        folder = stat.S_ISDIR(os.lstat(minions).st_mode)
-    except OSError:
-        folder = False
-    if not folder:
-        raise Stop(1, "conduct: halt — .minions is a link or no folder")
-    return minions
+    held = primary
+    shown: list[str] = []
+    for part in mflib.layout.run_parts(primary):
+        held = held / part
+        shown.append(part)
+        try:
+            folder = stat.S_ISDIR(os.lstat(held).st_mode)
+        except OSError:
+            folder = False
+        if not folder:
+            raise Stop(1, f"conduct: halt — {'/'.join(shown)} is a link or no folder")
+    return held
+
+
+def _runs_folder(primary: Path, command: str) -> None:
+    """Make `<run directory>/runs` part by part; stop with 2 at a link or a file.
+
+    Why: 0169-factory-local design D4.
+    """
+    parts = (*mflib.layout.run_parts(primary), mflib.layout.RUNS)
+    for at in range(1, len(parts) + 1):
+        try:
+            os.close(_folder_fd(primary, *parts[:at]))
+        except OSError as error:
+            raise Stop(
+                2,
+                f"{command}: cannot run — {'/'.join(parts)}: {error.strerror}:"
+                f" a person settles what {'/'.join(parts[:at])} names",
+            ) from None
 
 
 def _unswapped(paths: list[Path]) -> None:
@@ -4519,6 +4542,7 @@ class Run:
         self.codex_said: bool = False
         # Each queued cut that waits for room, with its reason.
         self.waiting: dict[str, str] = {}
+        _runs_folder(primary, "run")
         self.log = mflib.runlog.RunLog(self.runs, time.strftime(STAMP))
         self.halts: list[tuple[str, str]] = []
         self.blocked: list[str] = []
@@ -5024,11 +5048,12 @@ class Run:
         named = f" · {phase}" if phase else ""
         spawned = f"{station}{named} · model {model or 'default'}{shown}{other}"
         self.log.event(who, "spawn", f"{spawned}{_load_tail()}")
+        state = mflib.layout.run_parts(self.primary)
         if who == "run":
-            parts = (mflib.layout.MINIONS, mflib.layout.RUNS, self.log.stamp)
+            parts = (*state, mflib.layout.RUNS, self.log.stamp)
             out, sink = _free_log(self.primary, parts, f"run_{station}")
         else:
-            parts = (mflib.layout.MINIONS, mflib.layout.CHANGES, who, "logs")
+            parts = (*state, mflib.layout.CHANGES, who, "logs")
             name = f"{self.log.stamp}-{station}"
             out, sink = _free_log(self.primary, parts, name)
         with self.guard:
@@ -6365,7 +6390,7 @@ class Run:
         with _queue_lock(primary):
             mflib.queue.write_brief(primary, change, entry["brief"])
             # The entry goes last, so a reservation that cannot go keeps it to halt.
-            cuts = (mflib.layout.MINIONS, mflib.layout.CUTS)
+            cuts = (*mflib.layout.run_parts(primary), mflib.layout.CUTS)
             _remove_in(primary, *cuts, name=change)
             mflib.queue.remove(primary, change)
         sha = _git(primary, "rev-parse", "--short=7", change).strip()
@@ -7148,7 +7173,8 @@ class Run:
             for old, new in files:
                 where, _, name = new.rpartition("/")
                 held = (mflib.layout.CHANGES, change, *([where] if where else []))
-                fd = _folder_fd(self.primary, mflib.layout.MINIONS, *held)
+                state = mflib.layout.run_parts(self.primary)
+                fd = _folder_fd(self.primary, *state, *held)
                 try:
                     if old.is_dir():
                         os.rename(old, name, dst_dir_fd=fd)
@@ -7341,14 +7367,7 @@ def run(cwd: Path, executor: str, detach: bool) -> int:
         tags = _pushes_tags()
         if not (started := mflib.platform.process(os.getpid(), "lstart")):
             raise Stop(2, "run: cannot run — ps cannot read this run's start time")
-        try:
-            os.close(_folder_fd(primary, mflib.layout.MINIONS, mflib.layout.RUNS))
-        except OSError as error:
-            raise Stop(
-                2,
-                f"run: cannot run — .minions/runs: {error.strerror}:"
-                " a person settles what .minions names",
-            ) from None
+        _runs_folder(primary, "run")
         active = mflib.layout.claim_file(primary)
         if _claim(active) == "stale":
             _clear(active)
@@ -7837,7 +7856,7 @@ def _scratch_folder(primary: Path, command: str) -> Path:
     """Return a fresh folder in the primary's `.minions/tmp`; a link stops with 2."""
     scratch = mflib.layout.run_dir(primary) / "tmp"
     try:
-        os.close(_folder_fd(primary, mflib.layout.MINIONS, "tmp"))
+        os.close(_folder_fd(primary, *mflib.layout.run_parts(primary), "tmp"))
         return Path(tempfile.mkdtemp(dir=scratch))
     except OSError as error:
         raise Stop(
@@ -7922,7 +7941,7 @@ def _fetch_npm(primary: Path, rows: list[list[str]], command: str) -> list[str]:
         raise Stop(2, f"{command}: cannot run — npm is not on PATH")
     try:
         cache = mflib.layout.run_dir(primary) / "npm-cache"
-        os.close(_folder_fd(primary, mflib.layout.MINIONS, "npm-cache"))
+        os.close(_folder_fd(primary, *mflib.layout.run_parts(primary), "npm-cache"))
     except OSError as error:
         raise Stop(2, f"{command}: cannot run — npm cache {cache}: {error}") from error
     sources = [
@@ -8076,7 +8095,8 @@ def _queue_stops(
         yield
     except mflib.queue.Unwritten as error:
         if reserved is not None:
-            _remove_in(primary, mflib.layout.MINIONS, mflib.layout.CUTS, name=reserved)
+            cuts = (*mflib.layout.run_parts(primary), mflib.layout.CUTS)
+            _remove_in(primary, *cuts, name=reserved)
         raise Stop(
             2,
             f"{command}: cannot run — {error.filename} cannot be written:"
@@ -8165,7 +8185,8 @@ def cut(
             mflib.modelsfile.write(primary, change, models)
         except mflib.statefile.WriteFailed as error:
             raise _unwritten(change, error) from None
-        fd = _folder_fd(primary, mflib.layout.MINIONS, mflib.layout.CUTS)
+        cuts = (*mflib.layout.run_parts(primary), mflib.layout.CUTS)
+        fd = _folder_fd(primary, *cuts)
         try:
             flags = os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW
             os.close(os.open(change, flags, 0o644, dir_fd=fd))
@@ -8319,7 +8340,7 @@ def grant(cwd: Path, change: str, executor: str) -> int:
             )
         if not live:
             preconditions(cwd, executor)
-        parts = (mflib.layout.MINIONS, mflib.layout.GRANTS)
+        parts = (*mflib.layout.run_parts(primary), mflib.layout.GRANTS)
         try:
             fd = _folder_fd(primary, *parts)
         except OSError as error:

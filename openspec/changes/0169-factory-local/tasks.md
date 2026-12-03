@@ -5,7 +5,7 @@ The phases move the run state to `.factory/local/`: the pins, the seam, the step
 ## Progress
 
 - [x] 1 — The pins · moderate
-- [ ] 2 — The seam · moderate
+- [x] 2 — The seam · moderate
 - [ ] 3 — The step · hard
 - [ ] 4 — The edges · moderate
 - [ ] 5 — The prose · moderate
@@ -22,22 +22,22 @@ The phases move the run state to `.factory/local/`: the pins, the seam, the step
 
 ## 2 — The seam
 
-- [ ] 2.1 In `skills/mflib/layout.py` add `LOCAL`, `run_parts(primary)` and `run_primary(run)`; make `run_dir` join `run_parts`, and `beneath` stop at the nearest `.minions` part or a `.factory` part followed by `local`; the docstring says `run_parts` reads the disk ([D2](design.md#d2), [D3](design.md#d3)).
+- [x] 2.1 In `skills/mflib/layout.py` add `LOCAL`, `run_parts(primary)` and `run_primary(run)`; make `run_dir` join `run_parts`, and `beneath` stop at the nearest `.minions` part or a `.factory` part followed by `local`; the docstring says `run_parts` reads the disk ([D2](design.md#d2), [D3](design.md#d3)).
   Verify: `uv run pytest tests/test_layout.py -n auto -q` exits `0`.
-- [ ] 2.2 Add to `tests/test_layout.py` the tests `test_factory_pick_*`: `run_parts` for a file, a folder, a link and no name at `.factory/.gitignore`, `run_primary` of either folder, `beneath` at the `local` part, a claim and a run log under `.factory/local/runs`.
+- [x] 2.2 Add to `tests/test_layout.py` the tests `test_factory_pick_*`: `run_parts` for a file, a folder, a link and no name at `.factory/.gitignore`, `run_primary` of either folder, `beneath` at the `local` part, a claim and a run log under `.factory/local/runs`.
   Verify: `uv run pytest tests/test_layout.py -k factory_pick -n auto -q` exits `0`.
-- [ ] 2.3 In `skills/mflib/modelsfile.py` and `skills/mflib/marks.py` pass `*layout.run_parts(primary)` instead of `layout.MINIONS` to each `statefile.folder` and `statefile.open_folder` call ([D3](design.md#d3)).
+- [x] 2.3 In `skills/mflib/modelsfile.py` and `skills/mflib/marks.py` pass `*layout.run_parts(primary)` instead of `layout.MINIONS` to each `statefile.folder` and `statefile.open_folder` call ([D3](design.md#d3)).
   Verify: `uv run pytest tests/test_modelsfile.py tests/test_marks.py -n auto -q` exits `0`.
-- [ ] 2.4 In `skills/mf-cut-change/scripts/cut_pre.py` and `skills/mf-converge/scripts/converge.py` build each parts tuple that starts with `layout.MINIONS` from `*layout.run_parts(primary)` instead.
+- [x] 2.4 In `skills/mf-cut-change/scripts/cut_pre.py` and `skills/mf-converge/scripts/converge.py` build each parts tuple that starts with `layout.MINIONS` from `*layout.run_parts(primary)` instead.
   Verify: `uv run pytest tests/test_cut_pre.py tests/test_converge.py -n auto -q` exits `0`.
-- [ ] 2.5 In `skills/mf-ship/scripts/conduct.py` pass `*mflib.layout.run_parts(primary)` instead of `mflib.layout.MINIONS` at each `_folder_fd`, `_remove_in` and `statefile.folder` call and parts tuple, `migrate_layout`'s `held` among them, and open `layout.RUNS` in `run()` through them ([D3](design.md#d3)).
+- [x] 2.5 In `skills/mf-ship/scripts/conduct.py` pass `*mflib.layout.run_parts(primary)` instead of `mflib.layout.MINIONS` at each `_folder_fd`, `_remove_in` and `statefile.folder` call and parts tuple, `migrate_layout`'s `held` among them, and open `layout.RUNS` in `run()` through them ([D3](design.md#d3)).
   Verify: `uv run pytest tests/test_conduct.py tests/test_sandboxed.py -n auto -q` exits `0`.
-- [ ] 2.6 In `skills/mf-ship/scripts/conduct.py` read `mflib.layout.run_primary(runs)` where `runs.parent` rebuilt the primary, and in `scripts/corpus.py` where `minions.parent` did.
+- [x] 2.6 In `skills/mf-ship/scripts/conduct.py` read `mflib.layout.run_primary(runs)` where `runs.parent` rebuilt the primary, and in `scripts/corpus.py` where `minions.parent` did.
   Leave `skills/mf-converge/scripts/plan_check.py` as it is, per [D3](design.md#d3).
   Verify: `uv run pytest tests/test_conduct.py tests/test_corpus.py tests/test_run_dir_finders.py -n auto -q` exits `0`.
-- [ ] 2.7 In `_run_dir` of `skills/mf-ship/scripts/conduct.py` check each part of `run_parts` by `lstat`, no link followed, and halt naming the first part that is a link or no folder; in `Run.__init__` and `run()` open the runs folder part by part and refuse a file or a link as `Stop` code 2 ([D4](design.md#d4)).
+- [x] 2.7 In `_run_dir` of `skills/mf-ship/scripts/conduct.py` check each part of `run_parts` by `lstat`, no link followed, and halt naming the first part that is a link or no folder; in `Run.__init__` and `run()` open the runs folder part by part and refuse a file or a link as `Stop` code 2 ([D4](design.md#d4)).
   Verify: `uv run pytest tests/test_conduct.py tests/test_runlog.py -n auto -q` exits `0`.
-- [ ] 2.8 Add the tests `test_factory_refusal_*` to `tests/test_conduct.py` and `tests/test_plan_check.py`: a link at `.factory` halts the cutter's command, a file at `.minions/runs` is a `Stop`, each layout makes its runs folder, findings and plan check read the moved folder.
+- [x] 2.8 Add the tests `test_factory_refusal_*` to `tests/test_conduct.py` and `tests/test_plan_check.py`: a link at `.factory` halts the cutter's command, a file at `.minions/runs` is a `Stop`, each layout makes its runs folder, findings and plan check read the moved folder.
   Verify: `uv run pytest tests/test_conduct.py tests/test_plan_check.py -k factory_refusal -n auto -q` exits `0`, and `uv run pytest tests/test_layout.py tests/test_structure.py tests/test_conduct.py tests/test_converge.py tests/test_marks.py tests/test_modelsfile.py tests/test_cut_pre.py tests/test_claim.py tests/test_findings.py tests/test_runlog.py tests/test_corpus.py tests/test_run_dir_finders.py tests/test_sandboxed.py tests/test_mark_pins.py tests/test_plan_check.py tests/test_local_pins_judged.py tests/test_local_pins_push.py tests/test_local_pins_run.py tests/test_local_pins_reports.py -n auto -q` exits `0`.
 
 ## 3 — The step

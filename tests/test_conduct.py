@@ -18399,3 +18399,138 @@ def test_a_grant_is_refused_at_what_stands_at_its_name(
     assert str(stop.value).startswith("grant: cannot run — .minions/grants/0001-todo: ")
     assert started == []
     assert target.read_text() == "kept\n"
+
+
+def _moved(root: Path) -> Path:
+    """Stand `.factory/.gitignore` in `root`; return the run directory it picks."""
+    (root / ".factory").mkdir()
+    (root / ".factory" / ".gitignore").write_text("/local/\n")
+    return root / ".factory" / "local"
+
+
+def test_factory_refusal_a_link_at_factory_halts_the_cutters_command(
+    tmp_path: Path,
+) -> None:
+    conduct = _conduct()
+    root = _primary(tmp_path)
+    aside = tmp_path / "aside"
+    (aside / "local").mkdir(parents=True)
+    (aside / ".gitignore").write_text("/local/\n")
+    (root / ".factory").symlink_to(aside)
+
+    with pytest.raises(conduct["Stop"]) as stop:
+        conduct["_run_dir"](root)
+
+    assert (stop.value.code, str(stop.value)) == (
+        1,
+        "conduct: halt — .factory is a link or no folder",
+    )
+
+
+@pytest.mark.parametrize("planted", ["link", "none"])
+def test_factory_refusal_a_link_or_no_folder_at_local_halts_naming_it(
+    tmp_path: Path, planted: str
+) -> None:
+    conduct = _conduct()
+    root = _primary(tmp_path)
+    local = _moved(root)
+    if planted == "link":
+        local.symlink_to(tmp_path)
+
+    with pytest.raises(conduct["Stop"]) as stop:
+        conduct["_run_dir"](root)
+
+    assert (stop.value.code, str(stop.value)) == (
+        1,
+        "conduct: halt — .factory/local is a link or no folder",
+    )
+
+
+def test_factory_refusal_a_folder_at_local_is_the_cutters_run_directory(
+    tmp_path: Path,
+) -> None:
+    conduct = _conduct()
+    root = _primary(tmp_path)
+    _moved(root).mkdir()
+
+    assert conduct["_run_dir"](root) == root / ".factory" / "local"
+
+
+@pytest.mark.parametrize("moved", [False, True], ids=["minions", "factory"])
+def test_factory_refusal_a_file_at_the_runs_folder_is_a_stop(
+    tmp_path: Path, moved: bool
+) -> None:
+    conduct = _conduct()
+    root = _primary(tmp_path)
+    state = _moved(root) if moved else root / ".minions"
+    state.mkdir(parents=True)
+    (state / "runs").write_text("x")
+    shown = state.relative_to(root) / "runs"
+
+    for make in (
+        lambda: conduct["_runs_folder"](root, "run"),
+        lambda: conduct["Run"](root, "claude"),
+    ):
+        with pytest.raises(conduct["Stop"]) as stop:
+            make()
+        assert stop.value.code == 2
+        text = str(stop.value)
+        assert text.startswith(f"run: cannot run — {shown}: ")
+        assert text.endswith(f": a person settles what {shown} names")
+    assert (state / "runs").read_text() == "x"
+
+
+def test_factory_refusal_a_link_at_a_part_of_the_runs_folder_names_the_part(
+    tmp_path: Path,
+) -> None:
+    conduct = _conduct()
+    root = _primary(tmp_path)
+    local = _moved(root)
+    aside = tmp_path / "aside"
+    aside.mkdir()
+    local.symlink_to(aside)
+
+    with pytest.raises(conduct["Stop"]) as stop:
+        conduct["_runs_folder"](root, "run")
+
+    assert stop.value.code == 2
+    assert str(stop.value).startswith("run: cannot run — .factory/local/runs: ")
+    assert str(stop.value).endswith(": a person settles what .factory/local names")
+    assert list(aside.iterdir()) == []
+
+
+@pytest.mark.parametrize("moved", [False, True], ids=["minions", "factory"])
+def test_factory_refusal_each_layout_makes_its_runs_folder(
+    tmp_path: Path, moved: bool
+) -> None:
+    conduct = _conduct()
+    root = _primary(tmp_path)
+    if moved:
+        _moved(root)
+
+    conduct["_runs_folder"](root, "run")
+
+    where = root / ".factory" / "local" if moved else root / ".minions"
+    other = root / ".minions" if moved else root / ".factory" / "local"
+    assert (where / "runs").is_dir()
+    assert not other.exists()
+
+
+def test_factory_refusal_findings_and_the_status_log_read_the_moved_folder(
+    tmp_path: Path,
+) -> None:
+    conduct = _conduct()
+    root = _primary(tmp_path)
+    local = _moved(root)
+    folder = local / "changes" / "0001-a"
+    folder.mkdir(parents=True)
+    (folder / "conformance.md").write_text("---\nverdict: clean\n---\n")
+    (folder / "status_log.md").write_text("## Run 1 — x\n")
+    (root / ".minions" / "changes" / "0001-a").mkdir(parents=True)
+    (root / ".minions" / "changes" / "0001-a" / "conformance.md").write_text("old\n")
+    run = layout.run_dir(root)
+
+    assert conduct["_findings"](run, "0001-a", "conformance") == (
+        "---\nverdict: clean\n---\n"
+    )
+    assert conduct["_log_text"](run, "0001-a") == "## Run 1 — x\n"

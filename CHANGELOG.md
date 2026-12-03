@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 - The pin files of the run-state move come into `tests/` as `test_local_pins_judged.py`, `test_local_pins_push.py`, `test_local_pins_run.py` and `test_local_pins_reports.py`, formatted, linted and typed for the gate; the report test that turns carries `# turns: D10` and each other mark is a `# kept by <decision>`. No script changes, so they prove today's behaviour first (0169-factory-local, phase 1).
+- `layout.run_parts` picks the run directory, `.factory/local` where `.factory/.gitignore` stands, else `.minions`; `run_dir`, `beneath` and the new `run_primary` follow it, and the state modules, converge, the cut's precondition, the conductor and `scripts/corpus.py` go through it. `_run_dir` halts at the first part that is a link or no folder, and `run` and `Run` refuse a file or a link in the runs folder as a stop with code 2. No repository has `.factory/.gitignore` yet, so no run changes folder (0169-factory-local, phase 2).
 
 ## [0.136.0] - 2026-12-01
 
