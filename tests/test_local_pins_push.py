@@ -1,7 +1,6 @@
-"""Cases for slice B1: `_foreign_commit`, `_local_releases`, `_fetch_default`, `_unpushed`, `_run_dir`.
+"""Pin `_foreign_commit`, `_local_releases`, `_fetch_default`, `_unpushed`, `_run_dir`.
 
-Each case calls the conductor's function over a scratch primary with a bare `origin`
-and records what is seen today; none judges it.
+Each case runs over a scratch primary with a bare `origin`; none judges it.
 """
 
 import os
@@ -17,7 +16,6 @@ from test_conduct import (
     _git,
     _primary,
     _released,
-    _unmerged_release,
     _with_origin,
     fake,  # noqa: F401  (a fixture)
 )
@@ -28,7 +26,7 @@ def _sha(root: Path, rev: str) -> str:
 
 
 def _world(tmp_path: Path) -> tuple[dict[str, Any], Path, Path]:
-    """Return the conductor, a primary whose `origin` the run kept, and that bare repo."""
+    """Return the conductor, a primary whose `origin` is kept, and that bare repo."""
     conduct = _conduct()
     root, origin = _with_origin(tmp_path)
     conduct["_keep_origin"](root)
@@ -50,7 +48,8 @@ def _pack(root: Path) -> None:
 
 @pytest.mark.slow
 def test_foreign_commit_reads_the_given_tip_and_the_given_tags(
-    tmp_path: Path, fake: Any  # noqa: F811
+    tmp_path: Path,
+    fake: Any,  # noqa: F811, ANN401
 ) -> None:
     conduct, root, _ = _world(tmp_path)
     base = _sha(root, "main")
@@ -59,7 +58,7 @@ def test_foreign_commit_reads_the_given_tip_and_the_given_tags(
     _released(root, "v0.2.0")
     second = _sha(root, "main")
     foreign = conduct["_foreign_commit"]
-    # [2392] [2393] [2399]
+    # pins 2392, 2393, 2399
     assert foreign(root, base, "main") == [second, first]
     assert foreign(root, base, "main", first) == [first]
     tags = conduct["_release_tags"](root)
@@ -75,7 +74,8 @@ def test_foreign_commit_reads_the_given_tip_and_the_given_tags(
 
 @pytest.mark.slow
 def test_foreign_commit_refuses_a_forged_release_on_a_landed_head(
-    tmp_path: Path, fake: Any  # noqa: F811
+    tmp_path: Path,
+    fake: Any,  # noqa: F811, ANN401
 ) -> None:
     conduct, root, _ = _world(tmp_path)
     _released(root, "v0.1.0")
@@ -94,9 +94,10 @@ def test_foreign_commit_refuses_a_forged_release_on_a_landed_head(
 
 @pytest.mark.slow
 def test_no_release_names_a_tag_by_name_and_a_commit_by_the_branch(
-    tmp_path: Path, fake: Any  # noqa: F811
+    tmp_path: Path,
+    fake: Any,  # noqa: F811, ANN401
 ) -> None:
-    conduct, root, _ = _world(tmp_path)
+    conduct, _root, _ = _world(tmp_path)
     tag = conduct["_no_release"]("main", "v0.45.0")
     assert str(tag).endswith("then git push origin v0.45.0")
     assert str(conduct["_no_release"]("main", "abc1234")).endswith(
@@ -108,12 +109,14 @@ def test_no_release_names_a_tag_by_name_and_a_commit_by_the_branch(
     )
 
 
-# --- the ledger's bad entries, through each default `on_bad` -------------------------------
+# --- the ledger's bad entries, through each default `on_bad` ---------------------
 
 
 @pytest.mark.slow
 def test_a_bad_ledger_entry_is_said_on_stderr_by_default(
-    tmp_path: Path, fake: Any, capsys: pytest.CaptureFixture[str]  # noqa: F811
+    tmp_path: Path,
+    fake: Any,  # noqa: F811, ANN401
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     conduct, root, _ = _world(tmp_path)
     base = _push(root)
@@ -138,7 +141,8 @@ def test_a_bad_ledger_entry_is_said_on_stderr_by_default(
 
 @pytest.mark.slow
 def test_local_releases_names_the_branch_and_the_tags_past_the_base(
-    tmp_path: Path, fake: Any  # noqa: F811
+    tmp_path: Path,
+    fake: Any,  # noqa: F811, ANN401
 ) -> None:
     conduct, root, _ = _world(tmp_path)
     _released(root, "v0.1.0")
@@ -157,7 +161,7 @@ def test_local_releases_names_the_branch_and_the_tags_past_the_base(
     assert seen == ["badone"]
 
 
-# --- _fetch_default, through `_unpushed(start=True)` --------------------------------------
+# --- _fetch_default, through `_unpushed(start=True)` -----------------------------
 
 
 class Start:
@@ -188,12 +192,16 @@ class Start:
 
 @pytest.mark.slow
 def test_a_start_fetches_notes_and_fast_forwards(
-    tmp_path: Path, fake: Any  # noqa: F811
+    tmp_path: Path,
+    fake: Any,  # noqa: F811, ANN401
 ) -> None:
     run = Start(tmp_path)
     tip = run.moved("theirs.txt")
-    # [2436] [2440] [2441] [2442] [2447] [2449] [2451] [2452]
-    assert run.start() == [f"fetched main {tip[:7]}", f"fast-forwarded main to {tip[:7]}"]
+    # pins 2436, 2440, 2441, 2442, 2447, 2449, 2451, 2452
+    assert run.start() == [
+        f"fetched main {tip[:7]}",
+        f"fast-forwarded main to {tip[:7]}",
+    ]
     assert run.main() == tip
     assert run.tracking() == tip
     assert (run.root / "theirs.txt").read_text() == "x\n"
@@ -211,7 +219,8 @@ def test_a_start_fetches_notes_and_fast_forwards(
 
 @pytest.mark.slow
 def test_a_start_fetches_the_branch_not_a_tag_of_its_name(
-    tmp_path: Path, fake: Any  # noqa: F811
+    tmp_path: Path,
+    fake: Any,  # noqa: F811, ANN401
 ) -> None:
     run = Start(tmp_path)
     older = run.main()
@@ -219,12 +228,15 @@ def test_a_start_fetches_the_branch_not_a_tag_of_its_name(
     _git(run.other, "tag", "main", older)
     _git(run.other, "push", "-q", "origin", "refs/tags/main")
     # [2441] a bare `main` names the tag first
-    assert run.start() == [f"fetched main {tip[:7]}", f"fast-forwarded main to {tip[:7]}"]
+    assert run.start() == [
+        f"fetched main {tip[:7]}",
+        f"fast-forwarded main to {tip[:7]}",
+    ]
     assert run.main() == tip
 
 
 @pytest.mark.slow
-def test_a_start_fetches_no_tags(tmp_path: Path, fake: Any) -> None:  # noqa: F811
+def test_a_start_fetches_no_tags(tmp_path: Path, fake: Any) -> None:  # noqa: F811, ANN401
     run = Start(tmp_path)
     run.moved("theirs.txt")
     _git(run.other, "tag", "-a", "-m", "v0.7.0", "v0.7.0")
@@ -235,14 +247,16 @@ def test_a_start_fetches_no_tags(tmp_path: Path, fake: Any) -> None:  # noqa: F8
 
 @pytest.mark.slow
 def test_a_start_fetches_with_the_push_timeout_and_keeps_its_scratch(
-    tmp_path: Path, fake: Any, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+    tmp_path: Path,
+    fake: Any,  # noqa: F811, ANN401
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     run = Start(tmp_path)
     module = run.conduct["main"].__globals__
     remote = module["_remote"]
     seen: list[dict[str, Any]] = []
 
-    def watching(primary: Path, *args: str, **kwargs: Any) -> Any:
+    def watching(primary: Path, *args: str, **kwargs: Any) -> Any:  # noqa: ANN401
         if args[0] == "fetch":
             seen.append(kwargs)
         return remote(primary, *args, **kwargs)
@@ -255,7 +269,9 @@ def test_a_start_fetches_with_the_push_timeout_and_keeps_its_scratch(
 
 @pytest.mark.slow
 def test_a_first_read_with_no_url_goes_on_from_the_tracking_ref(
-    tmp_path: Path, fake: Any, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+    tmp_path: Path,
+    fake: Any,  # noqa: F811, ANN401
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     conduct, root, _ = _world(tmp_path)
     _push(root)
@@ -271,13 +287,15 @@ def test_a_first_read_with_no_url_goes_on_from_the_tracking_ref(
 
 @pytest.mark.slow
 def test_a_refused_fetch_is_unreachable_and_moves_nothing(
-    tmp_path: Path, fake: Any, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+    tmp_path: Path,
+    fake: Any,  # noqa: F811, ANN401
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     run = Start(tmp_path)
     module = run.conduct["main"].__globals__
     remote = module["_remote"]
 
-    def refused(primary: Path, *args: str, **kwargs: Any) -> Any:
+    def refused(primary: Path, *args: str, **kwargs: Any) -> Any:  # noqa: ANN401
         if args[0] == "fetch":
             return subprocess.CompletedProcess(args, 128, "", "fatal: origin is down\n")
         return remote(primary, *args, **kwargs)
@@ -285,7 +303,9 @@ def test_a_refused_fetch_is_unreachable_and_moves_nothing(
     before = run.main()
     tip = run.moved("down.txt")
     monkeypatch.setitem(module, "_remote", refused)
-    with pytest.raises(run.conduct["Unreachable"], match="fatal: origin is down") as stop:
+    with pytest.raises(
+        run.conduct["Unreachable"], match="fatal: origin is down"
+    ) as stop:
         run.start()  # [2445] [2446]
     assert stop.value.code == 1
     assert run.main() == before
@@ -296,13 +316,17 @@ def test_a_refused_fetch_is_unreachable_and_moves_nothing(
 
 @pytest.mark.slow
 def test_unpushed_starts_nothing_by_default_and_takes_no_notes(
-    tmp_path: Path, fake: Any  # noqa: F811
+    tmp_path: Path,
+    fake: Any,  # noqa: F811, ANN401
 ) -> None:
     run = Start(tmp_path)
     before = run.main()
     tip = run.moved("theirs.txt")
     # [2459] no `start`: nothing is fetched, the lacking base halts
-    with pytest.raises(run.conduct["Stop"], match=f"origin's main is at {tip[:7]}, which this repo lacks: a person fetches"):
+    with pytest.raises(
+        run.conduct["Stop"],
+        match=f"origin's main is at {tip[:7]}, which this repo lacks: a person fetches",
+    ):
         run.conduct["_unpushed"](run.root, first_read=True)
     assert run.main() == before
     assert _git(run.root, "tag", "-l") == ""
@@ -313,11 +337,12 @@ def test_unpushed_starts_nothing_by_default_and_takes_no_notes(
 
 @pytest.mark.slow
 def test_a_start_is_read_only_when_it_is_no_first_read(
-    tmp_path: Path, fake: Any  # noqa: F811
+    tmp_path: Path,
+    fake: Any,  # noqa: F811, ANN401
 ) -> None:
     run = Start(tmp_path)
     before = run.main()
-    tip = run.moved("theirs.txt")
+    _tip = run.moved("theirs.txt")
     with pytest.raises(run.conduct["Stop"], match="which this repo lacks"):
         run.conduct["_unpushed"](run.root, start=True)  # [2498]
     assert run.main() == before
@@ -328,7 +353,8 @@ def test_a_start_is_read_only_when_it_is_no_first_read(
 
 @pytest.mark.slow
 def test_unpushed_names_the_branch_and_each_tag_to_push(
-    tmp_path: Path, fake: Any  # noqa: F811
+    tmp_path: Path,
+    fake: Any,  # noqa: F811, ANN401
 ) -> None:
     conduct, root, _ = _world(tmp_path)
     base = _push(root)
@@ -347,7 +373,8 @@ def test_unpushed_names_the_branch_and_each_tag_to_push(
 
 @pytest.mark.slow
 def test_first_read_keeps_the_base_and_closes_the_landed_releases_alone(
-    tmp_path: Path, fake: Any  # noqa: F811
+    tmp_path: Path,
+    fake: Any,  # noqa: F811, ANN401
 ) -> None:
     conduct, root, _ = _world(tmp_path)
     _released(root, "v0.1.0")
@@ -364,7 +391,8 @@ def test_first_read_keeps_the_base_and_closes_the_landed_releases_alone(
 
 @pytest.mark.slow
 def test_a_start_makes_the_tags_origin_holds_and_a_plain_read_does_not(
-    tmp_path: Path, fake: Any  # noqa: F811
+    tmp_path: Path,
+    fake: Any,  # noqa: F811, ANN401
 ) -> None:
     conduct, root, _ = _world(tmp_path)
     _released(root, "v0.1.0")
@@ -375,14 +403,17 @@ def test_a_start_makes_the_tags_origin_holds_and_a_plain_read_does_not(
     conduct["_unpushed"](root, first_read=True, notes=notes)
     assert notes == []
     assert not _git(root, "tag", "-l", "v0.1.0")
-    conduct["_unpushed"](root, first_read=True, start=True, notes=notes)  # [2509] [2510]
+    conduct["_unpushed"](
+        root, first_read=True, start=True, notes=notes
+    )  # [2509] [2510]
     assert notes == ["made v0.1.0"]
     assert _git(root, "tag", "-l", "v0.1.0").strip() == "v0.1.0"
 
 
 @pytest.mark.slow
 def test_origin_with_no_default_halts_naming_it(
-    tmp_path: Path, fake: Any  # noqa: F811
+    tmp_path: Path,
+    fake: Any,  # noqa: F811, ANN401
 ) -> None:
     conduct, root, origin = _world(tmp_path)
     tip = _sha(root, "main")
@@ -391,12 +422,17 @@ def test_origin_with_no_default_halts_naming_it(
     with pytest.raises(conduct["Stop"]) as stop:  # [2494] [2495] [2496]
         conduct["_unpushed"](root)
     assert stop.value.code == 1
-    assert str(stop.value) == "conduct: halt — origin has no main: a person pushes it first"
+    assert (
+        str(stop.value)
+        == "conduct: halt — origin has no main: a person pushes it first"
+    )
 
 
 @pytest.mark.slow
 def test_unpushed_with_origin_down(
-    tmp_path: Path, fake: Any, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+    tmp_path: Path,
+    fake: Any,  # noqa: F811, ANN401
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     conduct, root, origin = _world(tmp_path)
     _push(root)
@@ -420,7 +456,9 @@ def test_unpushed_with_origin_down(
 
 @pytest.mark.slow
 def test_a_first_read_whose_listing_fails_is_unreachable(
-    tmp_path: Path, fake: Any, monkeypatch: pytest.MonkeyPatch  # noqa: F811
+    tmp_path: Path,
+    fake: Any,  # noqa: F811, ANN401
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     conduct, root, _ = _world(tmp_path)
     _push(root)
@@ -428,7 +466,7 @@ def test_a_first_read_whose_listing_fails_is_unreachable(
     module = conduct["main"].__globals__
     remote = module["_remote"]
 
-    def listing_fails(primary: Path, *args: str, **kwargs: Any) -> Any:
+    def listing_fails(primary: Path, *args: str, **kwargs: Any) -> Any:  # noqa: ANN401
         if args[0] == "ls-remote" and "--heads" in args:
             return subprocess.CompletedProcess(args, 128, "", "fatal: hung up\n")
         return remote(primary, *args, **kwargs)
@@ -454,7 +492,10 @@ def test_run_dir_is_the_primarys_run_folder(tmp_path: Path) -> None:
     assert not os.path.lexists(minions)
     with pytest.raises(conduct["Stop"]) as stop:
         conduct["_run_dir"](root)
-    assert (stop.value.code, str(stop.value)) == (1, halt)  # [3536] [3537] [3538] [3539]
+    assert (stop.value.code, str(stop.value)) == (
+        1,
+        halt,
+    )  # [3536] [3537] [3538] [3539]
     # a folder
     minions.mkdir()
     assert conduct["_run_dir"](root) == minions  # [3540]

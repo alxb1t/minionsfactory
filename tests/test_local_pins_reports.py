@@ -1,6 +1,7 @@
 """Pinning cases for group D: the evidence bundle's reads, `codebase.py`, `corpus.py`.
 
-Written for the `factory-local` mutation run at 80c1ce1a. Today's behaviour, right or wrong.
+Written for the `factory-local` mutation run at 80c1ce1a.
+Today's behaviour, right or wrong.
 """
 
 import importlib.util
@@ -46,8 +47,11 @@ def _write(root: Path, files: dict[str, str]) -> None:
 # ---------------------------------------------------------------- converge `_evidence`
 
 
-def _frozen(host: Host, monkeypatch: pytest.MonkeyPatch) -> tuple[Any, list[Path]]:
-    """Freeze one fix commit that removes `A`; return the folder text getter and the reads."""
+def _frozen(
+    host: Host,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> tuple[Any, list[Path]]:
+    """Freeze one fix commit that removes `A`; return the text getter and the reads."""
     converge = _converge()
     reads: list[Path] = []
     scope = converge["_evidence"].__globals__
@@ -74,11 +78,12 @@ def _frozen(host: Host, monkeypatch: pytest.MonkeyPatch) -> tuple[Any, list[Path
 
 
 def test_ev_the_evidence_reads_the_report_and_the_design_and_writes_evidence_md(
-    host: Host, monkeypatch: pytest.MonkeyPatch
+    host: Host,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _, reads = _frozen(host, monkeypatch)
 
-    # turns: the report is read at `.factory/local/test-report.xml`, then the old name.
+    # turns: D10  # noqa: ERA001
     assert reads == [
         host.tree / ".minions" / "test-report.xml",
         host.tree / "openspec" / "changes" / _CHANGE / "design.md",
@@ -89,7 +94,8 @@ def test_ev_the_evidence_reads_the_report_and_the_design_and_writes_evidence_md(
 
 
 def test_ev_a_mention_in_a_file_the_patch_does_not_touch_is_stale(
-    host: Host, monkeypatch: pytest.MonkeyPatch
+    host: Host,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _frozen(host, monkeypatch)
 
@@ -109,9 +115,17 @@ def test_cb_the_roots_the_timeout_and_the_collect_line(
     seen: list[tuple[list[str], Any]] = []
     answer = {"out": "[]", "code": 0}
 
-    def fake(argv: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+    def fake(
+        argv: list[str],
+        **kwargs: Any,  # noqa: ANN401
+    ) -> subprocess.CompletedProcess[str]:
         seen.append((argv, kwargs.get("timeout")))
-        return subprocess.CompletedProcess(argv, answer["code"], answer["out"], "")
+        return subprocess.CompletedProcess(  # ty: ignore[invalid-return-type]
+            argv,
+            answer["code"],  # ty: ignore[invalid-argument-type]
+            answer["out"],
+            "",
+        )
 
     monkeypatch.setattr(codebase.subprocess, "run", fake)
     for name in ("skills", "scripts", "tests"):
@@ -131,7 +145,12 @@ def test_cb_the_roots_the_timeout_and_the_collect_line(
     assert codebase._collected(tmp_path) == 1
     # The line must read whole: no number (pytest's own `no tests collected`), a cut
     # word, a doubled `s` or a capital is no count.
-    for odd in ("no tests collected in", "3 tests collecte in", "3 testss collected in", "3 TESTS COLLECTED in"):
+    for odd in (
+        "no tests collected in",
+        "3 tests collecte in",
+        "3 testss collected in",
+        "3 TESTS COLLECTED in",
+    ):
         answer["out"] = f"{odd} 0.1s\n"
         with pytest.raises(SystemExit, match=r"pytest collection failed \(exit 0\)"):
             codebase._collected(tmp_path)
@@ -174,7 +193,7 @@ def test_cb_a_test_over_5_seconds_is_slow(
         for i, seconds in enumerate(["5.0", "5.5", "4.0"])
     )
     report = f'<testsuite name="pytest" tests="3" time="14.5">{cases}</testsuite>'
-    # turns: the report is read at `.factory/local/test-report.xml`.
+    # kept by D10
     _write(tmp_path, {".minions/test-report.xml": f"<testsuites>{report}</testsuites>"})
 
     assert codebase.count(tmp_path, "slow-tests") == 1
@@ -206,7 +225,9 @@ def test_cb_a_header_ends_on_a_bare_closing_line_and_keeps_bare_body_lines(
     tmp_path: Path,
 ) -> None:
     # `# /// end` is no closing line: no header, no dependency.
-    _write(tmp_path, {"skills/a.py": '# /// script\n# dependencies = ["a"]\n# /// end\n'})
+    _write(
+        tmp_path, {"skills/a.py": '# /// script\n# dependencies = ["a"]\n# /// end\n'}
+    )
     assert codebase.count(tmp_path, "dependencies") == 0
     # A bare `#` and a `# ` (a space, nothing after) are body lines.
     body = '# /// script\n# dependencies = [\n#\n# \n#   "a",\n#   "b",\n# ]\n# ///\n'
@@ -228,8 +249,11 @@ def test_cb_a_missing_coverage_report_is_named(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(codebase, "_collected", lambda root: 1)
-    report = '<testsuite tests="1" time="1.0"><testcase classname="t" name="n" time="1.0"/></testsuite>'
-    # turns: the report is read at `.factory/local/test-report.xml`.
+    report = (
+        '<testsuite tests="1" time="1.0">'
+        '<testcase classname="t" name="n" time="1.0"/></testsuite>'
+    )
+    # kept by D10
     _write(tmp_path, {".minions/test-report.xml": f"<testsuites>{report}</testsuites>"})
 
     with pytest.raises(SystemExit, match=r"^no readable coverage\.xml$"):
@@ -335,7 +359,7 @@ def test_co_the_default_run_directory_is_the_primarys_from_a_subfolder(
 
     assert corpus.main(["--cases", str(found)]) == 0
 
-    # turns: the run directory is `<primary>/.factory/local`.
+    # kept by D2
     written = root / ".minions" / "corpus" / "once" / "1" / "m.txt"
     assert Path(written.read_text()) == (root / ".minions").resolve()
     assert not (root / "sub" / ".minions").exists()

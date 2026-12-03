@@ -41,10 +41,9 @@ def _rev(repo: Path, rev: str = "HEAD") -> str:
 
 def _by_sha(repo: Path, rev: str = "HEAD") -> str:
     """A record line naming the commit by its sha only."""
-    return (
-        marks.record_commit("converge", "0" * 40, "1" * 40, [], [])
-        + marks.record_sha(_rev(repo, rev))
-    )
+    return marks.record_commit(
+        "converge", "0" * 40, "1" * 40, [], []
+    ) + marks.record_sha(_rev(repo, rev))
 
 
 def _by_parent_tree(repo: Path, rev: str = "HEAD") -> str:
@@ -95,7 +94,7 @@ def test_stands_says_false_for_a_missing_name_and_does_not_widen(
     assert nulled.value.reason.startswith("w: ")
     # a type error is not an OSError or a ValueError: it passes through
     with pytest.raises(TypeError):
-        debtfile._stands(None, "w")  # type: ignore[arg-type]
+        debtfile._stands(None, "w")  # ty: ignore[invalid-argument-type]
 
 
 # ---- debtfile.old_cards / file_cards: shapes of today -----------------------
@@ -109,7 +108,7 @@ def _old(tmp_path: Path, data: bytes, name: str = "debt.md") -> Path:
 
 
 def test_the_old_file_shapes(tmp_path: Path) -> None:
-    # missing: none
+    # no file at the name: no cards
     assert debtfile.old_cards(tmp_path) == {}
     # empty
     _old(tmp_path, b"")
@@ -175,7 +174,7 @@ def test_the_old_file_as_a_fifo_is_refused_in_a_child(tmp_path: Path) -> None:
 def test_card_commit_is_false_for_a_merge_and_for_a_root_commit(tmp_path: Path) -> None:
     repo = _repo(tmp_path)
     git = _runner(repo)
-    # a merge whose only changed-from-every-parent paths are none: still not a card commit
+    # a merge with no path changed from every parent: still not a card commit
     _git(repo, "checkout", "-q", "-b", "side")
     _commit(repo, {"side.py": "s\n"}, "side")
     _git(repo, "checkout", "-q", "main")
@@ -232,7 +231,10 @@ def test_judged_lets_a_git_error_other_than_a_failed_call_through(
     with pytest.raises(RuntimeError):
         judged.judged(odd, [head], tip, _by_sha(repo))
     # a non-zero exit of the log is still False
-    assert judged.judged(lambda a: (128, "") if a[0] == "log" else git(a), [head], tip, "") is False
+    assert (
+        judged.judged(lambda a: (128, "") if a[0] == "log" else git(a), [head], tip, "")
+        is False
+    )
 
 
 def test_judged_asks_git_whether_the_head_is_an_ancestor(tmp_path: Path) -> None:
@@ -262,7 +264,9 @@ def test_foreign_names_the_first_path_in_sorted_order(tmp_path: Path) -> None:
     git = _runner(repo)
     halt = judged.foreign(git, "main", "HEAD", "")
     assert halt is not None
-    assert halt.startswith(f"commit {_rev(repo)} changes .factory/debt/a.md, and no script")
+    assert halt.startswith(
+        f"commit {_rev(repo)} changes .factory/debt/a.md, and no script"
+    )
 
 
 def test_foreign_halt_text_is_exact(tmp_path: Path) -> None:
@@ -311,15 +315,17 @@ def test_foreign_lets_a_git_error_other_than_a_failed_call_through(
 
     with pytest.raises(RuntimeError):
         judged.foreign(odd, "main", "HEAD", "")
-    assert judged.foreign(lambda a: (128, ""), "main", "HEAD", "") == "git log --reverse --format=%H%x00%P%x00%T main..HEAD exit 128"
+    assert (
+        judged.foreign(lambda a: (128, ""), "main", "HEAD", "")
+        == "git log --reverse --format=%H%x00%P%x00%T main..HEAD exit 128"
+    )
     assert judged.foreign(git, "main", "HEAD", "") is None
 
 
 def test_a_recorded_commit_of_the_factory_gitignore_is_foreign_free_but_no_card_commit(
     tmp_path: Path,
 ) -> None:
-    # turns: factory-local commits `.factory/.gitignore` and more, recorded; judged's
-    # card_commit still wants the debt folder alone, so such a commit leaves a head unjudged
+    # kept by D13
     repo = _repo(tmp_path)
     head = _rev(repo)
     _commit(repo, {".factory/.gitignore": "local/\n"}, "upgrade")

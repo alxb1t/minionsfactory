@@ -4,7 +4,7 @@ The phases move the run state to `.factory/local/`: the pins, the seam, the step
 
 ## Progress
 
-- [ ] 1 — The pins · moderate
+- [x] 1 — The pins · moderate
 - [ ] 2 — The seam · moderate
 - [ ] 3 — The step · hard
 - [ ] 4 — The edges · moderate
@@ -13,11 +13,11 @@ The phases move the run state to `.factory/local/`: the pins, the seam, the step
 
 ## 1 — The pins
 
-- [ ] 1.1 With `git mv` move `test_cases_AC.py.txt`, `test_cases_B1.py.txt`, `test_cases_B2.py.txt` and `test_cases_D.py.txt` of `openspec/changes/0169-factory-local/cases/` to `tests/test_local_pins_judged.py`, `tests/test_local_pins_push.py`, `tests/test_local_pins_run.py` and `tests/test_local_pins_reports.py`, in that order, per [D15](design.md#d15).
+- [x] 1.1 With `git mv` move `test_cases_AC.py.txt`, `test_cases_B1.py.txt`, `test_cases_B2.py.txt` and `test_cases_D.py.txt` of `openspec/changes/0169-factory-local/cases/` to `tests/test_local_pins_judged.py`, `tests/test_local_pins_push.py`, `tests/test_local_pins_run.py` and `tests/test_local_pins_reports.py`, in that order, per [D15](design.md#d15).
   Verify: `uv run pytest tests/test_local_pins_judged.py tests/test_local_pins_push.py tests/test_local_pins_run.py tests/test_local_pins_reports.py --collect-only -q` exits `0`.
-- [ ] 1.2 Run `uv run ruff format` and `uv run ruff check --fix` on the pin files, then answer what stays only by the edits [D15](design.md#d15) allows: a `# noqa: <rule>`, a wrap, a leading `_`, a reworded comment, a `# ty: ignore[<rule>]`, the docstring.
+- [x] 1.2 Run `uv run ruff format` and `uv run ruff check --fix` on the pin files, then answer what stays only by the edits [D15](design.md#d15) allows: a `# noqa: <rule>`, a wrap, a leading `_`, a reworded comment, a `# ty: ignore[<rule>]`, the docstring.
   Verify: `uv run ruff format --check tests/test_local_pins_judged.py tests/test_local_pins_push.py tests/test_local_pins_run.py tests/test_local_pins_reports.py` exits `0`, and `uv run ruff check tests/test_local_pins_judged.py tests/test_local_pins_push.py tests/test_local_pins_run.py tests/test_local_pins_reports.py` exits `0`.
-- [ ] 1.3 In `tests/test_local_pins_run.py` add the autouse fixture `ps` and its `_FAKE_PS` text, copied whole from `tests/test_conduct.py`, per [D15](design.md#d15). In the pins give `test_ev_the_evidence_reads_the_report_and_the_design_and_writes_evidence_md` the mark `# turns: D10`; in place of each other `# turns:` mark write the line `# kept by <decision>` that [Tests](design.md#tests) names.
+- [x] 1.3 In `tests/test_local_pins_run.py` add the autouse fixture `ps` and its `_FAKE_PS` text, copied whole from `tests/test_conduct.py`, per [D15](design.md#d15). In the pins give `test_ev_the_evidence_reads_the_report_and_the_design_and_writes_evidence_md` the mark `# turns: D10`; in place of each other `# turns:` mark write the line `# kept by <decision>` that [Tests](design.md#tests) names.
   Verify: `uv run pytest tests/test_local_pins_judged.py tests/test_local_pins_push.py tests/test_local_pins_run.py tests/test_local_pins_reports.py -n auto -q` exits `0`, and `uv run ty check` exits `0`.
 
 ## 2 — The seam

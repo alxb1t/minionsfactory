@@ -33,6 +33,44 @@ def _primary(tmp_path: Path, agents: str = _WORKTREES) -> Path:
     return root.resolve()
 
 
+_FAKE_PS = """
+import os
+import sys
+from pathlib import Path
+
+_, field, _, pid = sys.argv[1:]
+try:
+    os.kill(int(pid), 0)
+except PermissionError:
+    pass
+except (OSError, OverflowError, ValueError):
+    sys.exit(1)
+known = Path(os.environ["FAKE_PS_REGISTRY"], f"{pid}.{field.rstrip('=')}")
+if known.is_file():
+    print(known.read_text())
+else:
+    print({"lstart=": "Mon Nov  3 10:00:00 2026", "comm=": "python3"}[field])
+"""
+
+
+@pytest.fixture(autouse=True)
+def ps(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Put a fake `ps` first on `PATH`; return the registry it reads.
+
+    A worker's sandbox refuses the real one. Why: 0058-sandboxed-gate design D1.
+    """
+    folder = tmp_path / "ps-bin"
+    folder.mkdir()
+    fake = folder / "ps"
+    fake.write_text(f"#!{sys.executable} -S{_FAKE_PS}")
+    fake.chmod(0o755)
+    registry = tmp_path / "ps-registry"
+    registry.mkdir()
+    monkeypatch.setenv("PATH", str(folder), prepend=os.pathsep)
+    monkeypatch.setenv("FAKE_PS_REGISTRY", str(registry))
+    return registry
+
+
 @pytest.fixture
 def ready(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A primary on main, a fake scanner on PATH, `MF_SHIP_AGENT` set."""
@@ -474,7 +512,15 @@ def test_push_left_returns_the_push_that_halted(
 
 # ---- migrate_layout ----
 
-_FOLDERS = ("build", "findings", "gate-check", "integrate", "models", "release", "rescue")
+_FOLDERS = (
+    "build",
+    "findings",
+    "gate-check",
+    "integrate",
+    "models",
+    "release",
+    "rescue",
+)
 
 
 def _reverse_listings(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -488,7 +534,7 @@ def _reverse_listings(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _old(root: Path, change: str, old: str) -> Path:
-    from old_layout import plant
+    from old_layout import plant  # noqa: PLC0415
 
     return plant(root / ".minions", change, old)
 
@@ -566,7 +612,9 @@ def test_migrate_layout_halts_at_the_first_change_in_id_order(
 
     said = conduct["Run"](ready, "claude").migrate_layout()
 
-    assert said == ".minions/models/0001-a.toml is a link: a person settles what it names"
+    assert (
+        said == ".minions/models/0001-a.toml is a link: a person settles what it names"
+    )
 
 
 def test_migrate_layout_logs_each_move_in_id_order(
@@ -712,7 +760,9 @@ def test_run_refuses_when_ps_cannot_read_its_start_time(
         conduct["run"](ready, "claude", False)
 
     assert stopped.value.code == 2
-    assert str(stopped.value) == "run: cannot run — ps cannot read this run's start time"
+    assert (
+        str(stopped.value) == "run: cannot run — ps cannot read this run's start time"
+    )
     assert not layout.live_mark(ready).exists()
 
 
@@ -944,7 +994,9 @@ def test_run_closes_with_the_cuts_it_handled(
         return 0
 
     _ship(conduct, monkeypatch, ship)
-    monkeypatch.setitem(conduct["run"].__globals__, "_close", lambda *a: closed.append(a))
+    monkeypatch.setitem(
+        conduct["run"].__globals__, "_close", lambda *a: closed.append(a)
+    )
 
     assert conduct["run"](ready, "claude", False) == 0
 
@@ -957,7 +1009,9 @@ def test_run_closes_with_none_before_the_run_read_its_queue(
     conduct = _conduct()
     closed: list[tuple[Any, ...]] = []
     _ship(conduct, monkeypatch, lambda self: 0)
-    monkeypatch.setitem(conduct["run"].__globals__, "_close", lambda *a: closed.append(a))
+    monkeypatch.setitem(
+        conduct["run"].__globals__, "_close", lambda *a: closed.append(a)
+    )
 
     assert conduct["run"](ready, "claude", False) == 0
 
@@ -1123,7 +1177,7 @@ def test_run_closes_the_descriptor_it_opened_on_the_runs_folder(
 
     assert opened
     for fd in opened:
-        with pytest.raises(OSError):
+        with pytest.raises(OSError):  # noqa: PT011
             os.fstat(fd)
 
 

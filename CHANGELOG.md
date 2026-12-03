@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- The pin files of the run-state move come into `tests/` as `test_local_pins_judged.py`, `test_local_pins_push.py`, `test_local_pins_run.py` and `test_local_pins_reports.py`, formatted, linted and typed for the gate; the report test that turns carries `# turns: D10` and each other mark is a `# kept by <decision>`. No script changes, so they prove today's behaviour first (0169-factory-local, phase 1).
+
 ## [0.136.0] - 2026-12-01
 
 Gate: local 8m23s · CI not read under mf-ship · 0.135.0: local 8m16s · CI not read under mf-ship
