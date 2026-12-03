@@ -241,6 +241,13 @@ hooks reshape the whole run, is on it.
   included, so a public repository publishes it. The person accepted this on 2026-11-29: security cards are closed first,
   and an attacker does not need the list
   ([D92](docs/decisions.md#d92--the-debt-is-committed-cards-under-factorydebt)).
+- **The upgrade step's commit reaches the default branch with no gate.** `conduct.py run` makes it once, to move the run
+  state to `.factory/local/`; the push's scan reads it (`_scan`) before its record is written, and a finding skips the
+  step (`test_upgrade_commit_a_scan_finding_stops_and_records_nothing` of `tests/test_upgrade.py`). Its record is in
+  `~/.mf-ship-origin`, where no worker writes. The old debt file, which a worker may write, names a path in that commit
+  through an id `CARD_NAME` matches whole, and an id that names no card file skips the step
+  (`test_upgrade_set_an_id_that_names_no_card_file_skips`)
+  ([D94](docs/decisions.md#d94--the-run-state-lives-in-factorylocal-moved-once-by-the-conductor)).
 - **A planted skip.** `models.toml` is worker-writable, so a worker can write `skip = true` under `[converge]` or a checker's
   table and skip the check that would catch it ([D75](docs/decisions.md#d75--a-person-may-skip-converge-or-a-checker-per-version)).
   Accepted, as the `decide` switch is. The fix is moving the switches where no worker writes.
@@ -263,9 +270,13 @@ Carded in `.factory/debt/`, and in `.minions/debt.md` while it stands, accepted 
   compares the config again right before its commit; its local `status`, `merge` and `commit` still read the repo's config
   after the refusal. `integrate.py`'s `delta`, `changelog`, `decisions` and `replay` start their
   own git there, with no hook and no lazy fetch, so a filter or merge driver set in that race can still run.
-- A cutter is given `.minions` by name, and the primary, its parent, is every other worker's: the station refuses a link
-  there as it builds the cutter's command, so a worker that swaps one in between that check and the cutter's sandbox
-  start, and back, widens that cutter's writes to the link's target.
+- A cutter is given the run directory alone, `.factory/local`, whose parent `.factory` holds tracked files; in a
+  repository not yet moved it is `.minions`, and the primary, its parent, is every other worker's. `_run_dir` refuses a
+  link or no folder at any part as it builds the cutter's command
+  (`test_factory_refusal_a_link_at_factory_halts_the_cutters_command` and
+  `test_factory_refusal_a_link_or_no_folder_at_local_halts_naming_it` of `tests/test_conduct.py`), so a worker that
+  swaps one in between that check and the cutter's sandbox start, and back, widens that cutter's writes to the link's
+  target.
 - A released worktree's config, link and path are checked again right before its removal, so a worker that changes one
   between that check and git's own call still steers it: a filter it sets runs, and a link it swaps in points the removal
   at another worktree.

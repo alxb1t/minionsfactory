@@ -9,7 +9,7 @@ The phases move the run state to `.factory/local/`: the pins, the seam, the step
 - [x] 3 — The step · hard
 - [x] 4 — The edges · moderate
 - [x] 5 — The prose · moderate
-- [ ] 6 — The record · moderate
+- [x] 6 — The record · moderate
 
 ## 1 — The pins
 
@@ -100,13 +100,13 @@ The phases move the run state to `.factory/local/`: the pins, the seam, the step
 
 ## 6 — The record
 
-- [ ] 6.1 In `docs/decisions.md` amend D92: its clause "until the version that moves the run state" and its Accepts line become the text of [D17](design.md#d17).
+- [x] 6.1 In `docs/decisions.md` amend D92: its clause "until the version that moves the run state" and its Accepts line become the text of [D17](design.md#d17).
   Verify: `uv run pytest tests/test_structure.py -n auto -q` exits `0`.
-- [ ] 6.2 In `docs/decisions.md` amend D57's body to name the run directory as `.factory/local/` where `.factory/.gitignore` stands, else `.minions/`, take "a one-off migration of other repos" out of its Rejected line and link D94; keep the title.
+- [x] 6.2 In `docs/decisions.md` amend D57's body to name the run directory as `.factory/local/` where `.factory/.gitignore` stands, else `.minions/`, take "a one-off migration of other repos" out of its Rejected line and link D94; keep the title.
   Verify: `uv run pytest tests/test_structure.py tests/test_skills.py -n auto -q` exits `0`.
-- [ ] 6.3 In `docs/decisions.md` amend D18's prose as [D17](design.md#d17) says, and add the decision D94, The run state lives in `.factory/local/`, moved once by the conductor, with the text of [D17](design.md#d17) and its place in the map beside D57.
+- [x] 6.3 In `docs/decisions.md` amend D18's prose as [D17](design.md#d17) says, and add the decision D94, The run state lives in `.factory/local/`, moved once by the conductor, with the text of [D17](design.md#d17) and its place in the map beside D57.
   Verify: `uv run pytest tests/test_structure.py tests/test_skills.py -n auto -q` exits `0`.
-- [ ] 6.4 In `AGENTS.md` word the run artefacts as `.factory/local/`, ignored by `.factory/.gitignore`, or `.minions/` in a repository not yet moved, the old `debt.md` as read beside the folder until the version that takes the step out, and the gate's report as `.factory/local/test-report.xml`; in `README.md` word the worktree's gate line likewise.
+- [x] 6.4 In `AGENTS.md` word the run artefacts as `.factory/local/`, ignored by `.factory/.gitignore`, or `.minions/` in a repository not yet moved, the old `debt.md` as read beside the folder until the version that takes the step out, and the gate's report as `.factory/local/test-report.xml`; in `README.md` word the worktree's gate line likewise.
   Verify: `uv run pytest tests/test_guardrails.py tests/test_structure.py -n auto -q` exits `0`.
-- [ ] 6.5 In `THREAT_MODEL.md` word the cutter's reach as the run directory alone, `.factory/local`, whose parent `.factory` holds tracked files, with `_run_dir` refusing a link at any part, and add under the accepted classes the step's commit and its record ([D17](design.md#d17)).
+- [x] 6.5 In `THREAT_MODEL.md` word the cutter's reach as the run directory alone, `.factory/local`, whose parent `.factory` holds tracked files, with `_run_dir` refusing a link at any part, and add under the accepted classes the step's commit and its record ([D17](design.md#d17)).
   Verify: `uv run pytest tests/test_structure.py tests/test_skills.py tests/test_upgrade.py tests/test_conduct.py tests/test_converge.py tests/test_release.py -n auto -q` exits `0`.
