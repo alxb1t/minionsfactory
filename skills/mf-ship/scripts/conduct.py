@@ -327,7 +327,6 @@ SCRATCH_IDENTITY = (
 NO_HOOKS = ("-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null")
 # The upgrade step's git, as a release's: it signs nothing. Why: 0169 design D7.
 STEP_OPTIONS = ("-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false")
-GATE_REPORT = "test-report.xml"
 ALLOWLIST = ".betterleaks.toml"
 # The same, for a worker's git: `make gate` is the one check in a run. It signs
 # nothing either: its sandbox cannot reach the signer. Why: 0137-cloud-session D3.
@@ -7455,9 +7454,8 @@ def _in_the_way(primary: Path) -> str | None:
         return _local_rel()
     try:
         held = sorted(os.listdir(local))
-        report = held == [GATE_REPORT] and stat.S_ISREG(
-            os.lstat(local / GATE_REPORT).st_mode
-        )
+        gate = mflib.layout.TEST_REPORT
+        report = held == [gate] and stat.S_ISREG(os.lstat(local / gate).st_mode)
     except OSError:
         return _local_rel()
     return f"{_local_rel()}/{held[0]}" if held and not report else None
@@ -7701,7 +7699,7 @@ def _take_out_report(primary: Path) -> None:
     local = primary / mflib.layout.FACTORY / mflib.layout.LOCAL
     if _is_folder(local):
         with contextlib.suppress(FileNotFoundError):
-            os.unlink(local / GATE_REPORT)
+            os.unlink(local / mflib.layout.TEST_REPORT)
         os.rmdir(local)
 
 
@@ -7842,14 +7840,6 @@ def _skip_why(error: Exception) -> str:
     return ", ".join(text.splitlines()).replace(" · ", ", ")
 
 
-def _claim_rel(primary: Path) -> str:
-    """Return the claim of `_state_claim` relative to the primary.
-
-    e.g. → ".minions/runs/active"
-    """
-    return "/".join((*_state_parts(primary), mflib.layout.RUNS, "active"))
-
-
 def _dry_tip(primary: Path) -> str | None:
     """Return origin's default tip by a plain `ls-remote`, the kept base when unread.
 
@@ -7974,7 +7964,7 @@ def upgrade(cwd: Path, dry_run: bool) -> int:
         raise Stop(2, "upgrade: cannot run — ps cannot read this run's start time")
     _runs_folder(primary, "upgrade")
     active = _state_claim(primary)
-    named = _claim_rel(primary)
+    named = active.relative_to(primary).as_posix()
     if _claim(active) == "stale":
         _clear(active)
     try:
