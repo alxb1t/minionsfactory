@@ -268,12 +268,14 @@ def test_the_template_tests_scan_reports_a_wrong_heading(tmp_path: Path) -> None
     ]
 
 
-# The bootstrap's templates cover D18's target layout, with `.minions/` as a
-# `.gitignore` line, and the gate template validates the specs.
+# The bootstrap's templates cover D18's target layout, with `/local/` a line of
+# `.factory/.gitignore`, and the gate template validates the specs.
 # Why: 0024-bootstrap design B11.
 _TEMPLATES = "skills/mf-bootstrap/assets"
 _LAYOUT_ENTRY = re.compile(r"^[├└]── (\S+)")
-_RUN_OUTPUT = ".minions/"
+_RUN_OUTPUT = ".factory/"
+_RUN_IGNORE = f"{_RUN_OUTPUT}.gitignore"
+_LOCAL = "/local/"
 _ALSO_WRITTEN = (
     "CHANGELOG.md",
     "README.md",
@@ -314,16 +316,14 @@ def _layout_problems(base: Path) -> list[str]:
     entries = _layout_entries(base)
     problems = [] if entries else ["docs/decisions.md: no tree under `### D18`"]
     for entry in [*entries, *_ALSO_WRITTEN]:
-        if entry == _RUN_OUTPUT:
-            continue
         if entry.endswith("/"):
             if not any(t.startswith(entry) for t in targets):
                 problems.append(f"{_TEMPLATES}: no template under `{entry}`")
         elif entry not in targets:
             problems.append(f"{_TEMPLATES}: no template for `{entry}`")
-    ignore = targets.get(".gitignore")
-    if ignore is None or _RUN_OUTPUT not in ignore.read_text().splitlines():
-        problems.append(f"{_TEMPLATES}: `.gitignore` does not name `{_RUN_OUTPUT}`")
+    ignore = targets.get(_RUN_IGNORE)
+    if ignore is None or _LOCAL not in ignore.read_text().splitlines():
+        problems.append(f"{_TEMPLATES}: `{_RUN_IGNORE}` does not name `{_LOCAL}`")
     makefile = targets.get("Makefile")
     if makefile is None or _VALIDATE not in makefile.read_text():
         problems.append(f"{_TEMPLATES}: `Makefile` does not name `{_VALIDATE}`")
@@ -349,21 +349,22 @@ def test_the_layout_scan_reports_every_breach(tmp_path: Path) -> None:
         "├── openspec/changes/    the changes\n"
         "├── Makefile             the gate\n"
         "├── AGENTS.md            what is true\n"
-        "└── .minions/            run output\n\n"
+        "└── .factory/            the run state\n\n"
         "### D19 · Another\n\n"
         "└── docs/                outside D18\n"
     )
     (tmp_path / "docs").mkdir()
     (tmp_path / "docs" / "decisions.md").write_text(decisions)
     # Templates with no `openspec/changes/`, `AGENTS.md`, `README.md` or standards
-    # files, a `.gitignore` that only mentions `.minions/` in a comment, and a gate
-    # that validates nothing.
+    # files, a `.factory/.gitignore` that only mentions `/local/` in a comment, and a
+    # gate that validates nothing.
     root = tmp_path / _TEMPLATES
     (root / "openspec" / "specs").mkdir(parents=True)
     (root / "openspec" / "specs" / ".gitkeep.tmpl").write_text("")
     (root / "Makefile.tmpl").write_text("gate:\n\ttrue\n")
     (root / "CHANGELOG.md.tmpl").write_text("## [Unreleased]\n")
-    (root / ".gitignore.tmpl").write_text("# not .minions/\n*.pyc\n")
+    (root / ".factory").mkdir()
+    (root / ".factory" / ".gitignore.tmpl").write_text("# not /local/\n*.pyc\n")
 
     assert _layout_problems(tmp_path) == [
         f"{_TEMPLATES}: no template under `openspec/changes/`",
@@ -374,7 +375,7 @@ def test_the_layout_scan_reports_every_breach(tmp_path: Path) -> None:
         f"{_TEMPLATES}: no template for `THREAT_MODEL.md`",
         f"{_TEMPLATES}: no template for `docs/decisions.md`",
         f"{_TEMPLATES}: no template for `.betterleaks.toml`",
-        f"{_TEMPLATES}: `.gitignore` does not name `{_RUN_OUTPUT}`",
+        f"{_TEMPLATES}: `{_RUN_IGNORE}` does not name `{_LOCAL}`",
         f"{_TEMPLATES}: `Makefile` does not name `{_VALIDATE}`",
     ]
 

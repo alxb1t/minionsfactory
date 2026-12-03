@@ -8,7 +8,7 @@ The phases move the run state to `.factory/local/`: the pins, the seam, the step
 - [x] 2 — The seam · moderate
 - [x] 3 — The step · hard
 - [x] 4 — The edges · moderate
-- [ ] 5 — The prose · moderate
+- [x] 5 — The prose · moderate
 - [ ] 6 — The record · moderate
 
 ## 1 — The pins
@@ -89,13 +89,13 @@ The phases move the run state to `.factory/local/`: the pins, the seam, the step
 
 ## 5 — The prose
 
-- [ ] 5.1 In the run-directory sentence of `skills/mf-build/SKILL.md`, `skills/mf-cut-change/SKILL.md`, `skills/mf-integrate/SKILL.md`, `skills/mf-plan/SKILL.md`, `skills/mf-release/SKILL.md`, `skills/mf-rescue/SKILL.md`, `skills/mf-supervise/SKILL.md` and `skills/mf-ship/SKILL.md` write: the run directory is `.factory/local/` beside the primary where `.factory/.gitignore` stands there, else `.minions/`; every `.minions/` path below names that path in it.
+- [x] 5.1 In the run-directory sentence of `skills/mf-build/SKILL.md`, `skills/mf-cut-change/SKILL.md`, `skills/mf-integrate/SKILL.md`, `skills/mf-plan/SKILL.md`, `skills/mf-release/SKILL.md`, `skills/mf-rescue/SKILL.md`, `skills/mf-supervise/SKILL.md` and `skills/mf-ship/SKILL.md` write: the run directory is `.factory/local/` beside the primary where `.factory/.gitignore` stands there, else `.minions/`; every `.minions/` path below names that path in it.
   Verify: `uv run pytest tests/test_skills.py -n auto -q` exits `0`.
-- [ ] 5.2 Add the same sentence to `skills/mf-simplify/SKILL.md`; in `skills/mf-cut-change/references/models.md` name "the run directory's `changes/<change-id>/models.toml`"; in `skills/mf-build/SKILL.md` word the reason not to `git add -A` as the run directory, ignored by `.factory/.gitignore` or `.gitignore`.
+- [x] 5.2 Add the same sentence to `skills/mf-simplify/SKILL.md`; in `skills/mf-cut-change/references/models.md` name "the run directory's `changes/<change-id>/models.toml`"; in `skills/mf-build/SKILL.md` word the reason not to `git add -A` as the run directory, ignored by `.factory/.gitignore` or `.gitignore`.
   Verify: `uv run pytest tests/test_skills.py tests/test_guardrails.py -n auto -q` exits `0`.
-- [ ] 5.3 In `skills/mf-bootstrap/` add `assets/.factory/.gitignore.tmpl` holding `/local/`; allowlist `'''(?:^|/)\.factory/local/'''` in `assets/.betterleaks.toml.tmpl` instead of the old literal; name no `.minions` in `assets/.gitignore.tmpl`, `assets/AGENTS.md.tmpl` and `assets/CONTRIBUTING.md.tmpl`; give `.factory/.gitignore` in `SKILL.md`'s table the rule "append `/local/` when no line reads it" ([D14](design.md#d14)).
+- [x] 5.3 In `skills/mf-bootstrap/` add `assets/.factory/.gitignore.tmpl` holding `/local/`; allowlist `'''(?:^|/)\.factory/local/'''` in `assets/.betterleaks.toml.tmpl` instead of the old literal; name no `.minions` in `assets/.gitignore.tmpl`, `assets/AGENTS.md.tmpl` and `assets/CONTRIBUTING.md.tmpl`; give `.factory/.gitignore` in `SKILL.md`'s table the rule "append `/local/` when no line reads it" ([D14](design.md#d14)).
   Verify: `uv run pytest tests/test_guardrails.py tests/test_structure.py -n auto -q` exits `0`.
-- [ ] 5.4 In D18 of `docs/decisions.md` move the tree block to `.factory/` with `.gitignore` and `local/`, in the commit of 5.3, and re-point `_layout_problems` and `_RUN_OUTPUT` of `tests/test_skills.py` at `.factory/`, so `test_the_layout_scan_reports_every_breach` turns and `test_the_bootstrap_templates_cover_the_target_layout` keeps its value ([D14](design.md#d14)).
+- [x] 5.4 In D18 of `docs/decisions.md` move the tree block to `.factory/` with `.gitignore` and `local/`, in the commit of 5.3, and re-point `_layout_problems` and `_RUN_OUTPUT` of `tests/test_skills.py` at `.factory/`, so `test_the_layout_scan_reports_every_breach` turns and `test_the_bootstrap_templates_cover_the_target_layout` keeps its value ([D14](design.md#d14)).
   Verify: `uv run pytest tests/test_skills.py tests/test_guardrails.py tests/test_structure.py tests/test_upgrade.py tests/test_conduct.py tests/test_converge.py -n auto -q` exits `0`.
 
 ## 6 — The record

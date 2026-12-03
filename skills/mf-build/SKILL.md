@@ -87,9 +87,9 @@ A breach of any, found mid-build, is a halt naming the id.
 The **default branch** is the one `git symbolic-ref --short refs/remotes/origin/HEAD` names after `origin/`, or
 `main` when that fails.
 
-The **run directory** is `.minions/` beside the primary checkout:
-`git rev-parse --path-format=absolute --git-common-dir`, then its parent's `.minions`, the same from every worktree. Every
-`.minions/` path below is in it.
+The **run directory** is `.factory/local/` beside the primary where `.factory/.gitignore` stands there, else
+`.minions/`: `git rev-parse --path-format=absolute --git-common-dir`, then its parent, the same from every worktree.
+Every `.minions/` path below names that path in it.
 
 The **base** is the sha `.minions/changes/<change-id>/stacked-on` names while it stands — a stacked build's — else
 `git merge-base <default-branch> HEAD`.
@@ -207,7 +207,8 @@ ticking the `N.M` boxes with the phase's box at item 5.
 4. **Append the phase's entry under `## [Unreleased]` in `CHANGELOG.md`** — 1–3 short lines: what the phase
    changed and why, following `P`.
 5. **Check the staged tree, then tick the phase's box.** Stage the paths you changed **by name** — never
-   `git add -A`: `.minions/` holds gitignored run output, and an un-ignored one would be swept into history. Run
+   `git add -A`: the run directory holds run output, ignored by `.factory/.gitignore` or `.gitignore`, and an
+   un-ignored one would be swept into history. Run
    `git write-tree`, then
    `uv run --script ../mf-converge/scripts/gate_check.py --change <change-id> --base <base> --head <the tree>`,
    `../mf-converge/` resolved from this skill's package, `<base>` as in Step 1; a phase that moves no gate

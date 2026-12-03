@@ -40,9 +40,9 @@ when the tree was clean. Even under the switch, you never edit the spec delta, c
 of severity `critical` or `high`, approve a gate makefile, settle an integrate conflict, release, merge, push, or
 answer a run-wide halt.
 
-The **run directory** is `.minions/` beside the primary checkout:
-`git rev-parse --path-format=absolute --git-common-dir`, then its parent's `.minions`. Every `.minions/` path below
-is in it.
+The **run directory** is `.factory/local/` beside the primary where `.factory/.gitignore` stands there, else
+`.minions/`: `git rev-parse --path-format=absolute --git-common-dir`, then its parent. Every `.minions/` path below
+names that path in it.
 
 ## Step 1 — Read the halt
 

@@ -1,5 +1,5 @@
-# The gate's secret scan: Betterleaks' default rules, and every path `.gitignore` names
-# allowlisted, so the scan reads what git can track. A path `.gitignore` gains joins this list.
+# The gate's secret scan: Betterleaks' default rules, and every path `.gitignore` or `.factory/.gitignore`
+# names allowlisted, so the scan reads what git can track. A path either file gains joins this list.
 
 [extend]
 useDefault = true
@@ -7,7 +7,7 @@ useDefault = true
 [[allowlists]]
 description = "gitignored and never committed: run output, local secrets, installed dependencies"
 paths = [
-  '''(?:^|/)\.minions/''',
+  '''(?:^|/)\.factory/local/''',
   '''(?:^|/)\.env$''',
   '''(?:^|/)\.venv/''',
   '''(?:^|/)node_modules/''',

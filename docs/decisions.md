@@ -643,7 +643,7 @@ What the skills need from a repository they work on.
 ### D18 · The contract with a target repo is a layout on disk
 
 **The skills need the layout below from a repo, and nothing else. `mf-bootstrap` writes it once into a new repo,
-`.minions/` as a `.gitignore` line, with `CHANGELOG.md`, `README.md`, `CODING_STANDARDS.md`, `CONTRIBUTING.md`
+`.factory/.gitignore` holding `/local/`, with `CHANGELOG.md`, `README.md`, `CODING_STANDARDS.md`, `CONTRIBUTING.md`
 ([D46](#d46--a-repos-own-rules-live-in-its-coding-standards-and-contribution-guide)), `THREAT_MODEL.md` and
 `docs/decisions.md` ([D48](#d48--a-repos-architecture-decisions-and-threat-model-have-a-known-home)); the stations
 install nothing ([D2](#d2--the-product-is-the-practice-and-its-skills)).**
@@ -654,10 +654,12 @@ install nothing ([D2](#d2--the-product-is-the-practice-and-its-skills)).**
 ├── openspec/changes/    the active change, and the archive
 ├── Makefile             with a `gate` target
 ├── AGENTS.md            what is true of this repo
-└── .minions/            run output, gitignored
+└── .factory/
+    ├── .gitignore       holds `/local/`
+    └── local/           run output, ignored
 ```
 
-`.minions/` is the primary checkout's, save the gate's own junit report, which sits in the checkout that ran it; `AGENTS.md` may declare `Worktrees:` and `Workspace setup:` ([D44](#d44--versions-run-side-by-side-in-worktrees-one-primary-merges-them)).
+`.factory/local/` is ignored by the committed `.factory/.gitignore`. It is the primary checkout's, save the gate's own junit report, which sits in the checkout that ran it at `.factory/local/test-report.xml`, read new first, then at `.minions/test-report.xml`; `AGENTS.md` may declare `Worktrees:` and `Workspace setup:` ([D44](#d44--versions-run-side-by-side-in-worktrees-one-primary-merges-them)).
 
 `metrics/` is optional: a repo that adopts holds its catalogue and its data files there
 ([D43](#d43--project-health-is-measured-per-change-from-the-repos-own-catalogue)); the bootstrap writes none.
