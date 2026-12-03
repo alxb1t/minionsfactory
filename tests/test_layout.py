@@ -365,6 +365,19 @@ def test_a_linked_path_has_the_primarys_digest(tmp_path: Path) -> None:
     assert layout.digest(tmp_path / "other") != layout.digest(primary)
 
 
+def test_move_layout_the_record_sits_beside_the_release_ledger(tmp_path: Path) -> None:
+    primary = tmp_path / "main"
+    primary.mkdir()
+    spelled = Path(f"~/.mf-ship-origin/{_spelled_digest(primary)}.moved").expanduser()
+
+    assert layout.moved_file(primary) == spelled
+    assert layout.moved_file(primary).parent == layout.released_dir(primary).parent
+
+
+def test_move_layout_the_subject_names_the_new_folder() -> None:
+    assert layout.MOVE_SUBJECT == "chore(factory): move the run state to .factory/local"
+
+
 @pytest.mark.parametrize(
     ("name", "variable", "fallback", "under"),
     [

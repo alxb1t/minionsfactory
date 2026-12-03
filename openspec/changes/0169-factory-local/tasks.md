@@ -6,7 +6,7 @@ The phases move the run state to `.factory/local/`: the pins, the seam, the step
 
 - [x] 1 — The pins · moderate
 - [x] 2 — The seam · moderate
-- [ ] 3 — The step · hard
+- [x] 3 — The step · hard
 - [ ] 4 — The edges · moderate
 - [ ] 5 — The prose · moderate
 - [ ] 6 — The record · moderate
@@ -42,25 +42,25 @@ The phases move the run state to `.factory/local/`: the pins, the seam, the step
 
 ## 3 — The step
 
-- [ ] 3.1 In `skills/mflib/layout.py` add `MOVE_SUBJECT`, `chore(factory): move the run state to .factory/local`, and `moved_file(primary)`, `kept_dir()` joined with `<digest>.moved` ([D7](design.md#d7)); add `test_move_layout_*` to `tests/test_layout.py`.
+- [x] 3.1 In `skills/mflib/layout.py` add `MOVE_SUBJECT`, `chore(factory): move the run state to .factory/local`, and `moved_file(primary)`, `kept_dir()` joined with `<digest>.moved` ([D7](design.md#d7)); add `test_move_layout_*` to `tests/test_layout.py`.
   Verify: `uv run pytest tests/test_layout.py -k move_layout -n auto -q` exits `0`.
-- [ ] 3.2 In `skills/mflib/kept.py` add `Moved`, `keep_moved(primary, commit, parent, paths)`, `moved(primary)` and `clear_moved(primary)`: an overwriting write and a bounded strict read that raises `Broken` on a stray line ([D7](design.md#d7)); add `test_moved_record_*` to `tests/test_kept.py`.
+- [x] 3.2 In `skills/mflib/kept.py` add `Moved`, `keep_moved(primary, commit, parent, paths)`, `moved(primary)` and `clear_moved(primary)`: an overwriting write and a bounded strict read that raises `Broken` on a stray line ([D7](design.md#d7)); add `test_moved_record_*` to `tests/test_kept.py`.
   Verify: `uv run pytest tests/test_kept.py -k moved_record -n auto -q` exits `0`.
-- [ ] 3.3 In `skills/mf-ship/scripts/conduct.py` make `_foreign_commit` pass the first-parent commit `kept.moved` names, make `_local_releases` and `_unpushed`'s tags pass over a one-parent commit, and clear the record at the first read once origin holds it ([D7](design.md#d7)); create `tests/test_upgrade.py` with `test_upgrade_foreign_*`.
+- [x] 3.3 In `skills/mf-ship/scripts/conduct.py` make `_foreign_commit` pass the first-parent commit `kept.moved` names, make `_local_releases` and `_unpushed`'s tags pass over a one-parent commit, and clear the record at the first read once origin holds it ([D7](design.md#d7)); create `tests/test_upgrade.py` with `test_upgrade_foreign_*`.
   Verify: `uv run pytest tests/test_upgrade.py -k upgrade_foreign -n auto -q` exits `0`, and `uv run pytest tests/test_conduct.py tests/test_local_pins_push.py -n auto -q` exits `0`.
-- [ ] 3.4 In `skills/mf-ship/scripts/conduct.py` add `_upgrade_skip(primary)`, the checks of [D6](design.md#d6) numbered 4 to 7 in order, `_move_wanted(primary)` and `_state_parts(primary)` ([D5](design.md#d5)); add `test_upgrade_skips_*` to `tests/test_upgrade.py`.
+- [x] 3.4 In `skills/mf-ship/scripts/conduct.py` add `_upgrade_skip(primary)`, the checks of [D6](design.md#d6) numbered 4 to 7 in order, `_move_wanted(primary)` and `_state_parts(primary)` ([D5](design.md#d5)); add `test_upgrade_skips_*` to `tests/test_upgrade.py`.
   Verify: `uv run pytest tests/test_upgrade.py -k upgrade_skips -n auto -q` exits `0`.
-- [ ] 3.5 In `skills/mf-ship/scripts/conduct.py` add `_upgrade_commit(primary)` per [D7](design.md#d7): scratch index, `git hash-object -w --stdin`, `commit-tree` on `HEAD`, `_scan`, then `kept.keep_moved`; its set is `.factory/.gitignore` alone, built from `layout.FACTORY` and `layout.LOCAL`; add `test_upgrade_commit_*` to `tests/test_upgrade.py`.
+- [x] 3.5 In `skills/mf-ship/scripts/conduct.py` add `_upgrade_commit(primary)` per [D7](design.md#d7): scratch index, `git hash-object -w --stdin`, `commit-tree` on `HEAD`, `_scan`, then `kept.keep_moved`; its set is `.factory/.gitignore` alone, built from `layout.FACTORY` and `layout.LOCAL`; add `test_upgrade_commit_*` to `tests/test_upgrade.py`.
   Verify: `uv run pytest tests/test_upgrade.py -k upgrade_commit -n auto -q` exits `0`.
-- [ ] 3.6 In `skills/mf-ship/scripts/conduct.py` add `_upgrade_move(primary, sha)` per [D8](design.md#d8): fast-forward, one system call that moves `.minions` to `.factory/local`, `git worktree repair`, a put-back with `reset --keep` on a failed move; add `test_upgrade_moves_*` to `tests/test_upgrade.py`.
+- [x] 3.6 In `skills/mf-ship/scripts/conduct.py` add `_upgrade_move(primary, sha)` per [D8](design.md#d8): fast-forward, one system call that moves `.minions` to `.factory/local`, `git worktree repair`, a put-back with `reset --keep` on a failed move; add `test_upgrade_moves_*` to `tests/test_upgrade.py`.
   Verify: `uv run pytest tests/test_upgrade.py -k upgrade_moves -n auto -q` exits `0`.
-- [ ] 3.7 In `skills/mf-ship/scripts/conduct.py` add `_upgrade(primary, notes)`: the folder moved alone first where `.factory/.gitignore` stands, then the checks of [D6](design.md#d6) in order with origin read at check 2, returning the start line's part; every text is built from `layout` names; add `test_upgrade_step_*` to `tests/test_upgrade.py`.
+- [x] 3.7 In `skills/mf-ship/scripts/conduct.py` add `_upgrade(primary, notes)`: the folder moved alone first where `.factory/.gitignore` stands, then the checks of [D6](design.md#d6) in order with origin read at check 2, returning the start line's part; every text is built from `layout` names; add `test_upgrade_step_*` to `tests/test_upgrade.py`.
   Verify: `uv run pytest tests/test_upgrade.py -k upgrade_step -n auto -q` exits `0`, and `uv run pytest tests/test_structure.py -n auto -q` exits `0`.
-- [ ] 3.8 In `skills/mf-ship/scripts/conduct.py` open the runs folder of `run()`, `run --detach` and `_detach` through `_state_parts`; in `run()` after `claim.mark`, inside the `try` that closes the run, take `_queue_lock`, call `_upgrade`, rebind the claim through `run_parts` ([D5](design.md#d5)); turn the tests [Tests](design.md#tests) lists for phase 3; add `test_upgrade_run_*`.
+- [x] 3.8 In `skills/mf-ship/scripts/conduct.py` open the runs folder of `run()`, `run --detach` and `_detach` through `_state_parts`; in `run()` after `claim.mark`, inside the `try` that closes the run, take `_queue_lock`, call `_upgrade`, rebind the claim through `run_parts` ([D5](design.md#d5)); turn the tests [Tests](design.md#tests) lists for phase 3; add `test_upgrade_run_*`.
   Verify: `uv run pytest tests/test_upgrade.py -k upgrade_run -n auto -q` exits `0`, and `uv run pytest tests/test_claim.py tests/test_conduct.py tests/test_sandboxed.py tests/test_local_pins_run.py tests/test_local_pins_push.py -n auto -q` exits `0`.
-- [ ] 3.9 In `_start_run` of `skills/mf-ship/scripts/conduct.py` make and read `detached.log` through `_state_parts` each time, since its child may have moved the folder; add `test_upgrade_log_*` to `tests/test_upgrade.py`.
+- [x] 3.9 In `_start_run` of `skills/mf-ship/scripts/conduct.py` make and read `detached.log` through `_state_parts` each time, since its child may have moved the folder; add `test_upgrade_log_*` to `tests/test_upgrade.py`.
   Verify: `uv run pytest tests/test_upgrade.py -k upgrade_log -n auto -q` exits `0`.
-- [ ] 3.10 In `skills/mf-ship/scripts/conduct.py` add the `upgrade` command, its claim taken through `_state_parts`, and its `--dry-run` per [D9](design.md#d9), every text built from `layout` names; add `test_upgrade_command_*` to `tests/test_upgrade.py`.
+- [x] 3.10 In `skills/mf-ship/scripts/conduct.py` add the `upgrade` command, its claim taken through `_state_parts`, and its `--dry-run` per [D9](design.md#d9), every text built from `layout` names; add `test_upgrade_command_*` to `tests/test_upgrade.py`.
   Verify: `uv run pytest tests/test_upgrade.py -k upgrade_command -n auto -q` exits `0`, and `uv run pytest tests/test_upgrade.py tests/test_conduct.py tests/test_converge.py tests/test_claim.py tests/test_kept.py tests/test_layout.py tests/test_structure.py tests/test_local_pins_push.py tests/test_local_pins_run.py -n auto -q` exits `0`.
 
 ## 4 — The edges

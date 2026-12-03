@@ -23,6 +23,8 @@ FACTORY = ".factory"
 LOCAL = "local"
 DEBT = "debt"
 CARD_SUFFIX = ".md"
+# Why: 0169-factory-local design D7.
+MOVE_SUBJECT = f"chore(factory): move the run state to {FACTORY}/{LOCAL}"
 # The old debt lock's paths, relative to a tree, as an old halt names them.
 # Why: 0167-factory-folder design D3 and D15.
 OLD_LOCKS = (".minions/debt.lock", ".minions/backlog.lock")
@@ -325,6 +327,14 @@ def released_dir(primary: Path) -> Path:
     Why: 0053-sandbox-patch design D2.
     """
     return kept_dir() / f"{digest(primary)}.released"
+
+
+def moved_file(primary: Path) -> Path:
+    """Return the record of the upgrade step's commit, beside the release ledger.
+
+    Why: 0169-factory-local design D7.
+    """
+    return kept_dir() / f"{digest(primary)}.moved"
 
 
 def default_file(primary: Path) -> Path:

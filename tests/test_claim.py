@@ -205,7 +205,7 @@ def shipped(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, str]]:
 
     class Ship:
         def __init__(self, primary: Path, executor: str) -> None:
-            self.active = primary / ".minions" / "runs" / "active"
+            self.active = layout.claim_file(primary)
             self.log = types.SimpleNamespace(stamp="20261101-100001")
 
         def ship(self) -> int:
@@ -250,6 +250,8 @@ def test_case_l_run_clears_a_stale_claim_and_holds_its_own_start_and_pid(
 
     assert shipped == [{"start": _OWN_START, "pid": str(os.getpid())}]
     assert not active.exists()
+    assert layout.run_parts(root) == (".factory", "local")
+    assert not layout.claim_file(root).exists()
     assert capsys.readouterr().out == "run: done · .minions/runs/20261101-100001.md\n"
 
 
