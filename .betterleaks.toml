@@ -13,7 +13,7 @@ keywords = ["akia", "asia"]
 
 [[allowlists]]
 description = "gitignored run output: worker logs quote the planted keys"
-paths = ['''(?:^|/)\.minions/''']
+paths = ['''(?:^|/)\.minions/''', '''(?:^|/)\.factory/local/''']
 
 [[allowlists]]
 description = "gitignored bytecode: the compiler folds a test's key parts into one constant"

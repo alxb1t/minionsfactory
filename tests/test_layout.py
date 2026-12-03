@@ -486,3 +486,10 @@ def test_an_empty_variable_reads_as_unset(
     monkeypatch.setenv(variable, "")
 
     assert name() == Path(fallback).expanduser()
+
+
+def test_report_read_names_the_new_report_first_then_the_old(tmp_path: Path) -> None:
+    assert layout.test_reports(tmp_path) == (
+        tmp_path / ".factory" / "local" / "test-report.xml",
+        tmp_path / ".minions" / "test-report.xml",
+    )

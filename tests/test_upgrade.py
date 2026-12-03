@@ -10,6 +10,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tomllib
 import types
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -19,7 +20,7 @@ import conduct_load
 import mflib.claim
 import pytest
 from fake_worker import _commit, _git
-from mflib import kept, layout
+from mflib import debtfile, findings, kept, layout, marks
 
 _WORKTREES = (
     "- **Worktrees:** `../` — a version's worktree is `<this path>/<branch>`.\n"
@@ -83,8 +84,8 @@ def root(tmp_path: Path) -> Path:
     _git(primary, "config", "user.name", "mf")
     _git(primary, "config", "user.email", "mf@example.invalid")
     _git(primary, "config", "commit.gpgsign", "false")
+    (primary / ".git" / "info" / "exclude").write_text(".minions/\n")
     files = {
-        ".gitignore": ".minions/\n",
         "AGENTS.md": _WORKTREES,
         "Makefile": "gate:\n",
     }
@@ -1337,3 +1338,302 @@ def test_upgrade_step_a_why_is_one_line_joined_by_commas(
 
     assert conduct["_skip_why"](stop) == "a, b, c"
     assert conduct["_skip_why"](conduct["Skipped"]("plain")) == "plain"
+
+
+# --- the wider set and check 8 (4.1)
+
+_OLD = r"'''(?:^|/)\.minions/'''"
+_NEW = r"'''(?:^|/)\.factory/local/'''"
+_ALLOW = ".betterleaks.toml"
+_LISTS = (
+    f"[[allowlists]]\npaths = [{_OLD}]\n\n"
+    f"[[allowlists]]\npaths = [\n  {_OLD},\n  '''x''',\n]\n"
+)
+_U1 = ".factory/debt/0000-U1.md"
+
+
+def _card(ident: str) -> str:
+    return f"- **{ident} — a title**\n  - **Status:** open\n"
+
+
+def _old_debt(root: Path, *idents: str) -> None:
+    (root / ".minions" / "debt.md").write_text("".join(_card(i) for i in idents))
+
+
+def _paths(conduct: dict[str, Any], root: Path) -> list[str]:
+    return list(conduct["_upgrade_set"](root))
+
+
+def test_upgrade_set_the_allowlist_gains_the_new_literal_beside_each_old(
+    conduct: dict[str, Any], root: Path
+) -> None:
+    _commit(root, {_ALLOW: _LISTS}, "allowlist")
+
+    written = conduct["_upgrade_set"](root)
+
+    assert list(written) == [_IGNORE, _ALLOW, _U1]
+    assert written[_ALLOW] == _LISTS.replace(_OLD, f"{_OLD}, {_NEW}")
+    lists = [entry["paths"] for entry in tomllib.loads(written[_ALLOW])["allowlists"]]
+    assert lists == [
+        [r"(?:^|/)\.minions/", r"(?:^|/)\.factory/local/"],
+        [r"(?:^|/)\.minions/", r"(?:^|/)\.factory/local/", "x"],
+    ]
+    assert conduct["_upgrade_skip"](root) is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [f"paths = [{_OLD}, {_NEW}]\n", "[extend]\nuseDefault = true\n", None],
+    ids=["holds the new", "holds no old", "no file"],
+)
+def test_upgrade_set_an_allowlist_that_needs_no_edit_is_left(
+    conduct: dict[str, Any], root: Path, text: str | None
+) -> None:
+    if text is not None:
+        _commit(root, {_ALLOW: text}, "allowlist")
+
+    assert _ALLOW not in _paths(conduct, root)
+
+
+@pytest.mark.parametrize(
+    ("text", "why"),
+    [
+        (f"# .minions\npaths = [{_OLD}]\n", "names .minions in a form the step skips"),
+        ("paths = ['''[.]minions''']\n", "names .minions in a form the step skips"),
+        (
+            f"paths = [{_OLD}, '''\\.Minions/''']\n",
+            "names .minions in a form the step skips",
+        ),
+        (f"path = {_OLD}\n", f"holds {_OLD} where no list takes {_NEW}"),
+    ],
+    ids=["comment", "bracket", "case", "no list"],
+)
+def test_upgrade_set_an_odd_allowlist_skips_naming_the_file(
+    conduct: dict[str, Any], root: Path, text: str, why: str
+) -> None:
+    _commit(root, {_ALLOW: text}, "allowlist")
+    before = _git(root, "rev-list", "--all", "--count")
+
+    assert conduct["_upgrade_skip"](root) == f"{_ALLOW} {why}"
+    with pytest.raises(conduct["Skipped"], match=_ALLOW):
+        conduct["_upgrade_commit"](root)
+
+    assert _git(root, "rev-list", "--all", "--count") == before
+    assert kept.moved(root) is None
+
+
+def test_upgrade_set_an_allowlist_that_is_not_utf8_skips(
+    conduct: dict[str, Any], root: Path
+) -> None:
+    (root / _ALLOW).write_bytes(b"paths = ['\xff']\n")
+    _git(root, "add", _ALLOW)
+    _git(root, "commit", "-q", "-m", "allowlist")
+
+    assert conduct["_upgrade_skip"](root) == f"{_ALLOW} is not UTF-8"
+
+
+def test_upgrade_set_a_card_file_for_each_old_card_in_the_files_order(
+    conduct: dict[str, Any], root: Path
+) -> None:
+    _old_debt(root, "0002·S2", "0001·R1")
+    parent = _head(root)
+
+    sha = conduct["_upgrade_commit"](root)
+
+    files = [".factory/debt/0002-S2.md", ".factory/debt/0001-R1.md"]
+    assert _paths(conduct, root) == [_IGNORE, *files]
+    changed = _git(root, "diff-tree", "--no-commit-id", "--name-status", "-r", sha)
+    assert changed.splitlines() == [f"A\t{path}" for path in sorted([_IGNORE, *files])]
+    assert _git(root, "show", f"{sha}:{files[0]}") == _card("0002·S2").strip()
+    assert kept.moved(root) == kept.Moved(sha, parent, tuple(sorted([_IGNORE, *files])))
+    assert not os.path.lexists(root / ".factory")
+    assert _git(root, "status", "--porcelain") == ""
+
+
+@pytest.mark.parametrize("ident", ["0001·a/b", "0001·s1", "0001·S"])
+def test_upgrade_set_an_id_that_names_no_card_file_skips(
+    conduct: dict[str, Any], root: Path, ident: str
+) -> None:
+    _old_debt(root, "0002·S2", ident)
+
+    assert conduct["_upgrade_skip"](root) == (
+        f"the old debt file's id {ident} names no card file"
+    )
+
+
+def test_upgrade_set_a_card_at_head_or_taken_out_is_not_written(
+    conduct: dict[str, Any], root: Path
+) -> None:
+    _commit(root, {".factory/debt/0001-R1.md": _card("0001·R1")}, "held")
+    _commit(root, {".factory/debt/0003-S3.md": _card("0003·S3")}, "added")
+    _git(root, "rm", "-q", ".factory/debt/0003-S3.md")
+    _git(root, "commit", "-q", "-m", "paid")
+    cleared = marks.record_cleared("converge", ["0002·S2"])
+    marks.append(root, "0050-x", marks.DEBT_RECORD, cleared)
+    _old_debt(root, "0001·R1", "0002·S2", "0003·S3", "0004·S4")
+
+    assert _paths(conduct, root) == [_IGNORE, ".factory/debt/0004-S4.md"]
+
+
+def test_upgrade_set_an_unreadable_old_file_skips(
+    conduct: dict[str, Any], root: Path
+) -> None:
+    _old_debt(root, "0001·R1")
+    (root / ".minions" / "backlog.md").write_text(_card("0002·S2"))
+
+    assert conduct["_upgrade_skip"](root) == (
+        "debt: .minions/debt.md and .minions/backlog.md both stand"
+    )
+
+
+def test_upgrade_set_check_8_follows_checks_4_to_7(
+    conduct: dict[str, Any], root: Path
+) -> None:
+    _old_debt(root, "0001·a/b")
+    (root / "stray.txt").write_text("x\n")
+
+    assert conduct["_upgrade_skip"](root) == "the tree is not clean"
+
+
+def test_upgrade_set_the_step_skips_naming_check_8_and_moves_on_without_it(
+    conduct: dict[str, Any], root: Path
+) -> None:
+    _old_debt(root, "0001·s1")
+
+    part, _ = _step(conduct, root)
+
+    assert (
+        part == " · upgrade skipped — the old debt file's id 0001·s1 names no card file"
+    )
+    assert (root / ".minions" / "runs" / "old.md").is_file()
+    assert not os.path.lexists(root / ".factory")
+
+
+def test_upgrade_set_the_dry_run_prints_each_path_of_the_wider_set(
+    conduct: dict[str, Any],
+    root: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _commit(root, {_ALLOW: _LISTS}, "allowlist")
+    _old_debt(root, "0002·S2")
+    before = _written(root), _git(root, "for-each-ref")
+
+    code, out = _command(conduct, root, monkeypatch, capsys, "--dry-run")
+
+    assert (code, out) == (
+        0,
+        [
+            "upgrade: would move .minions to .factory/local",
+            "upgrade: .factory/.gitignore new",
+            "upgrade: .factory/.gitignore holds /local/",
+            f"upgrade: {_ALLOW} edited",
+            f"upgrade: {_ALLOW} before paths = [{_OLD}]",
+            f"upgrade: {_ALLOW} after paths = [{_OLD}, {_NEW}]",
+            f"upgrade: {_ALLOW} before {_OLD},",
+            f"upgrade: {_ALLOW} after {_OLD}, {_NEW},",
+            "upgrade: .factory/debt/0002-S2.md new",
+            "upgrade: .factory/debt/0002-S2.md holds the card 0002·S2",
+            f"upgrade: {_U1} new",
+            f"upgrade: {_U1} holds the card 0000·U1",
+            "push: no origin — the commit stays here",
+        ],
+    )
+    assert (_written(root), _git(root, "for-each-ref")) == before
+
+
+# --- the upgrade card (4.2)
+
+
+def _name_minions(root: Path) -> None:
+    """Track files naming `.minions`, some where the card does not look."""
+    _commit(
+        root,
+        {
+            "b.md": "see .minions\n",
+            "a.md": "see .minions\n",
+            ".gitignore": ".minions/\n",
+            "clean.md": "nothing\n",
+            "CHANGELOG.md": ".minions\n",
+            "openspec/changes/archive/0001-x/design.md": ".minions\n",
+            ".factory/debt/0001-R1.md": _card("0001·R1") + ".minions\n",
+        },
+        "name it",
+    )
+
+
+def test_upgrade_card_lists_the_tracked_files_gitignore_last(
+    conduct: dict[str, Any], root: Path
+) -> None:
+    _name_minions(root)
+    parent = _head(root)
+
+    sha = conduct["_upgrade_commit"](root)
+
+    text = layout.u1_card(["b.md", ".gitignore", "a.md"])
+    assert layout.U1_ID == "0000·U1"
+    assert "- **What it affects:** `a.md`, `b.md`, `.gitignore`.\n" in text
+    assert _git(root, "show", f"{sha}:{_U1}") == text.strip()
+    assert conduct["_upgrade_set"](root)[_U1] == text
+    assert kept.moved(root) == kept.Moved(sha, parent, tuple(sorted([_IGNORE, _U1])))
+
+
+def test_upgrade_card_reads_as_a_card_of_the_folder(tmp_path: Path) -> None:
+    text = layout.u1_card(["a.md", ".gitignore"])
+    folder = tmp_path / ".factory" / "debt"
+    folder.mkdir(parents=True)
+    (folder / "0000-U1.md").write_text(text)
+
+    read = debtfile.folder_cards(tmp_path)
+
+    assert (read.cards, read.bad) == ({layout.U1_ID: text}, [])
+    assert debtfile.blocks(text) == [text]
+    assert debtfile.matched(text, {"a.md"})
+    assert not debtfile.matched(text, {"b.md"})
+    card = findings.cards(text, "conformance")[0]
+    assert (card.severity, card.status, card.fields["Round"]) == ("low", "open", "0")
+    assert not card.blocking
+    assert "git grep -l -F .minions -- . ':!openspec/changes/archive'" in text
+
+
+def test_upgrade_card_none_when_no_file_names_minions(
+    conduct: dict[str, Any], root: Path
+) -> None:
+    _commit(root, {"clean.md": "nothing\n"}, "clean")
+
+    assert _paths(conduct, root) == [_IGNORE]
+
+
+def test_upgrade_card_is_not_made_twice(conduct: dict[str, Any], root: Path) -> None:
+    _name_minions(root)
+    _stepped(conduct, root)
+
+    assert _U1 not in _paths(conduct, root)
+
+    _git(root, "rm", "-q", _U1)
+    _git(root, "commit", "-q", "-m", "paid")
+    assert _U1 not in _paths(conduct, root)
+
+
+def test_upgrade_card_is_not_made_when_a_record_takes_it_out(
+    conduct: dict[str, Any], root: Path
+) -> None:
+    _name_minions(root)
+    cleared = marks.record_cleared("converge", [layout.U1_ID])
+    marks.append(root, "0050-x", marks.DEBT_RECORD, cleared)
+
+    assert _U1 not in _paths(conduct, root)
+
+
+def test_upgrade_set_the_dry_run_skips_by_check_8(
+    conduct: dict[str, Any],
+    root: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _old_debt(root, "0001·s1")
+
+    assert _command(conduct, root, monkeypatch, capsys, "--dry-run") == (
+        1,
+        ["upgrade: would skip — the old debt file's id 0001·s1 names no card file"],
+    )

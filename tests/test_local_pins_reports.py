@@ -85,7 +85,7 @@ def test_ev_the_evidence_reads_the_report_and_the_design_and_writes_evidence_md(
 
     # turns: D10  # noqa: ERA001
     assert reads == [
-        host.tree / ".minions" / "test-report.xml",
+        host.tree / ".factory" / "local" / "test-report.xml",
         host.tree / "openspec" / "changes" / _CHANGE / "design.md",
     ]
     # The file is made under exactly this name (a case-blind disk would hide a capital).

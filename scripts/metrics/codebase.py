@@ -10,6 +10,7 @@ e.g. `codebase.py largest-module-lines` → 5736. Why: 0078-code-metrics design 
 import argparse
 import io
 import json
+import os
 import re
 import subprocess
 import sys
@@ -19,13 +20,15 @@ from collections.abc import Callable
 from pathlib import Path
 from xml.parsers import expat
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "skills"))
+import mflib.layout
+
 TIMEOUT_SECONDS = 600
 ROOTS = ("skills", "scripts", "tests")
 CODE = ("skills", "scripts")
 BIG_MODULE_LINES = 1000
 COMPLEXITY = 10
 SLOW_SECONDS = 5
-REPORT = Path(".minions/test-report.xml")
 COVERAGE = Path("coverage.xml")
 COLLECTED = re.compile(r"(\d+) tests? collected")
 SUPPRESSION = re.compile(r"noqa|type:\s*ignore|pragma:\s*no cover")
@@ -172,14 +175,17 @@ def _elements(path: Path) -> list[tuple[str, dict[str, str]]]:
 def _report(root: Path) -> tuple[float, list[float]]:
     """Return the suite's seconds and each test's, from a report of this tree.
 
-    A report that counts other tests than the tree collects is stale: exit.
+    The new name is read before the old; a report of other tests than the tree
+    collects is stale: exit. Why: 0169-factory-local design D10.
     """
-    elements = _elements(root / REPORT)
+    reports = mflib.layout.test_reports(root)
+    elements = _elements(next((p for p in reports if os.path.lexists(p)), reports[0]))
     suites = [attrs for name, attrs in elements if name == "testsuite"]
+    file = mflib.layout.TEST_REPORT
     if not suites or not suites[0].get("tests", "").isdigit():
-        sys.exit(f"no testsuite in {REPORT.name}")
+        sys.exit(f"no testsuite in {file}")
     if stale(int(suites[0]["tests"]), _collected(root)):
-        sys.exit(f"{REPORT.name} is stale: it counts other tests than the tree")
+        sys.exit(f"{file} is stale: it counts other tests than the tree")
     times = [float(attrs["time"]) for name, attrs in elements if name == "testcase"]
     return float(suites[0]["time"]), times
 

@@ -8,6 +8,14 @@ import importlib.util
 from pathlib import Path
 from types import ModuleType
 
+import pytest
+from test_converge import (  # noqa: F401  (`host` is the fixture)
+    _CHANGE,
+    Host,
+    _converge,
+    host,
+)
+
 _REPO = Path(__file__).resolve().parent.parent
 _SCRIPT = _REPO / "skills" / "mf-converge" / "scripts" / "evidence.py"
 
@@ -329,3 +337,40 @@ def test_a_section_is_capped() -> None:
     assert text.endswith("None.\n")
     exact = evidence.render("c", "a", "b", {"S": many[: evidence.LIMIT]})
     assert "more" not in exact
+
+
+def _timed(seconds: str) -> str:
+    return (
+        '<testsuites><testcase classname="tests.test_x" name="test_x"'
+        f' time="{seconds}"/></testsuites>'
+    )
+
+
+@pytest.mark.parametrize(
+    ("planted", "said"),
+    [
+        ({".factory/local": "0.25", ".minions": "9"}, "0.25 s"),
+        ({".minions": "9"}, "9.00 s"),
+        ({".factory/local": "0.25"}, "0.25 s"),
+        ({}, "no time in the report"),
+    ],
+    ids=["both", "old only", "new only", "neither"],
+)
+def test_report_read_converge_reads_the_new_name_first_then_the_old(
+    host: Host,  # noqa: F811
+    planted: dict[str, str],
+    said: str,
+) -> None:
+    converge = _converge()
+    for folder, seconds in planted.items():
+        (host.tree / folder).mkdir(parents=True)
+        (host.tree / folder / "test-report.xml").write_text(_timed(seconds))
+    host.printed["plan_check.py"] = "plan: clean\n"
+    context = converge["Context"](host, _CHANGE, host.tree, {}, 1e12)
+    converge["open_run"](context)
+    diff = _patch("tests/test_x.py", "+def test_x() -> None:", "+    pass")
+
+    converge["_evidence"](context, "base", "head", diff)
+
+    text = (host.folder() / "evidence.md").read_text()
+    assert f"added · tests/test_x.py:10 · test_x · {said}\n" in text

@@ -21,6 +21,9 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any, NamedTuple
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import mflib.layout
+
 TIMEOUT_SECONDS = 600
 HERE = Path(__file__).resolve().parent
 CUT_PRE = HERE / "cut_pre.py"
@@ -58,7 +61,11 @@ HALT_CHECK = "**HALT CHECK**"
 OPERATORS = set("();<>|&")
 REGEX_META = set("^$.*+?()[]{}|")
 PATH_SUFFIXES = (".py", ".md", ".toml", ".yaml", ".yml", ".mk")
-RUN_PATHS = ("openspec/changes/", ".minions/")
+RUN_PATHS = (
+    "openspec/changes/",
+    f"{mflib.layout.MINIONS}/",
+    f"{mflib.layout.FACTORY}/{mflib.layout.LOCAL}/",
+)
 CITED_LINES = re.compile(r":\d+(?:-\d+)?$")
 CITE = re.compile(r"[\w./-]+\.\w+:\d+(?:-\d+)?")
 ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")

@@ -7029,9 +7029,9 @@ def test_a_queued_cut_is_cut_then_built(
     record = layout.queue_dir(root) / "briefs" / "0001-a"
     assert record.read_text() == f"{brief}\n"
     assert lines[-1].endswith(" · run · done — released v0.1.0")
-    # Converge's own commit copies the old file's card; the conductor makes none.
+    # The upgrade step's commit copies the old file's card; converge has none to file.
     touched = _git(root, "log", "--all", "--format=%s", "--", layout.debt_rel())
-    assert touched == "chore(0001-a): file the debt cards"
+    assert touched == layout.MOVE_SUBJECT
 
     # A cut queued while a run builds a held version is taken at a poll.
     hold = tmp_path / "hold"

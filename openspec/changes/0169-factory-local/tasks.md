@@ -7,7 +7,7 @@ The phases move the run state to `.factory/local/`: the pins, the seam, the step
 - [x] 1 — The pins · moderate
 - [x] 2 — The seam · moderate
 - [x] 3 — The step · hard
-- [ ] 4 — The edges · moderate
+- [x] 4 — The edges · moderate
 - [ ] 5 — The prose · moderate
 - [ ] 6 — The record · moderate
 
@@ -65,13 +65,13 @@ The phases move the run state to `.factory/local/`: the pins, the seam, the step
 
 ## 4 — The edges
 
-- [ ] 4.1 In `_upgrade_commit` and `_upgrade_skip` of `skills/mf-ship/scripts/conduct.py` widen the set to [D7](design.md#d7)'s and add check 8 of [D6](design.md#d6), the skip set built as `release.py` of `mf-release` builds its own; add `test_upgrade_set_*` to `tests/test_upgrade.py`.
+- [x] 4.1 In `_upgrade_commit` and `_upgrade_skip` of `skills/mf-ship/scripts/conduct.py` widen the set to [D7](design.md#d7)'s and add check 8 of [D6](design.md#d6), the skip set built as `release.py` of `mf-release` builds its own; add `test_upgrade_set_*` to `tests/test_upgrade.py`.
   Verify: `uv run pytest tests/test_upgrade.py -k upgrade_set -n auto -q` exits `0`, and `uv run pytest tests/test_structure.py -n auto -q` exits `0`.
-- [ ] 4.2 In `skills/mflib/layout.py` add `U1_ID` and `u1_card(files)`, the text of [D11](design.md#d11) built from `MINIONS`, `FACTORY` and `DEBT`; add the card to `_upgrade_commit`; add `test_upgrade_card_*` to `tests/test_upgrade.py`.
+- [x] 4.2 In `skills/mflib/layout.py` add `U1_ID` and `u1_card(files)`, the text of [D11](design.md#d11) built from `MINIONS`, `FACTORY` and `DEBT`; add the card to `_upgrade_commit`; add `test_upgrade_card_*` to `tests/test_upgrade.py`.
   Verify: `uv run pytest tests/test_upgrade.py -k upgrade_card -n auto -q` exits `0`.
-- [ ] 4.3 In `skills/mflib/layout.py` add `test_reports(tree)`; make `skills/mf-converge/scripts/converge.py` and `scripts/metrics/codebase.py` read the first report that stands ([D10](design.md#d10)); add `test_report_read_*` to `tests/test_layout.py`, `tests/test_evidence.py` and `tests/test_metric_scripts.py`.
+- [x] 4.3 In `skills/mflib/layout.py` add `test_reports(tree)`; make `skills/mf-converge/scripts/converge.py` and `scripts/metrics/codebase.py` read the first report that stands ([D10](design.md#d10)); add `test_report_read_*` to `tests/test_layout.py`, `tests/test_evidence.py` and `tests/test_metric_scripts.py`.
   Verify: `uv run pytest tests/test_layout.py tests/test_evidence.py tests/test_metric_scripts.py -k report_read -n auto -q` exits `0`.
-- [ ] 4.4 Edit the `gate` recipe and the `STACKED_ON` line of `Makefile` so the report is written at the new name and the stacked base is read
+- [x] 4.4 Edit the `gate` recipe and the `STACKED_ON` line of `Makefile` so the report is written at the new name and the stacked base is read
   from `.factory/local/changes/` first, with `grep -h`:
   ```diff
   - STACKED_ON = $(shell git rev-parse --verify --quiet "$$(grep -sxE '[0-9a-f]{40}' "$$(git rev-parse --path-format=absolute --git-common-dir)/../.minions/changes/$$(git branch --show-current)/stacked-on")^{commit}")
@@ -80,11 +80,11 @@ The phases move the run state to `.factory/local/`: the pins, the seam, the step
   + uv run coverage run -m pytest -q -n auto --durations=20 --junitxml=.factory/local/test-report.xml
   ```
   Verify: `uv run pytest tests/test_guardrails.py tests/test_gate_integrity.py -n auto -q` exits `0`.
-- [ ] 4.5 In `.gitignore` add `.factory/local/` beside `.minions/`, and in `.betterleaks.toml` add `'''(?:^|/)\.factory/local/'''` beside the old literal, in one commit with 4.4 ([D10](design.md#d10)).
+- [x] 4.5 In `.gitignore` add `.factory/local/` beside `.minions/`, and in `.betterleaks.toml` add `'''(?:^|/)\.factory/local/'''` beside the old literal, in one commit with 4.4 ([D10](design.md#d10)).
   Verify: `uv run pytest tests/test_guardrails.py tests/test_structure.py -n auto -q` exits `0`.
-- [ ] 4.6 In `skills/mf-cut-change/scripts/cut_check.py` build `RUN_PATHS` from `layout.MINIONS`, `layout.FACTORY` and `layout.LOCAL`, and in `tests/test_structure.py` take the pairs `("codebase.py", ".minions/")`, `("converge.py", ".minions")` and `("cut_check.py", ".minions/")` out of `LAYOUT_SITES`.
+- [x] 4.6 In `skills/mf-cut-change/scripts/cut_check.py` build `RUN_PATHS` from `layout.MINIONS`, `layout.FACTORY` and `layout.LOCAL`, and in `tests/test_structure.py` take the pairs `("codebase.py", ".minions/")`, `("converge.py", ".minions")` and `("cut_check.py", ".minions/")` out of `LAYOUT_SITES`.
   Verify: `uv run pytest tests/test_cut_check.py tests/test_structure.py -n auto -q` exits `0`.
-- [ ] 4.7 Turn `test_ev_the_evidence_reads_the_report_and_the_design_and_writes_evidence_md` in `tests/test_local_pins_reports.py` under [D10](design.md#d10), and the tests phase 3 turned where the wider commit reaches an assert.
+- [x] 4.7 Turn `test_ev_the_evidence_reads_the_report_and_the_design_and_writes_evidence_md` in `tests/test_local_pins_reports.py` under [D10](design.md#d10), and the tests phase 3 turned where the wider commit reaches an assert.
   Verify: `uv run pytest tests/test_upgrade.py tests/test_conduct.py tests/test_converge.py tests/test_evidence.py tests/test_metric_scripts.py tests/test_cut_check.py tests/test_guardrails.py tests/test_gate_integrity.py tests/test_structure.py tests/test_layout.py tests/test_debtfile.py tests/test_local_pins_reports.py tests/test_local_pins_judged.py -n auto -q` exits `0`.
 
 ## 5 — The prose

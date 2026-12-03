@@ -204,6 +204,30 @@ def test_test_metrics_read_the_junit_report(
         codebase.count(tmp_path, "total-coverage")
 
 
+def test_report_read_codebase_reads_the_new_name_first_then_the_old(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    codebase = _load("codebase")
+    monkeypatch.setattr(codebase, "_collected", lambda root: 1)
+    new, old = ".factory/local/test-report.xml", ".minions/test-report.xml"
+
+    def timed(seconds: str) -> str:
+        return (
+            f'<testsuites><testsuite tests="1" time="{seconds}">'
+            f'<testcase name="n" time="{seconds}"/></testsuite></testsuites>'
+        )
+
+    _write(tmp_path, {new: timed("1.5"), old: timed("9")})
+    assert codebase.count(tmp_path, "test-seconds") == 1.5
+
+    (tmp_path / new).unlink()
+    assert codebase.count(tmp_path, "test-seconds") == 9
+
+    (tmp_path / old).unlink()
+    with pytest.raises(SystemExit, match=r"no readable test-report\.xml"):
+        codebase.count(tmp_path, "test-seconds")
+
+
 @pytest.mark.slow
 def test_the_code_script_runs_as_the_collector_runs_it(tmp_path: Path) -> None:
     def run(kind: str) -> subprocess.CompletedProcess[str]:

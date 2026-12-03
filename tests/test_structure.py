@@ -59,12 +59,9 @@ OS_NAMES: frozenset[tuple[str, str]] = frozenset(
 )
 LAYOUT_SITES: frozenset[tuple[str, str]] = frozenset(
     {
-        ("codebase.py", ".minions/"),
         ("conduct.py", ".minions/"),
         ("conformance.py", ".minions"),
-        ("converge.py", ".minions"),
         ("converge.py", ".minions/"),
-        ("cut_check.py", ".minions/"),
         ("gate_run.py", ".minions/"),
     }
 )

@@ -328,6 +328,7 @@ NO_HOOKS = ("-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null")
 # The upgrade step's git, as a release's: it signs nothing. Why: 0169 design D7.
 STEP_OPTIONS = ("-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false")
 GATE_REPORT = "test-report.xml"
+ALLOWLIST = ".betterleaks.toml"
 # The same, for a worker's git: `make gate` is the one check in a run. It signs
 # nothing either: its sandbox cannot reach the signer. Why: 0137-cloud-session D3.
 HOOKS_OFF = (
@@ -7487,18 +7488,28 @@ def _state_claim(primary: Path) -> Path:
 
 
 def _upgrade_skip(primary: Path) -> str | None:
-    """Return why the step skips by checks 4 to 7, in order, or None.
+    """Return why the step skips by checks 4 to 8, in order, or None.
 
     Check 7 reads `HEAD` against the kept base, which a run's read keeps as origin's
     tip. Why: 0169-factory-local design D6.
     """
     if why := _tree_skip(primary):
         return why
-    if not _has_origin(primary):
-        return None
-    if (tip := _offline_base(primary)) is None:
-        return "cannot read origin, and no offline base"
-    return _tip_skip(primary, tip)
+    if _has_origin(primary):
+        if (tip := _offline_base(primary)) is None:
+            return "cannot read origin, and no offline base"
+        if why := _tip_skip(primary, tip):
+            return why
+    return _set_skip(primary)
+
+
+def _set_skip(primary: Path, rev: str = "HEAD") -> str | None:
+    """Return why the commit's set on `rev` cannot be built, check 8, or None."""
+    try:
+        _upgrade_set(primary, rev)
+    except Skipped as skipped:
+        return str(skipped)
+    return None
 
 
 def _tree_skip(primary: Path) -> str | None:
@@ -7548,14 +7559,107 @@ def _git_input(cwd: Path, text: str, *args: str) -> str:
     return done.stdout
 
 
+def _literal(folder: str) -> str:
+    r"""Return the allowlist's literal for a run folder.
+
+    e.g. ".minions" → '''(?:^|/)\.minions/'''
+    """
+    return f"'''(?:^|/){re.escape(folder)}/'''"
+
+
+def _allowlist(primary: Path, rev: str) -> str | None:
+    """Return the allowlist's new text on `rev`, or None when it needs no edit.
+
+    Each old literal gains the new one beside it; a file that spells the old folder
+    another way, or breaks as TOML after the edit, is `Skipped`. Why: design D6, D7.
+    """
+    if (text := _show(primary, rev, ALLOWLIST)) is None:
+        return None
+    old, new = _literal(mflib.layout.MINIONS), _literal(_local_rel())
+    if "�" in text:
+        raise Skipped(f"{ALLOWLIST} is not UTF-8")
+    if re.search(r"(?i)(?:\.|\[\.\])minions", text.replace(old, "")):
+        raise Skipped(
+            f"{ALLOWLIST} names {mflib.layout.MINIONS} in a form the step skips"
+        )
+    if old not in text or new in text:
+        return None
+    edited = text.replace(old, f"{old}, {new}")
+    try:
+        tomllib.loads(edited)
+    except tomllib.TOMLDecodeError:
+        raise Skipped(f"{ALLOWLIST} holds {old} where no list takes {new}") from None
+    return edited
+
+
+def _card_skip(primary: Path, rev: str) -> frozenset[str]:
+    """Return the ids the old debt file must not bring back, as the release builds them.
+
+    They are the ids `rev`'s history added or deleted under the debt folder, and those
+    the changes' records name as taken out. Why: 0169-factory-local design D7.
+    """
+    rel = f"{mflib.layout.debt_rel()}/"
+    named = mflib.debtfile.named
+    log = ("log", "--format=", "--name-only", "-z")
+    added = named(_git(primary, *log, "--diff-filter=A", rev, "--", rel))
+    deleted = named(_git(primary, *log, "--diff-filter=D", rev, "--", rel))
+    now = named(_git(primary, "ls-tree", "-r", "-z", "--name-only", rev, "--", rel))
+    taken = mflib.marks.taken_out(mflib.marks.record(primary), set())
+    return mflib.debtfile.skip_set(added, deleted - now, taken) | now
+
+
+def _old_card_files(primary: Path, skip: frozenset[str]) -> dict[str, str]:
+    """Return the text of each card file the old debt file adds, by path.
+
+    An id in `skip` adds none. An unreadable file, or an id whose file name `CARD_NAME`
+    does not match whole, is `Skipped`. Why: 0169-factory-local design D6 check 8, D7.
+    """
+    try:
+        old = mflib.debtfile.old_cards(primary)
+    except mflib.debtfile.Unreadable as unread:
+        raise Skipped(f"debt: {unread.reason}") from None
+    for ident in old:
+        if not mflib.debtfile.CARD_NAME.fullmatch(mflib.layout.card_name(ident)):
+            raise Skipped(f"the old debt file's id {ident} names no card file")
+    return {_card_path(ident): text for ident, text in old.items() if ident not in skip}
+
+
+def _card_path(ident: str) -> str:
+    """Return the card `ident`'s file path relative to the primary."""
+    return f"{mflib.layout.debt_rel()}/{mflib.layout.card_name(ident)}"
+
+
+def _naming(primary: Path, rev: str) -> list[str]:
+    """Return the tracked files on `rev` that name `.minions`, outside the archive.
+
+    The changelog and the debt folder are outside it too. Why: 0169-factory-local D11.
+    """
+    out = _maybe(
+        primary,
+        *("grep", "-l", "-z", "-F", mflib.layout.MINIONS, rev, "--", "."),
+        *(":!openspec/changes/archive", ":!CHANGELOG.md"),
+        f":!{mflib.layout.debt_rel()}",
+    )
+    names = (name.removeprefix(f"{rev}:") for name in (out or "").split("\0"))
+    return [name for name in names if name]
+
+
 def _upgrade_set(primary: Path, rev: str = "HEAD") -> dict[str, str]:
     """Return the text of each path the step's commit on `rev` writes, by path.
 
-    Why: 0169-factory-local design D7.
+    In order: the ignore file, the allowlist, each old card's file, the upgrade card.
+    Check 8 is `Skipped`. Why: 0169-factory-local design D6, D7 and D11.
     """
-    if _maybe(primary, "cat-file", "-e", f"{rev}:{_ignore_rel()}") is not None:
-        return {}
-    return {_ignore_rel(): f"/{mflib.layout.LOCAL}/\n"}
+    written: dict[str, str] = {}
+    if _maybe(primary, "cat-file", "-e", f"{rev}:{_ignore_rel()}") is None:
+        written[_ignore_rel()] = f"/{mflib.layout.LOCAL}/\n"
+    if (allowlist := _allowlist(primary, rev)) is not None:
+        written[ALLOWLIST] = allowlist
+    skip = _card_skip(primary, rev)
+    written |= _old_card_files(primary, skip)
+    if mflib.layout.U1_ID not in skip and (files := _naming(primary, rev)):
+        written[_card_path(mflib.layout.U1_ID)] = mflib.layout.u1_card(files)
+    return written
 
 
 def _upgrade_commit(primary: Path) -> str | None:
@@ -7775,6 +7879,26 @@ def _replay_lines(primary: Path) -> list[str]:
     return [f"upgrade: repair {_local_rel()}/replay/{name}" for name in names]
 
 
+def _path_lines(path: str, held: str | None, text: str) -> list[str]:
+    """Return the dry run's lines for one path of the set: its state and its text.
+
+    `held` is the path's text at the rev, None for a new path. The allowlist shows each
+    line before and after, a card file its id, the rest their text.
+    """
+    lines = [f"upgrade: {path} {'new' if held is None else 'edited'}"]
+    if held is not None:
+        pairs = zip(held.splitlines(), text.splitlines(), strict=True)
+        for was, now in (pair for pair in pairs if pair[0] != pair[1]):
+            lines.append(f"upgrade: {path} before {was.strip()}")
+            lines.append(f"upgrade: {path} after {now.strip()}")
+    elif path.startswith(f"{mflib.layout.debt_rel()}/"):
+        card = mflib.layout.card_ident(Path(path).name)
+        lines.append(f"upgrade: {path} holds the card {card}")
+    else:
+        lines.append(f"upgrade: {path} holds {text.strip()}")
+    return lines
+
+
 def _dry_lines(primary: Path) -> list[str]:
     """Return the lines of a move the step would make; a skip is `Skipped` or a `Stop`.
 
@@ -7800,9 +7924,7 @@ def _dry_lines(primary: Path) -> list[str]:
     if why := _tree_skip(primary) or (checked and _tip_skip(primary, checked)):
         raise Skipped(why)
     for path, text in _upgrade_set(primary, rev).items():
-        held = _maybe(primary, "cat-file", "-e", f"{rev}:{path}") is not None
-        lines.append(f"upgrade: {path} {'edited' if held else 'new'}")
-        lines.append(f"upgrade: {path} holds {text.strip()}")
+        lines += _path_lines(path, _show(primary, rev, path), text)
     lines += _replay_lines(primary)
     pushes = (_kept_origin(primary) or _urls(primary))[1]
     if pushes:

@@ -532,6 +532,8 @@ def _evidence(context: Context, base: str, head: str, diff: str) -> None:
     """
     names = EVIDENCE["candidates"](diff)
     checked = _plan_output(context, head)
+    reports = mflib.layout.test_reports(context.tree)
+    report = next((path for path in reports if os.path.lexists(path)), reports[0])
     grep = ["git", "grep", "-n", "-w", "-F", *(a for n in names for a in ("-e", n))]
     found = _captured(context, grep)[1] if names else ""
     sections = {
@@ -542,7 +544,7 @@ def _evidence(context: Context, base: str, head: str, diff: str) -> None:
         ),
         "Test cost": EVIDENCE["test_cost"](
             diff,
-            _read(context.tree / ".minions" / "test-report.xml"),
+            _read(report),
             _read(context.tree / "openspec" / "changes" / context.change / "design.md"),
         ),
     }
