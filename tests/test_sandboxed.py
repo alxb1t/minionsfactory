@@ -936,6 +936,8 @@ _UNIX_CONNECT = (
 @contextlib.contextmanager
 def _host_socket() -> Iterator[tuple[socket.socket, str]]:
     """Yield a Unix listener the host holds under `/tmp`, and its path."""
+    if not os.access("/tmp", os.W_OK):  # noqa: S108
+        pytest.skip("the gate is in the conductor's sandbox: `/tmp` is read-only here")
     folder = tempfile.mkdtemp(dir="/tmp")
     path = os.path.join(folder, "host.sock")
     try:
@@ -946,6 +948,15 @@ def _host_socket() -> Iterator[tuple[socket.socket, str]]:
             yield listener, path
     finally:
         shutil.rmtree(folder)
+
+
+def test_the_host_socket_skips_where_tmp_is_read_only(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "access", lambda *_args, **_kwargs: False)
+        with pytest.raises(pytest.skip.Exception), _host_socket():
+            pass
 
 
 @pytest.mark.slow

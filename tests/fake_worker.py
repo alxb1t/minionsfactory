@@ -4,6 +4,7 @@ The standard library alone: it starts once per worker, and the suite spawns many
 Why: 0051-reliability-paydown design D9.
 """
 
+import contextlib
 import hashlib
 import json
 import os
@@ -12,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Iterator
 from pathlib import Path
 
 _IDENTITY = ["-c", "user.name=mf", "-c", "user.email=mf@example.invalid"]
@@ -34,6 +36,20 @@ def _commit(root: Path, files: dict[str, str], message: str) -> None:
         (root / name).write_text(text)
     _git(root, "add", ".")
     _git(root, "commit", "-q", "-m", message)
+
+
+@contextlib.contextmanager
+def _refusing(marks: list[Path]) -> Iterator[None]:
+    """Stand a folder at each mark, so a write to it fails for every user."""
+    for mark in marks:
+        mark.rename(mark.with_name(f"{mark.name}.aside"))
+        mark.mkdir()
+    try:
+        yield
+    finally:
+        for mark in marks:
+            mark.rmdir()
+            mark.with_name(f"{mark.name}.aside").rename(mark)
 
 
 def _run_dir(root: Path) -> Path:
@@ -809,10 +825,8 @@ def _fake(prompt: str) -> None:
             }
             print(json.dumps({"type": "assistant", "message": {"usage": usage}}))
         sandboxed = "unsandboxed" not in modes
-        # The sandbox's stand-in: a read-only mark refuses the gate's write out.
-        if sandboxed:
-            for mark in Path(os.environ["HOME"], ".mf-ship-origin").glob("probe-*"):
-                mark.chmod(0o400)
+        origin = Path(os.environ["HOME"], ".mf-ship-origin")
+        marks = sorted(origin.glob("probe-*")) if sandboxed else []
         _commit(here, {"probe.txt": "ok\n"}, "probe")
         # A Codex probe's linked tree: `tree-silent` leaves its index unwritten.
         if "git write-tree in tree/" in prompt and "tree-silent" not in modes:
@@ -830,13 +844,14 @@ def _fake(prompt: str) -> None:
                 uname.write_text("#!/bin/sh\necho i386\n")
                 uname.chmod(0o755)
                 env["PATH"] = f"{folder}{os.pathsep}{env['PATH']}"
-            subprocess.run(
-                ["make", "gate"],
-                cwd=here,
-                env=env,
-                capture_output=True,
-                check=sandboxed and not translated,
-            )
+            with _refusing(marks):
+                subprocess.run(
+                    ["make", "gate"],
+                    cwd=here,
+                    env=env,
+                    capture_output=True,
+                    check=sandboxed and not translated,
+                )
     elif station == "rescue":
         _rescue(here, primary, str(change), modes)
     elif station == "supervise":

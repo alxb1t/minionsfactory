@@ -5,7 +5,7 @@ A phase each for the tests that lean on a file mode, the sandbox stand-in with t
 ## Progress
 
 - [x] 1 — The mode tests · moderate
-- [ ] 2 — The stand-in and the listener · moderate
+- [x] 2 — The stand-in and the listener · moderate
 - [ ] 3 — The gate and the decision · moderate
 
 ## 1 — The mode tests
@@ -31,11 +31,11 @@ A phase each for the tests that lean on a file mode, the sandbox stand-in with t
 
 ## 2 — The stand-in and the listener
 
-- [ ] 2.1 In `tests/fake_worker.py`, delete the `chmod` stand-in and its comment from the probe branch. Add `_refusing(marks)` of [D1](design.md#d1) and run `make gate` inside `with _refusing(marks):`, `marks` the `probe-*` files of `HOME/.mf-ship-origin` when `sandboxed`, else none.
+- [x] 2.1 In `tests/fake_worker.py`, delete the `chmod` stand-in and its comment from the probe branch. Add `_refusing(marks)` of [D1](design.md#d1) and run `make gate` inside `with _refusing(marks):`, `marks` the `probe-*` files of `HOME/.mf-ship-origin` when `sandboxed`, else none.
   Verify: `git grep -c "mark.chmod" -- tests/fake_worker.py` prints nothing.
-- [ ] 2.2 In `tests/test_sandboxed.py`, open `_host_socket` with `if not os.access("/tmp", os.W_OK):` and a `pytest.skip` saying `/tmp` is read-only here, the gate inside the conductor's sandbox ([D3](design.md#d3)).
+- [x] 2.2 In `tests/test_sandboxed.py`, open `_host_socket` with `if not os.access("/tmp", os.W_OK):` and a `pytest.skip` saying `/tmp` is read-only here, the gate inside the conductor's sandbox ([D3](design.md#d3)).
   Verify: `git grep -n -F 'os.access("/tmp"' -- tests/test_sandboxed.py` prints the guard.
-- [ ] 2.3 In `tests/test_sandboxed.py`, add `test_the_host_socket_skips_where_tmp_is_read_only`: it patches `os.access` to return false and asserts entering `_host_socket()` raises `pytest.skip.Exception`.
+- [x] 2.3 In `tests/test_sandboxed.py`, add `test_the_host_socket_skips_where_tmp_is_read_only`: it patches `os.access` to return false and asserts entering `_host_socket()` raises `pytest.skip.Exception`.
   Verify: `uv run pytest -q tests/test_sandboxed.py -k test_the_host_socket_skips_where_tmp_is_read_only` exits `0`.
 
 ## 3 — The gate and the decision
