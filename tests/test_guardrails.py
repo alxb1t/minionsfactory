@@ -67,6 +67,14 @@ def test_the_isolation_fixture_holds_home_under_tmp_path(tmp_path: Path) -> None
         text=True,
     )
     assert only.stdout.strip() == "true"
+    for key, value in (("gc.auto", "0"), ("maintenance.auto", "false")):
+        upkeep = subprocess.run(
+            ["git", "config", "--global", "--get", key],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        assert upkeep.stdout.strip() == value
 
     subprocess.run(["git", "config", "--global", "mf.probe", "yes"], check=True)
 
