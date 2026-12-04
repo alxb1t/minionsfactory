@@ -6,7 +6,7 @@ A phase each for the tests that lean on a file mode, the sandbox stand-in with t
 
 - [x] 1 — The mode tests · moderate
 - [x] 2 — The stand-in and the listener · moderate
-- [ ] 3 — The gate and the decision · moderate
+- [x] 3 — The gate and the decision · moderate
 
 ## 1 — The mode tests
 
@@ -40,17 +40,17 @@ A phase each for the tests that lean on a file mode, the sandbox stand-in with t
 
 ## 3 — The gate and the decision
 
-- [ ] 3.1 In `Makefile`, add `--offline` to the `zizmor` line of the `gate` recipe ([D4](design.md#d4)).
+- [x] 3.1 In `Makefile`, add `--offline` to the `zizmor` line of the `gate` recipe ([D4](design.md#d4)).
   ```diff
   - uv run zizmor .github/workflows/ci.yml
   + uv run zizmor --offline .github/workflows/ci.yml
   ```
   Verify: `git grep -n "zizmor --offline" -- Makefile` prints one line.
-- [ ] 3.2 In `.github/workflows/ci.yml`, add the job `root` of [D5](design.md#d5) after job `gate` and before job `macos`: the `gate` job's steps through `Allow user namespaces for bwrap`, then the step `Gate as root`.
+- [x] 3.2 In `.github/workflows/ci.yml`, add the job `root` of [D5](design.md#d5) after job `gate` and before job `macos`: the `gate` job's steps through `Allow user namespaces for bwrap`, then the step `Gate as root`.
   Verify: `grep -c "sudo -E" .github/workflows/ci.yml` prints `1`.
-- [ ] 3.3 In `test_the_versions_are_the_repositorys` of `tests/test_cloud_setup.py`, compare `set(re.findall(r'echo "([0-9a-f]{64})  ', ci))` to `{setup.BETTERLEAKS_SHA256}`, and assert `"sudo -E"` is in `ci` ([D5](design.md#d5)).
+- [x] 3.3 In `test_the_versions_are_the_repositorys` of `tests/test_cloud_setup.py`, compare `set(re.findall(r'echo "([0-9a-f]{64})  ', ci))` to `{setup.BETTERLEAKS_SHA256}`, and assert `"sudo -E"` is in `ci` ([D5](design.md#d5)).
   Verify: `uv run pytest -q tests/test_cloud_setup.py -k test_the_versions_are_the_repositorys` exits `0`.
-- [ ] 3.4 In `docs/decisions.md`, add D95 of [D6](design.md#d6) between D85 and D86, and `D95` after `D85` in the Repo conventions index line.
+- [x] 3.4 In `docs/decisions.md`, add D95 of [D6](design.md#d6) between D85 and D86, and `D95` after `D85` in the Repo conventions index line.
   Verify: `git grep -n "^### D95 " -- docs/decisions.md` prints the heading.
-- [ ] 3.5 Check the test files the change edits pass as a user.
+- [x] 3.5 Check the test files the change edits pass as a user.
   Verify: `uv run pytest -q -n auto tests/test_conduct.py tests/test_kept.py tests/test_kept_pins.py tests/test_sandboxed.py tests/test_upgrade.py tests/test_pinfiles_pins.py tests/test_debt_pins_converge.py tests/test_review_metric_pins_runs.py tests/test_guardrails.py tests/test_cloud_setup.py` exits `0`.

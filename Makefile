@@ -17,7 +17,7 @@ gate:
 	uv run --script scripts/docstrings.py
 	uv run ast-grep scan
 	uv run ty check
-	uv run zizmor .github/workflows/ci.yml
+	uv run zizmor --offline .github/workflows/ci.yml
 	betterleaks dir . --no-banner --redact
 	uv run coverage run -m pytest -q -n auto --durations=20 --junitxml=.factory/local/test-report.xml
 	uv run coverage combine -q
