@@ -5,7 +5,7 @@ The `root` job with its pin and the corrected record, then the tests' git config
 ## Progress
 
 - [x] 1 — The root job on a root-owned copy · moderate
-- [ ] 2 — The git config without automatic upkeep · moderate
+- [x] 2 — The git config without automatic upkeep · moderate
 
 ## 1 — The root job on a root-owned copy
 
@@ -24,7 +24,7 @@ The `root` job with its pin and the corrected record, then the tests' git config
 
 ## 2 — The git config without automatic upkeep
 
-- [ ] 2.1 In `isolated_home` of `tests/conftest.py`, write `[gc]` with `auto = 0` and `[maintenance]` with `auto = false` after the `[user]` section of the test's global git config ([D3](design.md#d3)).
+- [x] 2.1 In `isolated_home` of `tests/conftest.py`, write `[gc]` with `auto = 0` and `[maintenance]` with `auto = false` after the `[user]` section of the test's global git config ([D3](design.md#d3)).
   Verify: `grep -q "maintenance" tests/conftest.py` exits `0`.
-- [ ] 2.2 In `test_the_isolation_fixture_holds_home_under_tmp_path` of `tests/test_guardrails.py`, read `gc.auto` and `maintenance.auto` back with `git config --global --get` beside `user.useConfigOnly`, and assert `0` and `false`.
+- [x] 2.2 In `test_the_isolation_fixture_holds_home_under_tmp_path` of `tests/test_guardrails.py`, read `gc.auto` and `maintenance.auto` back with `git config --global --get` beside `user.useConfigOnly`, and assert `0` and `false`.
   Verify: `grep -q "maintenance.auto" tests/test_guardrails.py` exits `0`.
