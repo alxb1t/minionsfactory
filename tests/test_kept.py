@@ -14,6 +14,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from conftest import skip_unless_refused
 from mflib import kept, layout
 
 _H = "0123456789abcdef0123456789abcdef01234567"
@@ -47,6 +48,7 @@ def _modes(path: Path) -> int:
 @contextlib.contextmanager
 def _readonly(folder: Path) -> Iterator[None]:
     """Hold `folder` at mode 0500."""
+    skip_unless_refused()
     before = _modes(folder)
     folder.chmod(0o500)
     try:
@@ -906,6 +908,7 @@ def _plant(path: Path, shape: str, text: str = "x\n", bound: int = kept.BOUND) -
     elif shape == "big":
         path.write_text(text + " " * bound)
     elif shape == "unreadable":
+        skip_unless_refused()
         path.write_text(text)
         path.chmod(0)
     elif shape == "link":

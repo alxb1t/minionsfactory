@@ -15,6 +15,7 @@ from typing import Any
 import mflib.debtfile
 import mflib.findings
 import pytest
+from conftest import skip_unless_refused
 from mflib import statuslog
 from test_converge import (
     _DESIGN,
@@ -373,6 +374,7 @@ def test_write_debt_halts_by_what_stopped_it_and_leaves_no_descriptor_open(
     assert set(_cards_of(host.tree)) == {"0001·R2"}
     assert _fds() == before
     # a folder that takes no change: a take-out or a copy halts naming the file
+    skip_unless_refused()
     card.parent.chmod(0o555)
     try:
         with pytest.raises(halt) as halted:

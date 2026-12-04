@@ -17,6 +17,7 @@ from typing import Any, NamedTuple
 import pytest
 import test_conduct
 from conduct_load import conduct as _conduct
+from conftest import skip_unless_refused
 from fake_worker import _commit, _git
 from mflib import kept, layout
 from test_conduct import (
@@ -491,6 +492,7 @@ def _said(pin: dict[str, Any], capsys: pytest.CaptureFixture[str], *args: str) -
 @contextlib.contextmanager
 def _hold_k(mode: int) -> Iterator[Path]:
     """Yield the kept folder, made empty at `mode`, and restore its mode after."""
+    skip_unless_refused()
     kept = layout.kept_dir()
     kept.mkdir(mode=0o700)
     kept.chmod(mode)
@@ -1077,6 +1079,7 @@ def test_wm_a_live_install_then_a_tag_then_a_pending_tag_moves_to_it(
 def test_wm_a_skills_folder_of_mode_0500_is_named_and_pending_stays(
     tmp_path: Path, isolated_home: Path
 ) -> None:
+    skip_unless_refused()
     pin, _ = _moving(tmp_path)
     _put("pending", "v0.1.0\n")
     skills = isolated_home / ".claude/skills"
@@ -1476,8 +1479,7 @@ def test_s_a_config_folder_of_mode_0500_reads_and_a_file_of_mode_0_stops() -> No
         assert conduct["_cap"]() == 2
     finally:
         folder.chmod(0o700)
-    if os.geteuid() == 0:
-        pytest.skip("root reads a file of mode 0")
+    skip_unless_refused()
     path.chmod(0)
     try:
         _stopped(conduct, "_cap", f"{path}: Permission denied")

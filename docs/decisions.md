@@ -12,7 +12,7 @@ An id in force is never reused or renumbered. A new decision takes the next numb
     └─ Planning ─┘       └─ The check loop and the release ─┘
      D5…D10, D38, D58, D59, D62, D81, D65, D69, D77, D80  D11…D17, D40, D43, D49, D50, D82, D63, D64, D66, D68, D71, D73, D74, D75, D78, D79, D92
 
-  The shape D1…D4, D52, D83 · The target repo D18, D46, D48 · Repo conventions D19…D23, D36, D37, D39, D41, D42, D44, D45, D47, D51, D53, D55, D56, D57, D94, D60, D61, D67, D70, D72, D76, D84, D85, D86, D87, D88, D89, D91, D93
+  The shape D1…D4, D52, D83 · The target repo D18, D46, D48 · Repo conventions D19…D23, D36, D37, D39, D41, D42, D44, D45, D47, D51, D53, D55, D56, D57, D94, D60, D61, D67, D70, D72, D76, D84, D85, D95, D86, D87, D88, D89, D91, D93
 ```
 
 ## The shape
@@ -977,6 +977,24 @@ workflow and `AGENTS.md`; `uv`'s digest is a person's, copied from the release's
   ([D17](#d17--the-release-verifies-folds-archives-tags-and-on-the-persons-yes-merges-and-pushes)).
 - **Rejected:** a shell script · a session start hook written into a target repository, which puts MF's files in every
   target · trusting `/tmp` for a whole run · a digest a worker invents.
+
+### D95 · The gate passes as root; CI's root job proves it
+
+**`make gate` passes as root, as in a cloud Linux machine
+([D85](#d85--a-cloud-environments-setup-script-is-a-script-of-this-repository)): a test that expects a refusal from a
+file mode skips where `tests/conftest.py`'s helper finds the process is not refused a file of mode 0; the sandbox
+stand-in of the test worker refuses the probe's write to its mark by a folder at the mark, not a mode; a test that makes
+the host's listener under `/tmp` skips where `/tmp` is not writable; the gate's `zizmor` runs `--offline`; and CI's
+`root` job runs the gate as root. The probe check
+([D51](#d51--a-worker-runs-in-an-os-sandbox-and-no-worker-pushes)) is unchanged: bubblewrap's `--ro-bind / /` refuses
+the write for uid 0.**
+
+- **Why:** a cloud environment runs as root, where a file mode refuses nothing, so tests built on a mode failed there
+  and none of the code. A job in CI keeps a new such test from coming back unseen.
+- **Accepts:** a mode test skips as root, its refusal proved by the user's runs · a CI job of about six minutes a push,
+  in parallel.
+- **Rejected:** a check on `geteuid() == 0` · a listener folder under `TMPDIR` · a non-root user in the cloud
+  environment · a change to the probe check.
 
 ### D86 · One line of MF a repository at a time
 

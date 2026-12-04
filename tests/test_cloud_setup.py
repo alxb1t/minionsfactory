@@ -326,7 +326,8 @@ def test_the_versions_are_the_repositorys() -> None:
     assert _pyproject_uv() == setup.UV
     assert set(re.findall(r'(?m)^ +version: "([\d.]+)"', ci)) == {setup.UV}
     assert setup.BETTERLEAKS_URL in re.findall(r"curl -fsSLO (\S+)", ci)
-    assert re.findall(r'echo "([0-9a-f]{64})  ', ci) == [setup.BETTERLEAKS_SHA256]
+    assert set(re.findall(r'echo "([0-9a-f]{64})  ', ci)) == {setup.BETTERLEAKS_SHA256}
+    assert "sudo -E" in ci
     [betterleaks] = re.findall(r"`betterleaks ([\d.]+)`", agents)
     [openspec] = re.findall(r"`@fission-ai/openspec@([\d.]+)`", agents)
     assert (betterleaks, openspec) == (setup.BETTERLEAKS, setup.OPENSPEC)

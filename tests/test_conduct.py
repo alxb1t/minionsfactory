@@ -40,6 +40,7 @@ import mflib.statefile
 import pytest
 from conduct_load import conduct as _conduct
 from conduct_load import halting
+from conftest import skip_unless_refused
 from fake_worker import (
     _IDENTITY,
     _amend_needed,
@@ -957,6 +958,7 @@ def test_each_check_passes_only_on_disk_evidence(
             ["make", "gate"], cwd=scratch, capture_output=True
         ).returncode
 
+    skip_unless_refused()
     mark.chmod(0o400)
     assert gate() == 0
     assert check("probe", str(scratch)) == (0, "check: probe · pass")

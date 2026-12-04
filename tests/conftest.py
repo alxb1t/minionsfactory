@@ -4,14 +4,20 @@ Why: the suite runs on every core, so no test may share the operator's home or a
 test's state — 0065-gate-hardening design D1.
 """
 
+import functools
 import os
 import shlex
+import tempfile
 from pathlib import Path
 
 import pytest
 from mflib import platform
 
 HOST = platform.OS
+
+NO_MODE_REFUSAL = (
+    "a file of mode 0 is not refused here: the process is root or holds its override"
+)
 
 ISOLATED = {
     "XDG_CONFIG_HOME": ".config",
@@ -110,3 +116,25 @@ def fake_bwrap(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     fake.chmod(0o755)
     monkeypatch.setenv("PATH", str(folder), prepend=os.pathsep)
     return argv
+
+
+@functools.cache
+def refused_mode_zero() -> bool:
+    """Return whether this process is refused a read of a file of mode 0."""
+    with tempfile.TemporaryDirectory() as folder:
+        probe = Path(folder) / "probe"
+        probe.write_text("x")
+        probe.chmod(0)
+        try:
+            probe.read_text()
+        except PermissionError:
+            return True
+        finally:
+            probe.chmod(0o600)
+    return False
+
+
+def skip_unless_refused() -> None:
+    """Skip the test where a file of mode 0 is not refused to this process."""
+    if not refused_mode_zero():
+        pytest.skip(NO_MODE_REFUSAL)
