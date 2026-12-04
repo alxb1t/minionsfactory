@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.138.1] - 2026-12-04
+
+Gate: local 9m58s · CI not read under mf-ship · 0.138.0: local 9m11s · CI not read under mf-ship
+
 - The `root` job of `.github/workflows/ci.yml` copies the checkout to `/root/mf` as root's, and runs the sync and `make gate` there under `sudo env` with uv's Python under `/opt` and `TMPDIR` outside `/tmp`, as the runner's `sudo` ignores `-E`. `_root_job_lacks` of `tests/test_cloud_setup.py` pins its shape, `test_the_root_job_pin_fails_on_sudo_e_or_the_runners_checkout` holds the pin, and D95 says the same (0171-cloud-root-ci, phase 1).
 - The tests' global git config of `isolated_home` in `tests/conftest.py` holds `gc.auto = 0` and `maintenance.auto = false`, so a commit in a test starts no background upkeep. `test_the_isolation_fixture_holds_home_under_tmp_path` reads both back (0171-cloud-root-ci, phase 2).
 
