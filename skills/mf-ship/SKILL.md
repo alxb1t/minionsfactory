@@ -47,8 +47,8 @@ waits for free, and every loop decision is a check on disk.
 The current directory is the **primary**, the checkout on the default branch.
 
 The **default branch** is the one `git symbolic-ref --short refs/remotes/origin/HEAD` names after `origin/`, or
-`main` when that fails. The **run directory** is `.minions/` beside the primary. Every `.minions/` path below is
-in it.
+`main` when that fails. The **run directory** is `.factory/local/` beside the primary where `.factory/.gitignore`
+stands there, else `.minions/`. Every `.minions/` path below names that path in it.
 
 **The script** is `scripts/conduct.py`, beside this file, run as
 `uv run --script <this package>/scripts/conduct.py <command>`, `<this package>` resolved from this installed

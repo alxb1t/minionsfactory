@@ -425,7 +425,7 @@ def _granted(change: str = "0001-todo", round_: int = 3) -> list[str]:
 def _log(root: Path) -> list[str]:
     # A second run in the same second logs to `<stamp>-2.md`, as `last_log` orders it.
     logs = sorted(
-        (root / ".minions" / "runs").glob("*.md"),
+        layout.runs_dir(root).glob("*.md"),
         key=lambda log: (log.stem[:15], len(log.stem), log.stem),
     )
     return logs[-1].read_text().splitlines()[2:]
@@ -445,7 +445,7 @@ def _when_logged(
     raised: list[BaseException] = []
 
     def logged() -> bool:
-        if not list((root / ".minions" / "runs").glob("*.md")):
+        if not list(layout.runs_dir(root).glob("*.md")):
             return False
         lines = _log(root)
         return all(any(part in line for line in lines) for part in said)
@@ -5774,7 +5774,7 @@ def test_a_new_executor_is_probed_mid_run(
 
 def _claimed(conduct: dict[str, Any], root: Path) -> None:
     """Write a live claim held by this process."""
-    active = root / ".minions" / "runs" / "active"
+    active = layout.claim_file(root)
     active.mkdir(parents=True)
     (active / "pid").write_text(str(os.getpid()))
     (active / "start").write_text(platform.process(os.getpid(), "lstart"))
@@ -6784,7 +6784,9 @@ def test_a_started_run_is_seen_by_its_claim_or_its_end(
         names[name] for name in ("_start_run", "_claim", "_detach", "Stop")
     )
     root = _primary(tmp_path)
-    log = root / ".minions" / "runs" / "detached.log"
+
+    def log() -> Path:
+        return layout.runs_dir(root) / "detached.log"
 
     # A run that ended before its claim was read: `run: done`, a pin line after it.
     kept = Path.home() / ".mf-ship-origin"
@@ -6793,7 +6795,7 @@ def test_a_started_run_is_seen_by_its_claim_or_its_end(
     (kept / "pending").write_text("v9.9.9\n")
     names["_claim"] = lambda active: "none"
     pid = start(root, "claude")
-    lines = log.read_text().splitlines()
+    lines = log().read_text().splitlines()
     assert lines[-2].startswith("run: done · ")
     assert lines[-1].startswith("pin: cannot move — ")
     (kept / "pending").unlink()
@@ -6838,9 +6840,9 @@ def test_a_started_run_is_seen_by_its_claim_or_its_end(
     assert _main(conduct, root, *args, monkeypatch=monkeypatch) == 0
     assert re.fullmatch(r"run: started · pid \d+\n", capsys.readouterr().out)
     deadline = time.monotonic() + 30
-    while log.read_text().count("run: done · ") < 2 and time.monotonic() < deadline:
+    while log().read_text().count("run: done · ") < 2 and time.monotonic() < deadline:
         time.sleep(0.1)
-    assert log.read_text().count("run: done · ") == 2
+    assert log().read_text().count("run: done · ") == 2
 
 
 @pytest.mark.slow
@@ -6967,8 +6969,8 @@ def _queued(
     models: str | None = None,
 ) -> None:
     """Queue a cut as `conduct.py cut` does: its reservation, then its entry."""
-    (root / ".minions" / "cuts").mkdir(parents=True, exist_ok=True)
-    (root / ".minions" / "cuts" / change).touch()
+    layout.cuts_dir(root).mkdir(parents=True, exist_ok=True)
+    layout.cut_reservation(root, change).touch()
     (layout.queue_dir(root) / "cuts").mkdir(parents=True, exist_ok=True)
     entry = {
         "bump": "minor",
@@ -7022,14 +7024,14 @@ def test_a_queued_cut_is_cut_then_built(
     assert " · versions none · cuts 0001-a" in lines[0]
     assert any(" · run · cut — 0001-a: cut at " in line for line in lines)
     assert any(line.endswith(" · 0001-a · check — cut · pass") for line in lines)
-    assert not (root / ".minions" / "cuts" / "0001-a").exists()
+    assert not layout.cut_reservation(root, "0001-a").exists()
     assert conduct["_cuts"](root) == {}
     record = layout.queue_dir(root) / "briefs" / "0001-a"
     assert record.read_text() == f"{brief}\n"
     assert lines[-1].endswith(" · run · done — released v0.1.0")
-    # Converge's own commit copies the old file's card; the conductor makes none.
+    # The upgrade step's commit copies the old file's card; converge has none to file.
     touched = _git(root, "log", "--all", "--format=%s", "--", layout.debt_rel())
-    assert touched == "chore(0001-a): file the debt cards"
+    assert touched == layout.MOVE_SUBJECT
 
     # A cut queued while a run builds a held version is taken at a poll.
     hold = tmp_path / "hold"
@@ -7054,7 +7056,7 @@ def test_a_queued_cut_is_cut_then_built(
     tree = _version(root, "0004-c", "- [ ] 1 — C\n")
     message = "docs(0004-c): land the change directory"
     _git(tree, "commit", "-q", "--amend", "-m", message)
-    models = root / ".minions" / "changes" / "0004-c" / "models.toml"
+    models = layout.models_file(root, "0004-c")
     models.parent.mkdir(parents=True, exist_ok=True)
     models.write_text("[build]\n")
     _queued(conduct, root, "0004-c", brief)
@@ -7090,7 +7092,7 @@ def test_a_queued_cut_is_cut_then_built(
     _queued(conduct, root, "0007-m", brief, models=_MODELS)
     assert _run_claude(conduct, root, monkeypatch) == 0
     assert "release 0007-m" in _calls(calls)
-    models = root / ".minions" / "changes" / "0007-m" / "models.toml"
+    models = layout.models_file(root, "0007-m")
     assert models.read_text() == _MODELS
 
 
@@ -7742,7 +7744,7 @@ def test_a_cut_halt_is_shown_and_rejoin_cuts_again(
     assert conduct["rejoin"](root, "0003-c") == "rejoin: requested 0003-c"
     assert (layout.queue_dir(root) / "rejoin" / "0003-c").is_file()
     assert conduct["_cuts"](root)["0003-c"]["halt"] is None
-    shutil.rmtree(root / ".minions" / "runs" / "active")
+    shutil.rmtree(layout.claim_file(root))
     conduct["_requests"](layout.queue_dir(root))
     folder = layout.queue_dir(root) / "cuts"
     (folder / "0003-c").write_text("{")
@@ -7922,7 +7924,7 @@ def test_a_cut_halt_is_shown_and_rejoin_cuts_again(
     # A cutter that writes other text than the queue's halts the cut; a rejoin
     # restores the file from the entry, and the committed branch is checked, not cut.
     changed = "changes/0030-h/models.toml changed since the cut was queued"
-    models = root / ".minions" / "changes" / "0030-h" / "models.toml"
+    models = layout.models_file(root, "0030-h")
     _queued(conduct, root, "0030-h", brief, models=_MODELS)
     calls.unlink()
     fake()
@@ -8034,7 +8036,7 @@ def test_a_cut_halt_is_shown_and_rejoin_cuts_again(
     def raced(queue: Path) -> set[str]:
         _claimed(conduct, root)
         conduct["rejoin"](root, "0014-r")
-        shutil.rmtree(root / ".minions" / "runs" / "active")
+        shutil.rmtree(layout.claim_file(root))
         return requests(queue)
 
     names["_requests"] = raced
@@ -9783,6 +9785,7 @@ def test_a_run_empties_its_scratch_folder_and_refuses_a_claim_it_cannot_take(
     shutil.rmtree(scratch)
     scratch.symlink_to(outside)
     assert run() == 0
+    scratch = layout.run_dir(root) / "tmp"
     assert not scratch.is_symlink() and scratch.is_dir()
     assert not list(scratch.iterdir())
     assert (outside / "kept.txt").read_text() == "x\n"
@@ -9803,15 +9806,16 @@ def test_a_run_empties_its_scratch_folder_and_refuses_a_claim_it_cannot_take(
     # A link at `.minions`, which a worker hides from git, stops the run at its
     # claim: its target's `tmp` keeps its file and its `runs/` gains nothing.
     # Why: 0084-ship-fixes-2's delta; 0155-roots design D1.
-    minions, aside = root / ".minions", tmp_path / "aside"
+    minions, aside = layout.run_dir(root), tmp_path / "aside"
+    named = minions.relative_to(root).as_posix()
     minions.rename(aside)
     minions.symlink_to(aside)
-    (root / ".git" / "info" / "exclude").write_text(".minions\n")
+    (root / ".git" / "info" / "exclude").write_text(f"{named}\n")
     (aside / "tmp" / "kept.txt").write_text("x\n")
     listed = sorted(path.name for path in (aside / "runs").iterdir())
     capsys.readouterr()
     assert run() == 2
-    assert capsys.readouterr().out.startswith("run: cannot run — .minions/runs: ")
+    assert capsys.readouterr().out.startswith(f"run: cannot run — {named}/runs: ")
     assert (aside / "tmp" / "kept.txt").read_text() == "x\n"
     assert sorted(path.name for path in (aside / "runs").iterdir()) == listed
     # A target with no `runs/` gains none: the run makes nothing through the link.
@@ -18399,3 +18403,138 @@ def test_a_grant_is_refused_at_what_stands_at_its_name(
     assert str(stop.value).startswith("grant: cannot run — .minions/grants/0001-todo: ")
     assert started == []
     assert target.read_text() == "kept\n"
+
+
+def _moved(root: Path) -> Path:
+    """Stand `.factory/.gitignore` in `root`; return the run directory it picks."""
+    (root / ".factory").mkdir()
+    (root / ".factory" / ".gitignore").write_text("/local/\n")
+    return root / ".factory" / "local"
+
+
+def test_factory_refusal_a_link_at_factory_halts_the_cutters_command(
+    tmp_path: Path,
+) -> None:
+    conduct = _conduct()
+    root = _primary(tmp_path)
+    aside = tmp_path / "aside"
+    (aside / "local").mkdir(parents=True)
+    (aside / ".gitignore").write_text("/local/\n")
+    (root / ".factory").symlink_to(aside)
+
+    with pytest.raises(conduct["Stop"]) as stop:
+        conduct["_run_dir"](root)
+
+    assert (stop.value.code, str(stop.value)) == (
+        1,
+        "conduct: halt — .factory is a link or no folder",
+    )
+
+
+@pytest.mark.parametrize("planted", ["link", "none"])
+def test_factory_refusal_a_link_or_no_folder_at_local_halts_naming_it(
+    tmp_path: Path, planted: str
+) -> None:
+    conduct = _conduct()
+    root = _primary(tmp_path)
+    local = _moved(root)
+    if planted == "link":
+        local.symlink_to(tmp_path)
+
+    with pytest.raises(conduct["Stop"]) as stop:
+        conduct["_run_dir"](root)
+
+    assert (stop.value.code, str(stop.value)) == (
+        1,
+        "conduct: halt — .factory/local is a link or no folder",
+    )
+
+
+def test_factory_refusal_a_folder_at_local_is_the_cutters_run_directory(
+    tmp_path: Path,
+) -> None:
+    conduct = _conduct()
+    root = _primary(tmp_path)
+    _moved(root).mkdir()
+
+    assert conduct["_run_dir"](root) == root / ".factory" / "local"
+
+
+@pytest.mark.parametrize("moved", [False, True], ids=["minions", "factory"])
+def test_factory_refusal_a_file_at_the_runs_folder_is_a_stop(
+    tmp_path: Path, moved: bool
+) -> None:
+    conduct = _conduct()
+    root = _primary(tmp_path)
+    state = _moved(root) if moved else root / ".minions"
+    state.mkdir(parents=True)
+    (state / "runs").write_text("x")
+    shown = state.relative_to(root) / "runs"
+
+    for make in (
+        lambda: conduct["_runs_folder"](root, "run"),
+        lambda: conduct["Run"](root, "claude"),
+    ):
+        with pytest.raises(conduct["Stop"]) as stop:
+            make()
+        assert stop.value.code == 2
+        text = str(stop.value)
+        assert text.startswith(f"run: cannot run — {shown}: ")
+        assert text.endswith(f": a person settles what {shown} names")
+    assert (state / "runs").read_text() == "x"
+
+
+def test_factory_refusal_a_link_at_a_part_of_the_runs_folder_names_the_part(
+    tmp_path: Path,
+) -> None:
+    conduct = _conduct()
+    root = _primary(tmp_path)
+    local = _moved(root)
+    aside = tmp_path / "aside"
+    aside.mkdir()
+    local.symlink_to(aside)
+
+    with pytest.raises(conduct["Stop"]) as stop:
+        conduct["_runs_folder"](root, "run")
+
+    assert stop.value.code == 2
+    assert str(stop.value).startswith("run: cannot run — .factory/local/runs: ")
+    assert str(stop.value).endswith(": a person settles what .factory/local names")
+    assert list(aside.iterdir()) == []
+
+
+@pytest.mark.parametrize("moved", [False, True], ids=["minions", "factory"])
+def test_factory_refusal_each_layout_makes_its_runs_folder(
+    tmp_path: Path, moved: bool
+) -> None:
+    conduct = _conduct()
+    root = _primary(tmp_path)
+    if moved:
+        _moved(root)
+
+    conduct["_runs_folder"](root, "run")
+
+    where = root / ".factory" / "local" if moved else root / ".minions"
+    other = root / ".minions" if moved else root / ".factory" / "local"
+    assert (where / "runs").is_dir()
+    assert not other.exists()
+
+
+def test_factory_refusal_findings_and_the_status_log_read_the_moved_folder(
+    tmp_path: Path,
+) -> None:
+    conduct = _conduct()
+    root = _primary(tmp_path)
+    local = _moved(root)
+    folder = local / "changes" / "0001-a"
+    folder.mkdir(parents=True)
+    (folder / "conformance.md").write_text("---\nverdict: clean\n---\n")
+    (folder / "status_log.md").write_text("## Run 1 — x\n")
+    (root / ".minions" / "changes" / "0001-a").mkdir(parents=True)
+    (root / ".minions" / "changes" / "0001-a" / "conformance.md").write_text("old\n")
+    run = layout.run_dir(root)
+
+    assert conduct["_findings"](run, "0001-a", "conformance") == (
+        "---\nverdict: clean\n---\n"
+    )
+    assert conduct["_log_text"](run, "0001-a") == "## Run 1 — x\n"

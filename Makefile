@@ -1,7 +1,7 @@
 .PHONY: fix gate check corpus install-skills uninstall-skills
 
 # A stacked build's base is its dependency's built head: 0099-stacked-builds design D5.
-STACKED_ON = $(shell git rev-parse --verify --quiet "$$(grep -sxE '[0-9a-f]{40}' "$$(git rev-parse --path-format=absolute --git-common-dir)/../.minions/changes/$$(git branch --show-current)/stacked-on")^{commit}")
+STACKED_ON = $(shell git rev-parse --verify --quiet "$$(grep -shxE '[0-9a-f]{40}' "$$(git rev-parse --path-format=absolute --git-common-dir)/../.factory/local/changes/$$(git branch --show-current)/stacked-on" "$$(git rev-parse --path-format=absolute --git-common-dir)/../.minions/changes/$$(git branch --show-current)/stacked-on" | head -n 1)^{commit}")
 DIFF_BASE ?= $(or $(STACKED_ON),main)
 
 fix:
@@ -19,7 +19,7 @@ gate:
 	uv run ty check
 	uv run zizmor .github/workflows/ci.yml
 	betterleaks dir . --no-banner --redact
-	uv run coverage run -m pytest -q -n auto --durations=20 --junitxml=.minions/test-report.xml
+	uv run coverage run -m pytest -q -n auto --durations=20 --junitxml=.factory/local/test-report.xml
 	uv run coverage combine -q
 	uv run coverage xml -q
 	uv run diff-cover coverage.xml --compare-branch=$(DIFF_BASE) --fail-under=100

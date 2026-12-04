@@ -7,6 +7,7 @@ Why: 0134-run-layout design D1, D2 and D3; 0135-home-layout design D1 and D2.
 import hashlib
 import os
 import re
+from collections.abc import Sequence
 from pathlib import Path
 
 KEPT_ORIGINS = ".mf-ship-origin"
@@ -20,8 +21,15 @@ GRANTS = "grants"
 STATUS_LOG = "status_log.md"
 MODELS = "models.toml"
 FACTORY = ".factory"
+LOCAL = "local"
+TEST_REPORT = "test-report.xml"
 DEBT = "debt"
 CARD_SUFFIX = ".md"
+# Why: 0169-factory-local design D7.
+MOVE_SUBJECT = f"chore(factory): move the run state to {FACTORY}/{LOCAL}"
+# The upgrade card's id: `0000` is no change's number, `U` no security class.
+# Why: 0169-factory-local design D11.
+U1_ID = "0000·U1"
 # The old debt lock's paths, relative to a tree, as an old halt names them.
 # Why: 0167-factory-folder design D3 and D15.
 OLD_LOCKS = (".minions/debt.lock", ".minions/backlog.lock")
@@ -61,25 +69,58 @@ def primary_of(common: str | Path) -> Path:
     return Path(common).parent
 
 
+def run_parts(primary: Path) -> tuple[str, ...]:
+    """Return the run directory's parts; it reads the disk for `.factory/.gitignore`.
+
+    e.g. <primary> → (".factory", "local") where it stands, else (".minions",)
+    Why: 0169-factory-local design D2.
+    """
+    if os.path.lexists(primary / FACTORY / ".gitignore"):
+        return (FACTORY, LOCAL)
+    return (MINIONS,)
+
+
 def run_dir(primary: Path) -> Path:
     """Return the primary's run directory.
 
-    e.g. <primary> → <primary>/.minions
+    e.g. <primary> → <primary>/.minions, or <primary>/.factory/local once moved
     """
-    return primary / MINIONS
+    return primary.joinpath(*run_parts(primary))
+
+
+def run_primary(run: Path) -> Path:
+    """Return the primary of a run directory `run_dir` gave.
+
+    e.g. <p>/.factory/local → <p>; <p>/.minions → <p>
+    Why: 0169-factory-local design D3.
+    """
+    if run.name == LOCAL and run.parent.name == FACTORY:
+        return run.parent.parent
+    return run.parent
 
 
 def beneath(path: Path) -> tuple[Path, tuple[str, ...]]:
-    """Return the root and the parts to open `path` from, at its nearest `.minions`.
+    """Return the root and the parts to open `path` from, at its nearest run folder.
 
     e.g. <p>/.minions/runs → (<p>, (".minions", "runs")); <p>/tmp → (<p>/tmp, ())
-    Why: 0155-roots design D2.
+    Why: 0155-roots design D2; 0169-factory-local design D3.
     """
     parts = path.parts
     for at in reversed(range(len(parts))):
         if parts[at] == MINIONS:
             return Path(*parts[:at]), parts[at:]
+        if parts[at] == FACTORY and parts[at + 1 : at + 2] == (LOCAL,):
+            return Path(*parts[:at]), parts[at:]
     return path, ()
+
+
+def test_reports(tree: Path) -> tuple[Path, Path]:
+    """Return the gate's report in a checkout, the new name first, then the old.
+
+    e.g. <t> → (<t>/.factory/local/test-report.xml, <t>/.minions/test-report.xml)
+    Why: 0169-factory-local design D10.
+    """
+    return tree / FACTORY / LOCAL / TEST_REPORT, tree / MINIONS / TEST_REPORT
 
 
 def change_dir(primary: Path, change: str) -> Path:
@@ -184,6 +225,54 @@ def card_ident(name: str) -> str:
     e.g. "0162-S3.md" → "0162·S3"
     """
     return name.removesuffix(CARD_SUFFIX).replace("-", "·", 1)
+
+
+def u1_files(files: Sequence[str]) -> list[str]:
+    """Return the names the upgrade card lists: `.gitignore` last, an odd name left out.
+
+    A name with a control character or a backtick is left out of the card's text.
+    e.g. ["b.md", ".gitignore", "a.md", "x<newline>y"] → ["a.md", "b.md", ".gitignore"]
+    """
+    ignore = ".gitignore"
+    safe = [name for name in files if name.isprintable() and "`" not in name]
+    ordered = sorted(name for name in safe if name != ignore)
+    return ordered + [name for name in safe if name == ignore]
+
+
+def u1_card(files: Sequence[str]) -> str:
+    """Return the card of the tracked `files` that still name `MINIONS`.
+
+    The files are listed with `.gitignore` last, and `...` after them when a name was
+    left out by `u1_files`. Why: 0169-factory-local design D11.
+    """
+    ordered = u1_files(files)
+    listed = ", ".join(f"`{name}`" for name in ordered)
+    if len(ordered) < len(files):
+        listed += ", ..." if ordered else "..."
+    local = f"{FACTORY}/{LOCAL}"
+    skip = f"':!openspec/changes/archive' ':!CHANGELOG.md' ':!{debt_rel()}'"
+    return (
+        f"- **{U1_ID} — Tracked files still name {MINIONS},"
+        f" the folder before {local}**\n"
+        f"  - **Why it's a problem:** the run state moved to `{local}`, and each file"
+        f" below says a folder no checkout writes.\n"
+        f"  - **When you'd hit it:** a reader follows one of them to `{MINIONS}` and"
+        " finds nothing.\n"
+        f"  - **What it affects:** {listed}.\n"
+        f"  - **Evidence:** `git grep -l -F {MINIONS}` names each file · ran.\n"
+        "  - **Verdict:** confirmed.\n"
+        "  - **Priority:** low · conformance · maintainability — a name, no behaviour:"
+        " the fallback reads both folders.\n"
+        "  - **Round:** 0\n"
+        "  - **Fix:** rewrite each file through the new path, then take the"
+        f" `{MINIONS}/` line out of `.gitignore` once no checkout writes it"
+        " · size: a design change.\n"
+        "  - **Amend:** no\n"
+        "  - **Trigger:** the next version that opens one of them.\n"
+        f"  - **Still true?** `git grep -l -F {MINIONS} -- . {skip}`\n"
+        "  - **Related:** none.\n"
+        "  - **Status:** open\n"
+    )
 
 
 def debt_file(primary: Path) -> Path:
@@ -300,6 +389,14 @@ def released_dir(primary: Path) -> Path:
     Why: 0053-sandbox-patch design D2.
     """
     return kept_dir() / f"{digest(primary)}.released"
+
+
+def moved_file(primary: Path) -> Path:
+    """Return the record of the upgrade step's commit, beside the release ledger.
+
+    Why: 0169-factory-local design D7.
+    """
+    return kept_dir() / f"{digest(primary)}.moved"
 
 
 def default_file(primary: Path) -> Path:

@@ -325,6 +325,9 @@ SCRATCH_IDENTITY = (
 # A worker can write the common directory, and the conductor runs outside its sandbox.
 # These stop a directory's hooks only; `CONFIG_PLAIN` stops a `hook.*` key's.
 NO_HOOKS = ("-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null")
+# The upgrade step's git, as a release's: it signs nothing. Why: 0169 design D7.
+STEP_OPTIONS = ("-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false")
+ALLOWLIST = ".betterleaks.toml"
 # The same, for a worker's git: `make gate` is the one check in a run. It signs
 # nothing either: its sandbox cannot reach the signer. Why: 0137-cloud-session D3.
 HOOKS_OFF = (
@@ -547,7 +550,7 @@ def _findings(runs: Path, change: str, role: str) -> str | None:
 
     Why: 0138-findings design D9.
     """
-    file = mflib.layout.findings_file(runs.parent, change, role)
+    file = mflib.layout.findings_file(mflib.layout.run_primary(runs), change, role)
     try:
         return mflib.findings.read(file)
     except OSError:
@@ -921,7 +924,7 @@ def _log_text(runs: Path, change: str) -> str:
 
     A FIFO halts as a link does. Why: 0136-status-log design D5.
     """
-    log = mflib.layout.status_log(runs.parent, change)
+    log = mflib.layout.status_log(mflib.layout.run_primary(runs), change)
     try:
         return mflib.statefile.read(log)
     except (FileNotFoundError, NotADirectoryError):
@@ -929,7 +932,7 @@ def _log_text(runs: Path, change: str) -> str:
     except OSError as error:
         if error.errno not in (errno.ELOOP, errno.EINVAL):
             raise
-        name = log.relative_to(runs.parent)
+        name = log.relative_to(mflib.layout.run_primary(runs))
         raise Stop(1, f"conduct: halt — {name} is a link") from None
 
 
@@ -952,7 +955,7 @@ def _granted_run(runs: Path, change: str) -> bool:
 
 def _closed(runs: Path, tree: Path, change: str) -> bool:
     """Return whether `.minions/changes/<change>/build.done` names the tree's `HEAD`."""
-    if (done := mflib.marks.done_head(runs.parent, change)) is None:
+    if (done := mflib.marks.done_head(mflib.layout.run_primary(runs), change)) is None:
         return False
     named = _maybe(tree, "rev-parse", "-q", "--verify", f"{done}^{{commit}}")
     return (named or "").strip() == _git(tree, "rev-parse", "HEAD").strip()
@@ -1067,7 +1070,7 @@ def _build_halt(runs: Path, tree: Path, change: str) -> tuple[str, str] | None:
     """
     name = mflib.marks.BUILD_HALT
     try:
-        found = mflib.marks.build_halt(runs.parent, change)
+        found = mflib.marks.build_halt(mflib.layout.run_primary(runs), change)
     except mflib.marks.Broken as error:
         return name, str(error).removeprefix(f"{name} ")
     if found is None:
@@ -1094,7 +1097,7 @@ def _fresh_tmp(primary: Path) -> str | None:
     """
     if mflib.layout.run_dir(primary).is_symlink():
         return ".minions is a link: a person settles what it names"
-    fd = _folder_fd(primary, mflib.layout.MINIONS)
+    fd = _folder_fd(primary, *mflib.layout.run_parts(primary))
     try:
         try:
             mode = os.lstat("tmp", dir_fd=fd).st_mode
@@ -1373,12 +1376,12 @@ def _restamp(runs: Path, change: str, buried: str) -> int:
     e.g. "10:00:00 · round 2 · done — ok" → "round 2 · done — re-stamped by the run"
     Why: card 0109·S1; 0136-status-log design D7.
     """
-    primary = runs.parent
+    primary = mflib.layout.run_primary(runs)
     log = mflib.layout.status_log(primary, change)
     found = re.search(r"· (round \d+) · done\b", buried)
     event = f"{found[1] if found else 'round 1'} · done — re-stamped by the run"
     try:
-        parts = (mflib.layout.MINIONS, mflib.layout.CHANGES, change)
+        parts = (*mflib.layout.run_parts(primary), mflib.layout.CHANGES, change)
         fd = mflib.statefile.folder(primary, *parts)
     except OSError as error:
         print(f"stamp: cannot stamp — {log}: {error.strerror}")
@@ -1405,7 +1408,9 @@ def _judges(runs: Path, tree: Path, heads: list[str], tip: str) -> bool:
         if resolved is None:
             return False
         full.add(resolved.strip())
-    return mflib.judged.judged(run, full, tip, mflib.marks.record(runs.parent))
+    return mflib.judged.judged(
+        run, full, tip, mflib.marks.record(mflib.layout.run_primary(runs))
+    )
 
 
 def _unjudged(
@@ -1426,7 +1431,7 @@ def _unjudged(
     front = mflib.findings.frontmatter
     heads: list[str] = []
     for role in ROLES:
-        file = mflib.layout.findings_file(runs.parent, change, role)
+        file = mflib.layout.findings_file(mflib.layout.run_primary(runs), change, role)
         try:
             text = mflib.findings.read(file)
         except OSError as error:
@@ -2375,6 +2380,47 @@ def _no_release(default: str, name: str) -> Stop:
     )
 
 
+def _recorded(primary: Path, sha: str, moved: mflib.kept.Moved | None) -> bool:
+    """Return whether raw `sha` is the upgrade step's commit its record names.
+
+    Its one parent and the paths it changes must be the record's.
+    Why: 0169-factory-local design D7.
+    """
+    if moved is None or sha != moved.commit:
+        return False
+    parents = _history(primary, "rev-list", "--parents", "-n", "1", sha).split()[1:]
+    if parents != [moved.parent]:
+        return False
+    listed = _history(
+        primary, "diff-tree", "--no-commit-id", "--name-only", "-r", "-z", sha
+    )
+    return sorted(filter(None, listed.split("\0"))) == sorted(moved.paths)
+
+
+def _second_parents(primary: Path, commits: list[str]) -> set[str]:
+    """Return the second parent of each raw commit of `commits` that has one.
+
+    e.g. a release merge gives its release; the upgrade step's commit gives none.
+    """
+    if not commits:
+        return set()
+    listed = _history(primary, "rev-list", "--no-walk=unsorted", "--parents", *commits)
+    return {line.split()[2] for line in listed.splitlines() if len(line.split()) > 2}
+
+
+def _close_moved(primary: Path, base: str) -> None:
+    """Remove the step's record once raw `base`, origin's default, holds its commit.
+
+    Why: 0169-factory-local design D7.
+    """
+    moved = mflib.kept.moved(primary)
+    if moved is None:
+        return
+    held = _outside(primary, "cat-file", "-e", f"{moved.commit}^{{commit}}")
+    if held.returncode == 0 and _history_ancestor(primary, moved.commit, base):
+        mflib.kept.clear_moved(primary)
+
+
 def _foreign_commit(
     primary: Path,
     base: str,
@@ -2386,7 +2432,8 @@ def _foreign_commit(
 ) -> list[str]:
     """Return the `default` branch's first-parent release merges past raw `base`.
 
-    Why: 0053-sandbox-patch design D2.
+    The upgrade step's recorded commit is among them. Why: 0053-sandbox-patch
+    design D2; 0169-factory-local design D7.
     """
     base = _git(primary, "rev-parse", "--verify", base).strip()
     tip = tip or _git(primary, "rev-parse", f"refs/heads/{default}").strip()
@@ -2397,11 +2444,12 @@ def _foreign_commit(
         if not _history_ancestor(primary, head, base)
     }
     commits = _history(primary, "rev-list", "--first-parent", f"{base}..{tip}").split()
+    moved = mflib.kept.moved(primary) if commits else None
     for sha in commits:
         if not (
             _merges_a_release(primary, sha, tags)
             and _history(primary, "rev-parse", f"{sha}^2^") in heads
-        ):
+        ) and not _recorded(primary, sha, moved):
             raise _no_release(default, sha[:7])
     return commits
 
@@ -2420,7 +2468,7 @@ def _local_releases(
     """
     tags = _release_tags(primary)
     commits = _foreign_commit(primary, base, default, tags=tags, on_bad=on_bad)
-    released = {_history(primary, "rev-parse", f"{sha}^2") for sha in commits}
+    released = _second_parents(primary, commits)
     named = [tag for tag, (_, commit) in tags.items() if commit in released]
     return [default, *(named if push_tags else [])] if commits else []
 
@@ -2506,13 +2554,14 @@ def _unpushed(
     if first_read:
         _keep_base(primary, base)
         _close_releases(primary, base)
+        _close_moved(primary, base)
         if start:
             notes += [f"made {tag}" for tag in _make_tags(primary, base)]
     tip = _git(primary, "rev-parse", f"refs/heads/{default}").strip()
     tags = _release_tags(primary)
     commits = _foreign_commit(primary, base, default, tip, tags, on_bad=on_bad)
     found = [(f"refs/heads/{default}", tip)] if commits else []
-    released = {_history(primary, "rev-parse", f"{sha}^2") for sha in commits}
+    released = _second_parents(primary, commits)
     if not push_tags:
         return found
     for tag, (sha, commit) in tags.items():
@@ -2753,7 +2802,7 @@ def _models_data(runs: Path, change: str) -> dict[str, object]:
     Why: 0142-models design D2.
     """
     try:
-        return mflib.modelsfile.read(runs.parent, change)
+        return mflib.modelsfile.read(mflib.layout.run_primary(runs), change)
     except mflib.modelsfile.Broken as error:
         raise Stop(
             1, f"conduct: halt — changes/{change}/models.toml: {error}"
@@ -3433,7 +3482,7 @@ def sandboxed(
     root = primary or trees[0]
     minions = mflib.layout.run_dir(root)
     try:
-        os.close(_folder_fd(root, mflib.layout.MINIONS))
+        os.close(_folder_fd(root, *mflib.layout.run_parts(root)))
     except OSError as error:
         raise Stop(2, f"conduct: cannot run — run folder {minions}: {error}") from error
     tmp = _temp_folder("mf-sandbox-")
@@ -3525,19 +3574,40 @@ def _brief_refused(brief: Path, executor: str, remedy: str) -> str | None:
 
 
 def _run_dir(primary: Path) -> Path:
-    """Return the primary's `.minions`, stopping with 1 when it is a link or no folder.
+    """Return the run directory; stop with 1 at a part that is a link or no folder.
 
     A cutter is given it by name, and its parent is every other worker's to rename
-    in. Why: 0082-cut-station design D5.
+    in. Why: 0082-cut-station design D5; 0169-factory-local design D4.
     """
-    minions = mflib.layout.run_dir(primary)
-    try:
-        folder = stat.S_ISDIR(os.lstat(minions).st_mode)
-    except OSError:
-        folder = False
-    if not folder:
-        raise Stop(1, "conduct: halt — .minions is a link or no folder")
-    return minions
+    held = primary
+    shown: list[str] = []
+    for part in mflib.layout.run_parts(primary):
+        held = held / part
+        shown.append(part)
+        try:
+            folder = stat.S_ISDIR(os.lstat(held).st_mode)
+        except OSError:
+            folder = False
+        if not folder:
+            raise Stop(1, f"conduct: halt — {'/'.join(shown)} is a link or no folder")
+    return held
+
+
+def _runs_folder(primary: Path, command: str) -> None:
+    """Make `_state_parts`' runs folder part by part; stop with 2 at a link or a file.
+
+    Why: 0169-factory-local design D4, D5.
+    """
+    parts = (*_state_parts(primary), mflib.layout.RUNS)
+    for at in range(1, len(parts) + 1):
+        try:
+            os.close(_folder_fd(primary, *parts[:at]))
+        except OSError as error:
+            raise Stop(
+                2,
+                f"{command}: cannot run — {'/'.join(parts)}: {error.strerror}:"
+                f" a person settles what {'/'.join(parts[:at])} names",
+            ) from None
 
 
 def _unswapped(paths: list[Path]) -> None:
@@ -4457,7 +4527,7 @@ def preconditions(cwd: Path, executor: str) -> Path:
     if shutil.which(SCANNER) is None:
         raise Stop(2, f"run: cannot run — {SCANNER} is not on PATH")
     _unlinked(executor)
-    if _claim(mflib.layout.claim_file(primary)) == "live":
+    if _claim(_state_claim(primary)) == "live":
         raise Stop(2, "run: cannot run — a run is live: .minions/runs/active exists")
     return primary
 
@@ -4519,6 +4589,11 @@ class Run:
         self.codex_said: bool = False
         # Each queued cut that waits for room, with its reason.
         self.waiting: dict[str, str] = {}
+        # The upgrade step's start-line part and its origin read's notes.
+        # Why: 0169-factory-local design D6.
+        self.upgrade = ""
+        self.upgrade_notes: list[str] = []
+        _runs_folder(primary, "run")
         self.log = mflib.runlog.RunLog(self.runs, time.strftime(STAMP))
         self.halts: list[tuple[str, str]] = []
         self.blocked: list[str] = []
@@ -5024,11 +5099,12 @@ class Run:
         named = f" · {phase}" if phase else ""
         spawned = f"{station}{named} · model {model or 'default'}{shown}{other}"
         self.log.event(who, "spawn", f"{spawned}{_load_tail()}")
+        state = mflib.layout.run_parts(self.primary)
         if who == "run":
-            parts = (mflib.layout.MINIONS, mflib.layout.RUNS, self.log.stamp)
+            parts = (*state, mflib.layout.RUNS, self.log.stamp)
             out, sink = _free_log(self.primary, parts, f"run_{station}")
         else:
-            parts = (mflib.layout.MINIONS, mflib.layout.CHANGES, who, "logs")
+            parts = (*state, mflib.layout.CHANGES, who, "logs")
             name = f"{self.log.stamp}-{station}"
             out, sink = _free_log(self.primary, parts, name)
         with self.guard:
@@ -6365,7 +6441,7 @@ class Run:
         with _queue_lock(primary):
             mflib.queue.write_brief(primary, change, entry["brief"])
             # The entry goes last, so a reservation that cannot go keeps it to halt.
-            cuts = (mflib.layout.MINIONS, mflib.layout.CUTS)
+            cuts = (*mflib.layout.run_parts(primary), mflib.layout.CUTS)
             _remove_in(primary, *cuts, name=change)
             mflib.queue.remove(primary, change)
         sha = _git(primary, "rev-parse", "--short=7", change).strip()
@@ -7148,7 +7224,8 @@ class Run:
             for old, new in files:
                 where, _, name = new.rpartition("/")
                 held = (mflib.layout.CHANGES, change, *([where] if where else []))
-                fd = _folder_fd(self.primary, mflib.layout.MINIONS, *held)
+                state = mflib.layout.run_parts(self.primary)
+                fd = _folder_fd(self.primary, *state, *held)
                 try:
                     if old.is_dir():
                         os.rename(old, name, dst_dir_fd=fd)
@@ -7201,9 +7278,11 @@ class Run:
         self.log.event(
             "run",
             "start",
-            f"executor {self.executor} · permissions: sandbox{worker}"
+            f"executor {self.executor} · permissions: sandbox{worker}{self.upgrade}"
             f" · versions {names}{grants}{down}{release}{awake}",
         )
+        for note in self.upgrade_notes:
+            self.log.event("run", "sync", note)
         for event in held:
             self.log.event(*event)
         if self.halts:
@@ -7328,6 +7407,638 @@ class Run:
         return 0
 
 
+class Skipped(Exception):
+    """Say the upgrade step skips; the message is its why."""
+
+
+class PutBack(Stop):
+    """Refuse the run: the step's branch could not be put back after a failed move."""
+
+
+def _local_rel() -> str:
+    """Return the moved run directory relative to the primary.
+
+    e.g. → ".factory/local"
+    """
+    return f"{mflib.layout.FACTORY}/{mflib.layout.LOCAL}"
+
+
+def _ignore_rel() -> str:
+    """Return the factory ignore file relative to the primary: the pick reads it."""
+    return f"{mflib.layout.FACTORY}/.gitignore"
+
+
+def _ignores_local(text: str | None) -> bool:
+    """Return whether the ignore file's `text` has the `/local/` line; None has not."""
+    return text is not None and f"/{mflib.layout.LOCAL}/" in text.splitlines()
+
+
+def _ignore_on_disk(primary: Path) -> str | None:
+    """Return the ignore file's text on disk, None when it is unreadable or gone."""
+    try:
+        return (primary / _ignore_rel()).read_text()
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
+def _is_folder(path: Path) -> bool:
+    """Return whether a folder stands at `path`, no link followed."""
+    try:
+        return stat.S_ISDIR(os.lstat(path).st_mode)
+    except OSError:
+        return False
+
+
+def _in_the_way(primary: Path) -> str | None:
+    """Return the first name in the way of the move, relative to the primary, or None.
+
+    The gate's report alone, as a file, is in no way. e.g. `.factory/local/runs` made
+    → ".factory/local/runs". Why: 0169-factory-local design D5, D6.
+    """
+    factory = primary / mflib.layout.FACTORY
+    local = factory / mflib.layout.LOCAL
+    if not os.path.lexists(factory):
+        return None
+    if not _is_folder(factory):
+        return mflib.layout.FACTORY
+    if not os.path.lexists(local):
+        return None
+    if not _is_folder(local):
+        return _local_rel()
+    try:
+        held = sorted(os.listdir(local))
+        gate = mflib.layout.TEST_REPORT
+        report = held == [gate] and stat.S_ISREG(os.lstat(local / gate).st_mode)
+    except OSError:
+        return _local_rel()
+    return f"{_local_rel()}/{held[0]}" if held and not report else None
+
+
+def _move_wanted(primary: Path) -> bool:
+    """Return whether the run state is to move: a folder at `.minions`, none in its way.
+
+    Why: 0169-factory-local design D5.
+    """
+    return _is_folder(primary / mflib.layout.MINIONS) and _in_the_way(primary) is None
+
+
+def _state_parts(primary: Path) -> tuple[str, ...]:
+    """Return the parts of the folder that holds the run state now.
+
+    e.g. → (".minions",) while the move is wanted, else `run_parts`
+    Why: 0169-factory-local design D5.
+    """
+    if _move_wanted(primary):
+        return (mflib.layout.MINIONS,)
+    return mflib.layout.run_parts(primary)
+
+
+def _state_claim(primary: Path) -> Path:
+    """Return the run's claim in the folder that holds the run state now."""
+    return primary.joinpath(*_state_parts(primary), mflib.layout.RUNS, "active")
+
+
+def _upgrade_skip(primary: Path) -> str | None:
+    """Return why the step skips by checks 4 to 8, in order, or None.
+
+    Check 7 reads `HEAD` against the kept base, which a run's read keeps as origin's
+    tip. Why: 0169-factory-local design D6.
+    """
+    if why := _tree_skip(primary):
+        return why
+    if _has_origin(primary):
+        if (tip := _offline_base(primary)) is None:
+            return "cannot read origin, and no offline base"
+        if why := _tip_skip(primary, tip):
+            return why
+    return _set_skip(primary)
+
+
+def _set_skip(primary: Path, rev: str = "HEAD") -> str | None:
+    """Return why the commit's set on `rev` cannot be built, check 8, or None."""
+    try:
+        _upgrade_set(primary, rev)
+    except Skipped as skipped:
+        return str(skipped)
+    return None
+
+
+def _tree_skip(primary: Path) -> str | None:
+    """Return why the step skips by checks 4 to 6, in order, or None."""
+    if versions := open_versions(primary):
+        return f"a version open: {' '.join(version.change for version in versions)}"
+    tracked = _git(primary, "ls-files", "-z", "--", mflib.layout.MINIONS).split("\0")
+    if tracked[0]:
+        return f"{tracked[0]} is tracked"
+    if _git(primary, "status", "--porcelain").strip():
+        return "the tree is not clean"
+    default = default_branch(primary)
+    if (branch := _git(primary, "branch", "--show-current").strip()) != default:
+        return f"HEAD is on {branch or 'no branch'}, not {default}"
+    return None
+
+
+def _tip_skip(primary: Path, tip: str) -> str | None:
+    """Return why `HEAD` is away from origin's `tip`, check 7, or None at it."""
+    default = default_branch(primary)
+    head = _git(primary, "rev-parse", "HEAD").strip()
+    if head == tip:
+        return None
+    if _ancestor(primary, head, tip):
+        return f"{default} is behind origin's {tip[:7]}"
+    if _ancestor(primary, tip, head):
+        return f"{default} is past origin's {tip[:7]}"
+    return f"{default} and origin's {tip[:7]} have diverged"
+
+
+def _git_input(cwd: Path, text: str, *args: str) -> str:
+    """Return a git command's stdout, `text` its stdin; a failure stops with exit 2."""
+    try:
+        done = subprocess.run(
+            ["git", *NO_HOOKS, *args],
+            cwd=cwd,
+            input=text,
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=GIT_TIMEOUT,
+        )
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise Stop(2, f"conduct: cannot run — git {args[0]}: {error}") from None
+    if done.returncode != 0:
+        raise Stop(2, f"conduct: cannot run — git {args[0]} failed: {_why(done)}")
+    return done.stdout
+
+
+def _literal(folder: str) -> str:
+    r"""Return the allowlist's literal for a run folder.
+
+    e.g. ".minions" → '''(?:^|/)\.minions/'''
+    """
+    return f"'''(?:^|/){re.escape(folder)}/'''"
+
+
+def _allowlist(primary: Path, rev: str) -> str | None:
+    """Return the allowlist's new text on `rev`, or None when it needs no edit.
+
+    Each old literal gains the new one beside it; a file that spells the old folder
+    another way, or breaks as TOML after the edit, is `Skipped`. Why: design D6, D7.
+    """
+    if (text := _show(primary, rev, ALLOWLIST)) is None:
+        return None
+    old, new = _literal(mflib.layout.MINIONS), _literal(_local_rel())
+    if "�" in text:
+        raise Skipped(f"{ALLOWLIST} is not UTF-8")
+    if re.search(r"(?i)(?:\.|\[\.\])minions", text.replace(old, "")):
+        raise Skipped(
+            f"{ALLOWLIST} names {mflib.layout.MINIONS} in a form the step skips"
+        )
+    if old not in text or new in text:
+        return None
+    edited = text.replace(old, f"{old}, {new}")
+    try:
+        tomllib.loads(edited)
+    except tomllib.TOMLDecodeError:
+        raise Skipped(f"{ALLOWLIST} holds {old} where no list takes {new}") from None
+    return edited
+
+
+def _card_skip(primary: Path, rev: str) -> frozenset[str]:
+    """Return the ids the old debt file must not bring back, as the release builds them.
+
+    They are the ids `rev`'s history added or deleted under the debt folder, and those
+    the changes' records name as taken out. Why: 0169-factory-local design D7.
+    """
+    rel = f"{mflib.layout.debt_rel()}/"
+    named = mflib.debtfile.named
+    log = ("log", "--format=", "--name-only", "-z")
+    added = named(_git(primary, *log, "--diff-filter=A", rev, "--", rel))
+    deleted = named(_git(primary, *log, "--diff-filter=D", rev, "--", rel))
+    now = named(_git(primary, "ls-tree", "-r", "-z", "--name-only", rev, "--", rel))
+    taken = mflib.marks.taken_out(mflib.marks.record(primary), set())
+    return mflib.debtfile.skip_set(added, deleted - now, taken) | now
+
+
+def _old_card_files(primary: Path, skip: frozenset[str]) -> dict[str, str]:
+    """Return the text of each card file the old debt file adds, by path.
+
+    An id in `skip` adds none. An unreadable file, or an id whose file name `CARD_NAME`
+    does not match whole, is `Skipped`. Why: 0169-factory-local design D6 check 8, D7.
+    """
+    try:
+        old = mflib.debtfile.old_cards(primary)
+    except mflib.debtfile.Unreadable as unread:
+        raise Skipped(f"debt: {unread.reason}") from None
+    for ident in old:
+        if not mflib.debtfile.CARD_NAME.fullmatch(mflib.layout.card_name(ident)):
+            raise Skipped(f"the old debt file's id {ident} names no card file")
+    return {_card_path(ident): text for ident, text in old.items() if ident not in skip}
+
+
+def _card_path(ident: str) -> str:
+    """Return the card `ident`'s file path relative to the primary."""
+    return f"{mflib.layout.debt_rel()}/{mflib.layout.card_name(ident)}"
+
+
+def _naming(primary: Path, rev: str) -> list[str]:
+    """Return the tracked files on `rev` that name `.minions`, outside the archive.
+
+    The changelog and the debt folder are outside it too. Why: 0169-factory-local D11.
+    """
+    out = _maybe(
+        primary,
+        *("grep", "-l", "-z", "-F", mflib.layout.MINIONS, rev, "--", "."),
+        *(":!openspec/changes/archive", ":!CHANGELOG.md"),
+        f":!{mflib.layout.debt_rel()}",
+    )
+    names = (name.removeprefix(f"{rev}:") for name in (out or "").split("\0"))
+    return [name for name in names if name]
+
+
+def _upgrade_set(primary: Path, rev: str = "HEAD") -> dict[str, str]:
+    """Return the text of each path the step's commit on `rev` writes, by path.
+
+    In order: the ignore file, the allowlist, each old card's file, the upgrade card.
+    Check 8 is `Skipped`. Why: 0169-factory-local design D6, D7 and D11.
+    """
+    written: dict[str, str] = {}
+    line = f"/{mflib.layout.LOCAL}/\n"
+    held = _show(primary, rev, _ignore_rel())
+    if held is None:
+        written[_ignore_rel()] = line
+    elif not _ignores_local(held):
+        written[_ignore_rel()] = (
+            held + ("" if held.endswith("\n") or not held else "\n") + line
+        )
+    if (allowlist := _allowlist(primary, rev)) is not None:
+        written[ALLOWLIST] = allowlist
+    skip = _card_skip(primary, rev)
+    written |= _old_card_files(primary, skip)
+    if mflib.layout.U1_ID not in skip and (files := _naming(primary, rev)):
+        written[_card_path(mflib.layout.U1_ID)] = mflib.layout.u1_card(files)
+    return written
+
+
+def _upgrade_commit(primary: Path) -> str | None:
+    """Return the step's commit, built off the branch, scanned and recorded, or None.
+
+    None for a set with no path; a scan finding is a `Stop`, and nothing is recorded.
+    Why: 0169-factory-local design D7.
+    """
+    written = _upgrade_set(primary)
+    if not written:
+        return None
+    if not mflib.kept.moved_fits(sorted(written)):
+        raise Skipped("the step's record would pass the bound it is read under")
+    head = _git(primary, "rev-parse", "HEAD").strip()
+    with _scratch() as scratch:
+        env = {**os.environ, "GIT_INDEX_FILE": str(Path(scratch) / "index")}
+        index = functools.partial(_run, primary, env=env)
+        steps = [index("read-tree", head)]
+        for path, text in written.items():
+            blob = _git_input(
+                primary, text, "hash-object", "-w", "--no-filters", "--stdin"
+            )
+            info = f"100644,{blob.strip()},{path}"
+            steps.append(index("update-index", "--add", "--cacheinfo", info))
+        steps.append(tree := index("write-tree"))
+        if failed := next((done for done in steps if done.returncode != 0), None):
+            raise Stop(2, f"conduct: cannot run — the step's index: {_why(failed)}")
+    sha = _git(
+        primary,
+        *STEP_OPTIONS,
+        *("commit-tree", tree.stdout.strip(), "-p", head),
+        *("-m", mflib.layout.MOVE_SUBJECT),
+    ).strip()
+    _scan(primary, head, sha)
+    mflib.kept.keep_moved(primary, sha, head, sorted(written))
+    return sha
+
+
+def _take_out_report(primary: Path) -> None:
+    """Remove a `.factory/local` that holds the gate's report alone, or nothing."""
+    local = primary / mflib.layout.FACTORY / mflib.layout.LOCAL
+    if _is_folder(local):
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(local / mflib.layout.TEST_REPORT)
+        os.rmdir(local)
+
+
+def _rename_state(primary: Path) -> None:
+    """Move `.minions` to `.factory/local` in one call, through descriptors on no link.
+
+    Why: 0169-factory-local design D8.
+    """
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    root = os.open(primary, flags)
+    try:
+        factory = os.open(mflib.layout.FACTORY, flags, dir_fd=root)
+        try:
+            os.rename(
+                mflib.layout.MINIONS,
+                mflib.layout.LOCAL,
+                src_dir_fd=root,
+                dst_dir_fd=factory,
+            )
+        finally:
+            os.close(factory)
+    finally:
+        os.close(root)
+
+
+def _repair(primary: Path) -> list[str]:
+    """Return a line when `git worktree repair` of the replays failed, else none."""
+    replay = primary / mflib.layout.FACTORY / mflib.layout.LOCAL / "replay"
+    folders = (
+        sorted(str(path) for path in replay.iterdir()) if _is_folder(replay) else []
+    )
+    if not folders:
+        return []
+    done = _run(primary, "worktree", "repair", *folders)
+    return [] if done.returncode == 0 else [f"worktree repair failed: {_why(done)}"]
+
+
+def _upgrade_move(primary: Path, sha: str | None) -> list[str]:
+    """Fast-forward to `sha`, move the folder, repair the replays; return the lines.
+
+    No `sha` moves the folder alone. A failed move puts the branch back and is
+    `Skipped`; a failed put-back stops with 2. Why: 0169-factory-local design D8.
+    """
+    old, new = mflib.layout.MINIONS, _local_rel()
+    try:
+        _take_out_report(primary)
+    except OSError as error:
+        raise Skipped(f"{new} cannot be taken out: {error.strerror}") from None
+    parent = ""
+    if sha is not None:
+        parent = _git(primary, "rev-parse", "HEAD").strip()
+        merged = _run(
+            primary,
+            *STEP_OPTIONS,
+            "merge",
+            "-q",
+            "--ff-only",
+            "--no-overwrite-ignore",
+            sha,
+        )
+        if merged.returncode != 0:
+            raise Skipped(f"the fast-forward failed: {_why(merged)}")
+    try:
+        _rename_state(primary)
+    except OSError as error:
+        why = f"the rename failed: {(error.strerror or str(error)).lower()}"
+        if sha is None:
+            raise Skipped(why) from None
+        back = _run(primary, *STEP_OPTIONS, "reset", "-q", "--keep", parent)
+        if back.returncode != 0:
+            raise PutBack(
+                2,
+                f"run: cannot run — the upgrade's commit {sha[:7]} stands and {old} did"
+                f" not move to {new}: {_why(back)}; a person resets the branch to"
+                f" {parent[:7]}",
+            ) from None
+        raise Skipped(why) from None
+    return _repair(primary)
+
+
+def _move_alone(primary: Path) -> list[str]:
+    """Move the folder where the ignore file stands; a failure is a `PutBack` of 2.
+
+    The pick already names `.factory/local`, so a skip would leave the run's state in
+    `.minions` and its claim beside it. Why: 0169-factory-local design D6.
+    """
+    try:
+        return _upgrade_move(primary, None)
+    except (Skipped, OSError) as error:
+        raise PutBack(
+            2,
+            f"run: cannot run — {mflib.layout.MINIONS} did not move to {_local_rel()}"
+            f" and the pick names it: {_skip_why(error)}",
+        ) from None
+
+
+def _upgrade_origin(primary: Path, notes: list[str]) -> None:
+    """Read origin as a run's start reads it, its notes into `notes`; check 2.
+
+    An unreachable origin reads the kept base, and none is `Skipped`; no origin goes on.
+    Why: 0169-factory-local design D6.
+    """
+    if not _has_origin(primary):
+        return
+    try:
+        _unpushed(
+            primary, first_read=True, push_tags=_pushes_tags(), start=True, notes=notes
+        )
+    except Unreachable as down:
+        if _offline_base(primary) is None:
+            raise Skipped(f"cannot read origin, and no offline base: {down}") from None
+
+
+def _upgrade(primary: Path, notes: list[str]) -> str:
+    """Run the upgrade step; return the start line's part, "" with nothing to move.
+
+    Each check skips, naming why, and the run goes on with `.minions`.
+    Why: 0169-factory-local design D6, D7 and D8.
+    """
+    old, new = mflib.layout.MINIONS, _local_rel()
+    renamed = f" · upgrade renamed {old} to {new}"
+    if not _is_folder(primary / old):
+        return ""
+    try:
+        if _move_wanted(primary) and _ignores_local(_ignore_on_disk(primary)):
+            notes += _move_alone(primary)
+            return renamed
+        _refuse_config_commands(primary)
+        _upgrade_origin(primary, notes)
+        if (entry := _in_the_way(primary)) is not None:
+            raise Skipped(f"{entry} stands")
+        if _ignores_local(_ignore_on_disk(primary)):
+            notes += _move_alone(primary)
+            return renamed
+        if why := _upgrade_skip(primary):
+            raise Skipped(why)
+        if (sha := _upgrade_commit(primary)) is None:
+            return ""
+        notes += _upgrade_move(primary, sha)
+    except PutBack:
+        raise
+    except (Skipped, Stop, OSError) as error:
+        return f" · upgrade skipped — {_skip_why(error)}"
+    return f" · upgrade moved {old} to {new} at {sha[:7]}"
+
+
+def _skip_why(error: Exception) -> str:
+    """Return a skip's why on one line: a `Stop`'s text after `conduct: halt — `.
+
+    Its reasons are joined by `, `, never ` · `. Why: 0169-factory-local design D6.
+    """
+    text = str(error).removeprefix("conduct: halt — ")
+    return ", ".join(text.splitlines()).replace(" · ", ", ")
+
+
+def _dry_tip(primary: Path) -> str | None:
+    """Return origin's default tip by a plain `ls-remote`, the kept base when unread.
+
+    No origin gives None; no tip and no kept base is `Skipped`.
+    """
+    if not _has_origin(primary):
+        return None
+    default = default_branch(primary)
+    if url := _read_url(primary, first_read=True):
+        ref = f"refs/heads/{default}"
+        done = _remote(primary, "ls-remote", "--", url, ref)
+        if done.returncode == 0:
+            listed = done.stdout.splitlines()
+            for sha, _, name in (line.partition("\t") for line in listed):
+                if name == ref:
+                    return sha
+            raise Skipped(f"origin has no {default}: a person pushes it first")
+    if (base := _offline_base(primary)) is None:
+        raise Skipped("cannot read origin, and no offline base")
+    return base
+
+
+def _replay_lines(primary: Path) -> list[str]:
+    """Return a line for each replay folder `git worktree repair` would read."""
+    replay = primary / mflib.layout.MINIONS / "replay"
+    names = sorted(os.listdir(replay)) if _is_folder(replay) else []
+    return [f"upgrade: repair {_local_rel()}/replay/{name}" for name in names]
+
+
+def _path_lines(path: str, held: str | None, text: str) -> list[str]:
+    """Return the dry run's lines for one path of the set: its state and its text.
+
+    `held` is the path's text at the rev, None for a new path. The allowlist shows each
+    line before and after, a card file its id, the rest their text.
+    """
+    lines = [f"upgrade: {path} {'new' if held is None else 'edited'}"]
+    if held is not None and text.startswith(held) and text != held:
+        lines += [
+            f"upgrade: {path} adds {add.strip()}"
+            for add in text[len(held) :].splitlines()
+        ]
+    elif held is not None:
+        pairs = zip(held.splitlines(), text.splitlines(), strict=True)
+        for was, now in (pair for pair in pairs if pair[0] != pair[1]):
+            lines.append(f"upgrade: {path} before {was.strip()}")
+            lines.append(f"upgrade: {path} after {now.strip()}")
+    elif path.startswith(f"{mflib.layout.debt_rel()}/"):
+        card = mflib.layout.card_ident(Path(path).name)
+        lines.append(f"upgrade: {path} holds the card {card}")
+    else:
+        lines.append(f"upgrade: {path} holds {text.strip()}")
+    return lines
+
+
+def _dry_lines(primary: Path) -> list[str]:
+    """Return the lines of a move the step would make; a skip is `Skipped` or a `Stop`.
+
+    Why: 0169-factory-local design D9.
+    """
+    _refuse_config_commands(primary)
+    tip = _dry_tip(primary)
+    if (entry := _in_the_way(primary)) is not None:
+        raise Skipped(f"{entry} stands")
+    head = _git(primary, "rev-parse", "HEAD").strip()
+    lines: list[str] = []
+    rev = "HEAD"
+    checked = tip
+    if tip is not None and tip != head:
+        if _maybe(primary, "cat-file", "-e", f"{tip}^{{commit}}") is None:
+            lines.append(f"upgrade: a fetch and a fast-forward to {tip[:7]} come first")
+            checked = None
+        elif _ancestor(primary, head, tip):
+            lines.append(f"upgrade: a fast-forward to origin's {tip[:7]} comes first")
+            rev, checked = tip, None
+    if _ignores_local(_show(primary, rev, _ignore_rel())):
+        return lines + _replay_lines(primary)
+    if why := _tree_skip(primary) or (checked and _tip_skip(primary, checked)):
+        raise Skipped(why)
+    written = _upgrade_set(primary, rev)
+    if not mflib.kept.moved_fits(sorted(written)):
+        raise Skipped("the step's record would pass the bound it is read under")
+    for path, text in written.items():
+        lines += _path_lines(path, _show(primary, rev, path), text)
+        if path == _card_path(mflib.layout.U1_ID):
+            named = mflib.layout.u1_files(_naming(primary, rev))
+            lines += [f"upgrade: {path} lists {name}" for name in named]
+    lines += _replay_lines(primary)
+    pushes = (_kept_origin(primary) or _urls(primary))[1]
+    if pushes:
+        carried = f"to {', '.join(pushes)} {default_branch(primary)}"
+        lines.append(f"push: the run's start push carries it {carried}")
+    else:
+        lines.append("push: no origin — the commit stays here")
+    return lines
+
+
+def _upgrade_dry(primary: Path) -> int:
+    """Print what the step would do; exit 0 for a move, 1 for a skip.
+
+    A `Stop` of 2, a failed git call, passes out. It takes no claim, no lock.
+    Why: 0169-factory-local design D9.
+    """
+    old, new = mflib.layout.MINIONS, _local_rel()
+    try:
+        if _move_wanted(primary) and _ignores_local(_ignore_on_disk(primary)):
+            lines = _replay_lines(primary)
+        else:
+            lines = _dry_lines(primary)
+    except (Skipped, Stop, OSError) as error:
+        if isinstance(error, Stop) and error.code == 2:
+            raise
+        print(f"upgrade: would skip — {_skip_why(error)}")
+        return 1
+    print(f"upgrade: would move {old} to {new}")
+    for line in lines:
+        print(line)
+    return 0
+
+
+def upgrade(cwd: Path, dry_run: bool) -> int:
+    """Run the upgrade step once from the primary, under the claim and the queue's lock.
+
+    `dry_run` prints what it would do instead. Why: 0169-factory-local design D9.
+    """
+    primary = primary_of(cwd)
+    top = _maybe(cwd, "rev-parse", "--show-toplevel")
+    if top is None or Path(top.strip()).resolve() != primary:
+        raise Stop(2, "upgrade: cannot run — the cwd is not the primary checkout")
+    if not _is_folder(primary / mflib.layout.MINIONS):
+        print(f"upgrade: nothing to move — no folder at {mflib.layout.MINIONS}")
+        return 0
+    if dry_run:
+        return _upgrade_dry(primary)
+    if not (started := mflib.platform.process(os.getpid(), "lstart")):
+        raise Stop(2, "upgrade: cannot run — ps cannot read this run's start time")
+    _runs_folder(primary, "upgrade")
+    active = _state_claim(primary)
+    named = active.relative_to(primary).as_posix()
+    if _claim(active) == "stale":
+        _clear(active)
+    try:
+        mflib.claim.take(active)
+    except FileExistsError:
+        raise Stop(2, f"upgrade: cannot run — a run is live: {named} exists") from None
+    except OSError as error:
+        raise Stop(2, f"upgrade: cannot run — {named}: {error.strerror}") from None
+    notes: list[str] = []
+    try:
+        mflib.claim.mark(active, started, os.getpid())
+        try:
+            with _queue_lock(primary):
+                part = _upgrade(primary, notes)
+        finally:
+            active = _state_claim(primary)
+    finally:
+        mflib.claim.remove(active)
+    for note in notes:
+        print(f"upgrade: {note}")
+    said = part.removeprefix(" · upgrade ") or "nothing to move"
+    print(f"upgrade: {said}")
+    return 1 if said.startswith("skipped") else 0
+
+
 def run(cwd: Path, executor: str, detach: bool) -> int:
     """Start the loop, claimed by `.minions/runs/active`; detached, return at once.
 
@@ -7341,15 +8052,9 @@ def run(cwd: Path, executor: str, detach: bool) -> int:
         tags = _pushes_tags()
         if not (started := mflib.platform.process(os.getpid(), "lstart")):
             raise Stop(2, "run: cannot run — ps cannot read this run's start time")
-        try:
-            os.close(_folder_fd(primary, mflib.layout.MINIONS, mflib.layout.RUNS))
-        except OSError as error:
-            raise Stop(
-                2,
-                f"run: cannot run — .minions/runs: {error.strerror}:"
-                " a person settles what .minions names",
-            ) from None
-        active = mflib.layout.claim_file(primary)
+        moving = _is_folder(primary / mflib.layout.MINIONS)
+        _runs_folder(primary, "run")
+        active = _state_claim(primary)
         if _claim(active) == "stale":
             _clear(active)
     except (Stop, mflib.kept.Broken):
@@ -7371,10 +8076,21 @@ def run(cwd: Path, executor: str, detach: bool) -> int:
             2, f"run: cannot run — .minions/runs/active: {error.strerror}"
         ) from None
     seen: set[str] | None = None
+    notes: list[str] = []
+    part = ""
     try:
         mflib.claim.mark(active, started, os.getpid())
+        if moving:
+            # why: the step moves the claim; `_close` closes the moved one. 0169 D5.
+            try:
+                with _queue_lock(primary):
+                    part = _upgrade(primary, notes)
+            finally:
+                active = _state_claim(primary)
         _record_repo(primary)
         conductor = Run(primary, executor)
+        conductor.upgrade = part
+        conductor.upgrade_notes = notes
         conductor.cap = cap
         conductor.tags = tags
         try:
@@ -7413,7 +8129,7 @@ def run(cwd: Path, executor: str, detach: bool) -> int:
 
 def _detach(primary: Path, executor: str) -> subprocess.Popen[bytes]:
     """Start a run in a new session, its output in `.minions/runs/detached.log`."""
-    with (mflib.layout.runs_dir(primary) / "detached.log").open("a") as sink:
+    with _detached_log(primary).open("a") as sink:
         return subprocess.Popen(
             [sys.executable, str(Path(__file__).resolve()), "run"]
             + ["--executor", executor],
@@ -7425,21 +8141,26 @@ def _detach(primary: Path, executor: str) -> subprocess.Popen[bytes]:
         )
 
 
+def _detached_log(primary: Path) -> Path:
+    """Return the detached run's log in the folder that holds the run state now."""
+    return primary.joinpath(*_state_parts(primary), mflib.layout.RUNS, "detached.log")
+
+
 def _start_run(primary: Path, executor: str) -> int:
     """Detach a run and wait until it holds its claim or has ended; return its pid.
 
     Why: 0082-cut-station
     design D2.
     """
-    runs = mflib.layout.runs_dir(primary)
-    runs.mkdir(parents=True, exist_ok=True)
-    log = runs / "detached.log"
+    log = _detached_log(primary)
+    log.parent.mkdir(parents=True, exist_ok=True)
     size = log.stat().st_size if log.is_file() else 0
     child = _detach(primary, executor)
     deadline = time.monotonic() + CLAIM_SECONDS
-    while _claim(mflib.layout.claim_file(primary)) != "live":
+    while _claim(_state_claim(primary)) != "live":
         if child.poll() is not None or time.monotonic() >= deadline:
-            with log.open("rb") as file:
+            # why: the child's step may have moved the folder. 0169 design D5.
+            with _detached_log(primary).open("rb") as file:
                 file.seek(size)
                 lines = file.read().decode(errors="replace").splitlines()
             if any(line.startswith(("run: done", "run: halt")) for line in lines):
@@ -7837,7 +8558,7 @@ def _scratch_folder(primary: Path, command: str) -> Path:
     """Return a fresh folder in the primary's `.minions/tmp`; a link stops with 2."""
     scratch = mflib.layout.run_dir(primary) / "tmp"
     try:
-        os.close(_folder_fd(primary, mflib.layout.MINIONS, "tmp"))
+        os.close(_folder_fd(primary, *mflib.layout.run_parts(primary), "tmp"))
         return Path(tempfile.mkdtemp(dir=scratch))
     except OSError as error:
         raise Stop(
@@ -7922,7 +8643,7 @@ def _fetch_npm(primary: Path, rows: list[list[str]], command: str) -> list[str]:
         raise Stop(2, f"{command}: cannot run — npm is not on PATH")
     try:
         cache = mflib.layout.run_dir(primary) / "npm-cache"
-        os.close(_folder_fd(primary, mflib.layout.MINIONS, "npm-cache"))
+        os.close(_folder_fd(primary, *mflib.layout.run_parts(primary), "npm-cache"))
     except OSError as error:
         raise Stop(2, f"{command}: cannot run — npm cache {cache}: {error}") from error
     sources = [
@@ -8076,7 +8797,8 @@ def _queue_stops(
         yield
     except mflib.queue.Unwritten as error:
         if reserved is not None:
-            _remove_in(primary, mflib.layout.MINIONS, mflib.layout.CUTS, name=reserved)
+            cuts = (*mflib.layout.run_parts(primary), mflib.layout.CUTS)
+            _remove_in(primary, *cuts, name=reserved)
         raise Stop(
             2,
             f"{command}: cannot run — {error.filename} cannot be written:"
@@ -8165,7 +8887,8 @@ def cut(
             mflib.modelsfile.write(primary, change, models)
         except mflib.statefile.WriteFailed as error:
             raise _unwritten(change, error) from None
-        fd = _folder_fd(primary, mflib.layout.MINIONS, mflib.layout.CUTS)
+        cuts = (*mflib.layout.run_parts(primary), mflib.layout.CUTS)
+        fd = _folder_fd(primary, *cuts)
         try:
             flags = os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW
             os.close(os.open(change, flags, 0o644, dir_fd=fd))
@@ -8319,7 +9042,7 @@ def grant(cwd: Path, change: str, executor: str) -> int:
             )
         if not live:
             preconditions(cwd, executor)
-        parts = (mflib.layout.MINIONS, mflib.layout.GRANTS)
+        parts = (*mflib.layout.run_parts(primary), mflib.layout.GRANTS)
         try:
             fd = _folder_fd(primary, *parts)
         except OSError as error:
@@ -9183,6 +9906,10 @@ def main(argv_: list[str] | None = None) -> int:
         "anchor", help="a person seeds the first offline base"
     )
     anchoring.add_argument("--yes", metavar="sha")
+    upgrading = commands.add_parser(
+        "upgrade", help="move the run state once, or print the move with --dry-run"
+    )
+    upgrading.add_argument("--dry-run", action="store_true")
     boxing = commands.add_parser(
         "sandboxed", help="run a command under the OS sandbox, over the version's trees"
     )
@@ -9231,6 +9958,8 @@ def main(argv_: list[str] | None = None) -> int:
             print(approve_gate(cwd, args.change_id, args.yes))
         elif args.command == "anchor":
             print(anchor(cwd, args.yes))
+        elif args.command == "upgrade":
+            return upgrade(cwd, args.dry_run)
         elif args.command == "sandboxed":
             command = args.argv[1:] if args.argv[:1] == ["--"] else args.argv
             if not command:

@@ -30,7 +30,7 @@ when a task names the file or a path `## Surfaces` of the threat model matches. 
 **`make gate`**, at the repository root, checks in order: the lock is in sync · format · lint (`D` docstrings, `ANN`
 annotations, `B` bug patterns and `S` security enabled, and the wider families of `pyproject.toml`) · the
 docstring check · the timeout rule of `sg-rules/` · strict types · the CI workflow's lint · the secret scan ·
-the tests on every core, under coverage, writing the junit report `.minions/test-report.xml` · 100% coverage of the lines changed since `DIFF_BASE`. The `Makefile` recipe
+the tests on every core, under coverage, writing the junit report `.factory/local/test-report.xml` · 100% coverage of the lines changed since `DIFF_BASE`. The `Makefile` recipe
 is the only list of the commands; the skills and CI (`.github/workflows/ci.yml`) run `make gate`, and no prose copies
 them. **`make check`** runs its fast steps, no `slow` test, between build phases. In this repository a test over 1 s is
 `slow`. **`make corpus`** runs the readers of run data over this checkout's run directory and Codex sessions; no gate
@@ -55,9 +55,10 @@ The secret scan is Betterleaks, operator tooling per D52: `betterleaks 1.9.0`, r
 - **`.factory/debt/`** — the debt, tracked: one card a file, named by its id, written through `skills/mflib/debtfile.py`
   with its path from `layout.debt_dir`, and no lock. `mf-converge` commits the cards and the release commit pays
   them, per D92.
-- **`.minions/`** — run artefacts, **gitignored**; nothing in it is tracked. It holds `changes/<change-id>/`, everything
-  about one change — its findings, status log, marks and worker logs — per D57; and `debt.md`, the old debt file, read
-  beside the folder until the version that moves the run state.
+- **`.factory/local/`** — run artefacts, ignored by `.factory/.gitignore`; in a repository not yet moved, **`.minions/`**,
+  gitignored, per D94. Nothing in it is tracked. It holds `changes/<change-id>/`, everything about one change — its
+  findings, status log, marks and worker logs — per D57; and `debt.md`, the old debt file, read beside the folder until
+  the version that takes the upgrade step out. The gate's report is `.factory/local/test-report.xml`.
 - **`metrics/`** — MF's metrics: `catalogue.toml` declares what is measured, and `changes/` holds the data file
   each release records, per D43.
 - **`scripts/metrics/`** — the metric scripts the catalogue names. `uv` runs them and the bundled collector,

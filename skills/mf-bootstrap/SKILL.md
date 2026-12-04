@@ -27,7 +27,8 @@ A template's **target path** is its path under `assets/`, beside this file, with
 |---|---|
 | `Makefile` · `.betterleaks.toml` · `AGENTS.md` · `CHANGELOG.md` · `CODING_STANDARDS.md` · `CONTRIBUTING.md` · `THREAT_MODEL.md` · `docs/decisions.md` · `openspec/config.yaml` · `openspec/specs/.gitkeep` · `openspec/changes/archive/.gitkeep` | halt |
 | `README.md` | skip it; the file stays as it is |
-| `.gitignore` | append the template's lines, starting on a new line, when no line reads `.minions/`; else leave it |
+| `.factory/.gitignore` | append `/local/`, starting on a new line, when no line reads it; else leave it |
+| `.gitignore` | append the template's lines, starting on a new line, when it lacks them; else leave it |
 
 Only these placeholders are filled; nothing else in a template changes:
 
@@ -82,7 +83,7 @@ The last line: `Next: /mf-cut-change with the first version's change-id and bump
 
 ## Never
 
-- Never overwrite, truncate or reorder a file that exists. `.gitignore` is only appended to.
+- Never overwrite, truncate or reorder a file that exists. `.factory/.gitignore` and `.gitignore` are only appended to.
 - Never write outside the target, or a path no template names.
 - Never add a remote, push, or create a branch other than `main`.
 - Never commit over a red gate.

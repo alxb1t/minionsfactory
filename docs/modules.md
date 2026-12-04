@@ -22,7 +22,7 @@ name `integrate.py`, `"run integrate.py"` names nothing. The `names` cell lists 
 | `scripts/cloud_setup.py` | gate | layout.py, platform.py |
 | `scripts/corpus.py` | gate | layout.py |
 | `scripts/docstrings.py` | gate | — |
-| `scripts/metrics/codebase.py` | reader | — |
+| `scripts/metrics/codebase.py` | reader | layout.py |
 | `scripts/metrics/conformance.py` | reader | — |
 | `scripts/metrics/debt.py` | reader | debtfile.py, layout.py |
 | `scripts/metrics/prose.py` | reader | — |
@@ -45,7 +45,7 @@ name `integrate.py`, `"run integrate.py"` names nothing. The `names` cell lists 
 | `skills/mf-converge/scripts/skip_stub.py` | station | findings.py, statefile.py |
 | `skills/mf-converge/scripts/stamp.py` | station | statuslog.py |
 | `skills/mf-cut-change/scripts/awake.py` | station | layout.py, platform.py |
-| `skills/mf-cut-change/scripts/cut_check.py` | station | cut_pre.py, gate_check.py, plan_check.py, verify_check.py |
+| `skills/mf-cut-change/scripts/cut_check.py` | station | cut_pre.py, gate_check.py, layout.py, plan_check.py, verify_check.py |
 | `skills/mf-cut-change/scripts/cut_context.py` | station | brief_check.py, bundle.py, debtfile.py, facts.py, layout.py, statefile.py |
 | `skills/mf-cut-change/scripts/cut_pre.py` | station | layout.py, statefile.py |
 | `skills/mf-cut-change/scripts/facts.py` | station | brief_check.py, statefile.py |

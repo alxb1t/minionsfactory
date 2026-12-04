@@ -858,6 +858,21 @@ def test_a_result_is_kept_by_tree_and_reused(
     assert list(elsewhere.iterdir()) == []
 
 
+@pytest.mark.parametrize("moved", [False, True], ids=["minions", "factory"])
+def test_factory_refusal_the_plan_check_store_is_in_the_picked_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, moved: bool
+) -> None:
+    root = tmp_path / "repo"
+    _repo(root, monkeypatch)
+    if moved:
+        (root / ".factory").mkdir()
+        (root / ".factory" / ".gitignore").write_text("/local/\n")
+
+    kept = root.resolve() / (".factory/local" if moved else ".minions")
+
+    assert plan_check.store("abc") == kept / "plan-check" / "abc"
+
+
 def test_case_f_a_linked_store_takes_nothing_and_a_file_store_is_swallowed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

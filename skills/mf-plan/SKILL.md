@@ -46,9 +46,9 @@ Every one holds, or **halt** naming the one that failed:
 
 Every fact below is read at `<ref>` and cited at `<sha>`.
 
-The **run directory** is `.minions/` beside the primary checkout:
-`git rev-parse --path-format=absolute --git-common-dir`, then its parent's `.minions`, the same from every worktree. Every
-`.minions/` path below is in it.
+The **run directory** is `.factory/local/` beside the primary where `.factory/.gitignore` stands there, else
+`.minions/`: `git rev-parse --path-format=absolute --git-common-dir`, then its parent, the same from every worktree.
+Every `.minions/` path below names that path in it.
 
 ## Step 2 — Read the target, read-only
 

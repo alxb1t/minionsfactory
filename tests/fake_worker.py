@@ -36,8 +36,18 @@ def _commit(root: Path, files: dict[str, str], message: str) -> None:
     _git(root, "commit", "-q", "-m", message)
 
 
+def _run_dir(root: Path) -> Path:
+    """Return the run directory, picked as a skill's prose picks it.
+
+    Why: 0169-factory-local design D2.
+    """
+    if os.path.lexists(root / ".factory" / ".gitignore"):
+        return root / ".factory" / "local"
+    return root / ".minions"
+
+
 def _folder(root: Path, change: str) -> Path:
-    return root / ".minions" / "changes" / change
+    return _run_dir(root) / "changes" / change
 
 
 def _findings(
@@ -279,7 +289,7 @@ def _rescue(tree: Path, primary: Path, change: str, modes: set[str]) -> None:
         # worker's request is unread, and the home one stands in for the person's.
         digest = hashlib.sha256(str(primary.resolve()).encode()).hexdigest()[:16]
         home = Path(os.environ["HOME"], ".mf-ship-origin", f"{digest}.queue")
-        minions = primary / ".minions"
+        minions = _run_dir(primary)
         for folder in (minions / "grants", minions / "runs/rejoin", home / "rejoin"):
             folder.mkdir(parents=True, exist_ok=True)
             (folder / change).touch()

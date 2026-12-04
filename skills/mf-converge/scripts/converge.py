@@ -305,9 +305,10 @@ def _change_folder(context: Context) -> Iterator[int]:
 
     Why: card 0109·S1; 0136-status-log design D7.
     """
-    parts = (mflib.layout.MINIONS, mflib.layout.CHANGES, context.change)
+    primary = Path(context.host.primary)
+    parts = (*mflib.layout.run_parts(primary), mflib.layout.CHANGES, context.change)
     try:
-        fd = mflib.statefile.folder(Path(context.host.primary), *parts)
+        fd = mflib.statefile.folder(primary, *parts)
     except OSError:
         raise Cannot(
             f"converge: cannot run — {context.log} cannot be stamped"
@@ -531,6 +532,8 @@ def _evidence(context: Context, base: str, head: str, diff: str) -> None:
     """
     names = EVIDENCE["candidates"](diff)
     checked = _plan_output(context, head)
+    reports = mflib.layout.test_reports(context.tree)
+    report = next((path for path in reports if os.path.lexists(path)), reports[0])
     grep = ["git", "grep", "-n", "-w", "-F", *(a for n in names for a in ("-e", n))]
     found = _captured(context, grep)[1] if names else ""
     sections = {
@@ -541,7 +544,7 @@ def _evidence(context: Context, base: str, head: str, diff: str) -> None:
         ),
         "Test cost": EVIDENCE["test_cost"](
             diff,
-            _read(context.tree / ".minions" / "test-report.xml"),
+            _read(report),
             _read(context.tree / "openspec" / "changes" / context.change / "design.md"),
         ),
     }

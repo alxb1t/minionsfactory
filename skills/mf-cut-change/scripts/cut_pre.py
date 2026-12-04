@@ -172,9 +172,10 @@ def _cuts_folder() -> tuple[int | None, str | None]:
     A missing folder holds no reservation: no descriptor, no reason. A link at
     `.minions` or `cuts` gives the reason `<part>: <error>`, naming it.
     """
-    parts = (mflib.layout.MINIONS, mflib.layout.CUTS)
+    primary = _primary()
+    parts = (*mflib.layout.run_parts(primary), mflib.layout.CUTS)
     try:
-        return mflib.statefile.open_folder(_primary(), *parts), None
+        return mflib.statefile.open_folder(primary, *parts), None
     except FileNotFoundError:
         return None, None
     except OSError as error:

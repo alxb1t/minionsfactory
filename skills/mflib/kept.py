@@ -1,7 +1,7 @@
 """Write, read, list and remove the conductor's kept files in the home folder.
 
-The kept origin, `.default`, the offline base, the release ledger, the gate approval,
-the live mark, `repos`, the probe mark, the pin's files and `ship.toml`.
+The kept origin, `.default`, the offline base, the release ledger, the step's record,
+the gate approval, the live mark, `repos`, the probe mark, the pins and `ship.toml`.
 """
 
 import contextlib
@@ -34,6 +34,14 @@ class Heads(NamedTuple):
 
     heads: set[str]
     bad: list[str]
+
+
+class Moved(NamedTuple):
+    """Hold the upgrade step's commit, its one parent and the paths it changes."""
+
+    commit: str
+    parent: str
+    paths: tuple[str, ...]
 
 
 class Refused(OSError):
@@ -321,6 +329,66 @@ def close_releases(primary: Path, landed: Callable[[str], bool]) -> None:
     for entry in release_entries(primary):
         if (head := _head(entry)) is not None and landed(head):
             _remove(entry)
+
+
+def _moved_text(commit: str, parent: str, paths: list[str]) -> str:
+    """Return the step's record text: a commit line, a parent line, a line a path."""
+    lines = [
+        f"commit {commit}",
+        f"parent {parent}",
+        *(f"path {path}" for path in paths),
+    ]
+    return "".join(f"{line}\n" for line in lines)
+
+
+def moved_fits(paths: list[str]) -> bool:
+    """Return whether a record of `paths` is within the bound `moved` reads under.
+
+    Why: 0169-factory-local design D7.
+    """
+    sha = "0" * 40
+    return len(_moved_text(sha, sha, paths).encode()) <= BOUND
+
+
+def keep_moved(primary: Path, commit: str, parent: str, paths: list[str]) -> None:
+    """Record the upgrade step's commit, its parent and its paths, over an older record.
+
+    Why: 0169-factory-local design D7.
+    """
+    _replace(layout.moved_file(primary), _moved_text(commit, parent, paths))
+
+
+def moved(primary: Path) -> Moved | None:
+    """Return the step's record, or None when none stands.
+
+    A record `_read` cannot read, or with a line out of its shape, raises `Broken`.
+    e.g. lines `commit <sha>`, `parent <sha>`, `path .factory/.gitignore` → Moved(...)
+    """
+    file = layout.moved_file(primary)
+    text = _read(file)
+    if text is None:
+        return None
+    lines = text.split("\n")
+    if len(lines) < 4 or lines.pop() != "":
+        raise Broken(file, "it is not a commit, a parent and its paths")
+    shas = []
+    for key, line in zip(("commit", "parent"), lines[:2], strict=True):
+        word, _, sha = line.partition(" ")
+        if word != key or not _SHA.fullmatch(sha):
+            raise Broken(file, f"a line is no {key}: {line!r}")
+        shas.append(sha)
+    paths = []
+    for line in lines[2:]:
+        word, _, path = line.partition(" ")
+        if word != "path" or not path:
+            raise Broken(file, f"a line is no path: {line!r}")
+        paths.append(path)
+    return Moved(shas[0], shas[1], tuple(paths))
+
+
+def clear_moved(primary: Path) -> None:
+    """Remove the step's record; a gone one is quiet."""
+    _remove(layout.moved_file(primary))
 
 
 def approve(primary: Path, change: str, hashed: str) -> None:

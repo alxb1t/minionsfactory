@@ -73,9 +73,9 @@ Unattended, hold nothing: the run holds the Mac.
 The **default branch** is the one `git symbolic-ref --short refs/remotes/origin/HEAD` names after `origin/`, or
 `main` when that fails.
 
-The **run directory** is `.minions/` beside the primary checkout:
-`git rev-parse --path-format=absolute --git-common-dir`, then its parent's `.minions`, the same from every worktree. Every
-`.minions/` path below is in it.
+The **run directory** is `.factory/local/` beside the primary where `.factory/.gitignore` stands there, else
+`.minions/`: `git rev-parse --path-format=absolute --git-common-dir`, then its parent, the same from every worktree.
+Every `.minions/` path below names that path in it.
 
 Run `uv run --script scripts/cut_pre.py <change-id>`, `scripts/` resolved from this skill's package, adding
 `--unattended` when unattended and `--after <id>[,<id>]` when `after` is given. It prints `cut_pre: ok — <check>` or

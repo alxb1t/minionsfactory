@@ -401,6 +401,84 @@ def test_ledger_close_with_no_folder_is_quiet(p: Path) -> None:
     assert kept.release_entries(p) == []
 
 
+# --- the upgrade step's record
+
+
+def test_moved_record_reads_none_before_a_step_wrote_it(p: Path) -> None:
+    assert kept.moved(p) is None
+
+
+def test_moved_record_round_trips_at_0600_in_a_folder_of_0700(p: Path) -> None:
+    kept.keep_moved(p, _H, _S, [".factory/.gitignore", ".betterleaks.toml"])
+
+    file = layout.moved_file(p)
+    assert file.read_text() == (
+        f"commit {_H}\nparent {_S}\npath .factory/.gitignore\npath .betterleaks.toml\n"
+    )
+    assert _modes(file.parent) == 0o700
+    assert _modes(file) == 0o600
+    assert kept.moved(p) == kept.Moved(
+        _H, _S, (".factory/.gitignore", ".betterleaks.toml")
+    )
+
+
+def test_moved_record_a_new_record_replaces_the_old(p: Path) -> None:
+    kept.keep_moved(p, _H, _S, [".factory/.gitignore", ".betterleaks.toml"])
+
+    kept.keep_moved(p, _S, _H, [".factory/.gitignore"])
+
+    assert kept.moved(p) == kept.Moved(_S, _H, (".factory/.gitignore",))
+
+
+def test_moved_record_clear_removes_it_and_a_gone_one_is_quiet(p: Path) -> None:
+    kept.keep_moved(p, _H, _S, [".factory/.gitignore"])
+
+    kept.clear_moved(p)
+    kept.clear_moved(p)
+
+    assert kept.moved(p) is None
+    assert not os.path.lexists(layout.moved_file(p))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        f"commit {_H}\nparent {_S}\npath a\nstray\n",
+        f"parent {_S}\ncommit {_H}\npath a\n",
+        f"commit {_H[:-1]}\nparent {_S}\npath a\n",
+        f"commit {_H}\nparent {_S}\npath \n",
+        f"commit {_H}\nparent {_S}\npath a",
+        f"commit {_H}\nparent {_S}\n",
+        "",
+    ],
+    ids=[
+        "stray",
+        "order",
+        "short-sha",
+        "empty-path",
+        "no-lf",
+        "no-path",
+        "empty",
+    ],
+)
+def test_moved_record_a_line_out_of_shape_is_broken(p: Path, text: str) -> None:
+    _kept()
+    layout.moved_file(p).write_text(text)
+
+    with pytest.raises(kept.Broken) as raised:
+        kept.moved(p)
+
+    assert raised.value.path == layout.moved_file(p)
+
+
+def test_moved_record_a_folder_at_its_name_is_broken(p: Path) -> None:
+    _kept()
+    layout.moved_file(p).mkdir()
+
+    with pytest.raises(kept.Broken):
+        kept.moved(p)
+
+
 # --- the gate approval
 
 

@@ -12,7 +12,7 @@ An id in force is never reused or renumbered. A new decision takes the next numb
     └─ Planning ─┘       └─ The check loop and the release ─┘
      D5…D10, D38, D58, D59, D62, D81, D65, D69, D77, D80  D11…D17, D40, D43, D49, D50, D82, D63, D64, D66, D68, D71, D73, D74, D75, D78, D79, D92
 
-  The shape D1…D4, D52, D83 · The target repo D18, D46, D48 · Repo conventions D19…D23, D36, D37, D39, D41, D42, D44, D45, D47, D51, D53, D55, D56, D57, D60, D61, D67, D70, D72, D76, D84, D85, D86, D87, D88, D89, D91, D93
+  The shape D1…D4, D52, D83 · The target repo D18, D46, D48 · Repo conventions D19…D23, D36, D37, D39, D41, D42, D44, D45, D47, D51, D53, D55, D56, D57, D94, D60, D61, D67, D70, D72, D76, D84, D85, D86, D87, D88, D89, D91, D93
 ```
 
 ## The shape
@@ -370,7 +370,8 @@ round ([D71](#d71--the-cut-and-converge-read-what-changed)). Everything else, sa
 repository too. Only the scripts write a card file: converge, in one recorded commit after its last round, and the
 release commit. A card leaves only by a paydown change's `debt:` list, a still-true check that proves it gone, or the
 default branch no longer holding it. The old `.minions/debt.md` is read by id beside the folder, the committed card
-winning, until the version that moves the run state. A commit that is no commit of the scripts and touches the folder
+winning, until the version that takes the upgrade step out, the step writing the old file's cards as files in its one
+commit ([D94](#d94--the-run-state-lives-in-factorylocal-moved-once-by-the-conductor)). A commit that is no commit of the scripts and touches the folder
 halts the version. A card is a finding of the check loop, or of the hand read that stands in for it; work with no
 finding behind it is planning, and lives outside the repo. The debt never blocks a release.**
 
@@ -379,7 +380,8 @@ finding behind it is planning, and lives outside the repo. The debt never blocks
   fixes are cheapest while the context is fresh, and a debt that blocks would block every release.
 - **Accepts:** the debt is public in a public repository, security cards included, accepted by the person on
   2026-11-29 · `debt.record` stops a confused worker, not a hostile one · a card file that fails the strict read halts
-  every writer · the fallback to the old file stays until the run state moves.
+  every writer · the fallback to the old file stays until the version that takes the upgrade step out, the step
+  writing the old file's cards as files in its one commit.
 - **Rejected:** a local pool or a setting · a commit at the cut · a card format beyond the text of today · a checker
   that judges a card.
 - **Supersedes:** D16, deleted: the debt file in the primary's `.minions/`, the lock beside it, and the gitignore.
@@ -643,7 +645,7 @@ What the skills need from a repository they work on.
 ### D18 · The contract with a target repo is a layout on disk
 
 **The skills need the layout below from a repo, and nothing else. `mf-bootstrap` writes it once into a new repo,
-`.minions/` as a `.gitignore` line, with `CHANGELOG.md`, `README.md`, `CODING_STANDARDS.md`, `CONTRIBUTING.md`
+`.factory/.gitignore` holding `/local/`, with `CHANGELOG.md`, `README.md`, `CODING_STANDARDS.md`, `CONTRIBUTING.md`
 ([D46](#d46--a-repos-own-rules-live-in-its-coding-standards-and-contribution-guide)), `THREAT_MODEL.md` and
 `docs/decisions.md` ([D48](#d48--a-repos-architecture-decisions-and-threat-model-have-a-known-home)); the stations
 install nothing ([D2](#d2--the-product-is-the-practice-and-its-skills)).**
@@ -654,10 +656,14 @@ install nothing ([D2](#d2--the-product-is-the-practice-and-its-skills)).**
 ├── openspec/changes/    the active change, and the archive
 ├── Makefile             with a `gate` target
 ├── AGENTS.md            what is true of this repo
-└── .minions/            run output, gitignored
+└── .factory/
+    ├── .gitignore       holds `/local/`
+    └── local/           run output, ignored
 ```
 
-`.minions/` is the primary checkout's, save the gate's own junit report, which sits in the checkout that ran it; `AGENTS.md` may declare `Worktrees:` and `Workspace setup:` ([D44](#d44--versions-run-side-by-side-in-worktrees-one-primary-merges-them)).
+`.factory/local/` is ignored by the committed `.factory/.gitignore`. It is the primary checkout's, save the gate's own junit report, which sits in the checkout that ran it at `.factory/local/test-report.xml`, read new first, then at `.minions/test-report.xml`. A repository not yet moved holds `.minions/` in its place until its
+first run moves the folder
+([D94](#d94--the-run-state-lives-in-factorylocal-moved-once-by-the-conductor)); `AGENTS.md` may declare `Worktrees:` and `Workspace setup:` ([D44](#d44--versions-run-side-by-side-in-worktrees-one-primary-merges-them)).
 
 `metrics/` is optional: a repo that adopts holds its catalogue and its data files there
 ([D43](#d43--project-health-is-measured-per-change-from-the-repos-own-catalogue)); the bootstrap writes none.
@@ -1280,7 +1286,9 @@ line, `re-plan: <ids>`, and its rescue names `/mf-plan … from=` as the way bac
 
 ### D57 · One folder per change in `.minions/`
 
-**Everything about one change lives in `.minions/changes/<change-id>/`: `conformance.md`, `adversarial.md`,
+**Everything about one change lives in `changes/<change-id>/` of the run directory, `.factory/local/` where
+`.factory/.gitignore` stands, else `.minions/`
+([D94](#d94--the-run-state-lives-in-factorylocal-moved-once-by-the-conductor)): `conformance.md`, `adversarial.md`,
 `status_log.md`, `diff.patch`, `bundle.md`, `debt-cards.md`, `models.toml`, the cutter's `cut.halt`, `cut.red` and `cut-notes.md`,
 `integrate.{md,red,resolved,settled}`,
 `build.{done,halt,closing,simplified,discarded.patch}`, `gate.red`, `plan-check.txt`, `build-notes.md`, `stacked-on`, `rescue.md`, `replan.mark`, `release.held`, `release.flag`, `release.pre`, `release.discarded.<n>.patch`, `gate-check/` and
@@ -1302,8 +1310,28 @@ script on an old layout halts, naming `/mf-ship`, each reading the one old-layou
 - **Why:** a person, or a viewer, reading one version opens one folder, not seven by kind and one per run.
 - **Accepts:** a repo no run has moved halts its hand-run stations until a run moves it · a file the move does not name
   stays where it is.
-- **Rejected:** keeping `<id>_` prefixes · reading both layouts in the stage machine · a
-  one-off migration of other repos · the probe's log in a change's folder.
+- **Rejected:** keeping `<id>_` prefixes · reading both layouts in the stage machine · the probe's log in a change's
+  folder.
+
+### D94 · The run state lives in `.factory/local/`, moved once by the conductor
+
+**The run directory is `.factory/local/` where `.factory/.gitignore` stands, else `.minions/`: `skills/mflib/layout.py`
+picks it and every site reads it through the pick. `conduct.py run` moves a repository's folder once, in a step that runs
+after the run holds its claim, under the queue's lock, and that skips and never halts, saying why in the start line. The
+step makes one commit on the default branch, holding `.factory/.gitignore`, the allowlist line of `.betterleaks.toml`, a
+card file for each card of the old debt file and the card `0000·U1` for the tracked files that still name `.minions`.
+It scans the commit with the push's scan and records it in `~/.mf-ship-origin`, where the push's check of the default
+branch passes it. It fast-forwards to the commit and moves the folder in one system call, and the run's start push
+carries the commit. `conduct.py upgrade` runs the step by hand, and `conduct.py upgrade --dry-run` prints what it would
+move and commit and writes nothing. A later version takes the step out, when no repository is left on `.minions`.**
+
+- **Why:** one folder, `.factory/`, holds the line's files, with `local/` ignored inside it. The move touches every
+  repository the line runs in, so the conductor runs it once for each, not a person by hand. A skipped step tries again
+  at the next run, and the line goes on with `.minions` meanwhile.
+- **Accepts:** a gate-less commit on the default branch, scanned and recorded · a skipped step tries again each run ·
+  a halt's text names `.minions` until the patch of literals · isekai moved by hand.
+- **Rejected:** a commit at the cut · a move inside `ship()` · a wider `_foreign_commit` rule · a halt when the step
+  cannot run · a lock file of its own · a pick by which folder stands.
 
 ### D93 · The skills follow the Agent Skills standard
 

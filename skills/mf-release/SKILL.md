@@ -62,9 +62,9 @@ a branch nobody checked.
 The **default branch** is the one `git symbolic-ref --short refs/remotes/origin/HEAD` names after `origin/`, or
 `main` when that fails.
 
-The **run directory** is `.minions/` beside the primary checkout:
-`git rev-parse --path-format=absolute --git-common-dir`, then its parent's `.minions`, the same from every worktree. Every
-`.minions/` path below is in it.
+The **run directory** is `.factory/local/` beside the primary where `.factory/.gitignore` stands there, else
+`.minions/`: `git rev-parse --path-format=absolute --git-common-dir`, then its parent, the same from every worktree.
+Every `.minions/` path below names that path in it.
 
 The **tag** is the line `release: tag — <tag>` of `pre`, from the change's `bump:`; under `merge=yes` it is the
 `tag:` of `.minions/changes/<change-id>/release.pre`. `<version>` is `<tag>` with a trailing `.0` dropped:
