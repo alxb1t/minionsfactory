@@ -320,6 +320,44 @@ def _pyproject_uv() -> str:
     return lowest[1]
 
 
+_ROOT_JOB_FRAGMENTS = (
+    'sudo cp -a "$GITHUB_WORKSPACE" /root/mf',
+    "sudo chown -R root:root /root/mf",
+    "sudo mkdir /root/mf-tmp",
+    'sudo env "PATH=$PATH"',
+    "MF_REQUIRE_SANDBOX=1",
+    "TMPDIR=/root/mf-tmp",
+    "UV_PYTHON_INSTALL_DIR=/opt/uv-python",
+    "UV_PYTHON_PREFERENCE=only-managed",
+    "UV_PYTHON=3.12",
+    "UV_CACHE_DIR=/root/uv-cache UV_PROJECT_ENVIRONMENT=/root/mf/.venv",
+    "cd /root/mf && uv sync --locked && make gate DIFF_BASE=origin/main",
+)
+
+
+def _root_job_lacks(ci: str) -> list[str]:
+    """Return what the `root` job lacks, plus `sudo -E` or a second `make gate`."""
+    found = re.search(r"(?ms)^  root:\n(.*?)(?=^  [\w-]+:\n|\Z)", ci)
+    assert found
+    job = re.sub(r"\s*\\\n\s*", " ", found[1])
+    lacks = [fragment for fragment in _ROOT_JOB_FRAGMENTS if fragment not in job]
+    if "sudo -E" in job:
+        lacks.append("sudo -E")
+    if job.count("make gate") > 1:
+        lacks.append("make gate")
+    return lacks
+
+
+def test_the_root_job_pin_fails_on_sudo_e_or_the_runners_checkout() -> None:
+    ci = (_REPO / ".github" / "workflows" / "ci.yml").read_text()
+    kept = ci.replace('sudo env "PATH=$PATH"', 'sudo -E env "PATH=$PATH"')
+    assert "sudo -E" in _root_job_lacks(kept)
+    runner = ci.replace("cd /root/mf && ", "")
+    assert _root_job_lacks(runner) == [_ROOT_JOB_FRAGMENTS[-1]]
+    twice = ci.replace("mkdir /root/mf-tmp", "mkdir /root/mf-tmp\n          make gate")
+    assert _root_job_lacks(twice) == ["make gate"]
+
+
 def test_the_versions_are_the_repositorys() -> None:
     ci = (_REPO / ".github" / "workflows" / "ci.yml").read_text()
     agents = (_REPO / "AGENTS.md").read_text()
@@ -327,7 +365,7 @@ def test_the_versions_are_the_repositorys() -> None:
     assert set(re.findall(r'(?m)^ +version: "([\d.]+)"', ci)) == {setup.UV}
     assert setup.BETTERLEAKS_URL in re.findall(r"curl -fsSLO (\S+)", ci)
     assert set(re.findall(r'echo "([0-9a-f]{64})  ', ci)) == {setup.BETTERLEAKS_SHA256}
-    assert "sudo -E" in ci
+    assert _root_job_lacks(ci) == []
     [betterleaks] = re.findall(r"`betterleaks ([\d.]+)`", agents)
     [openspec] = re.findall(r"`@fission-ai/openspec@([\d.]+)`", agents)
     assert (betterleaks, openspec) == (setup.BETTERLEAKS, setup.OPENSPEC)

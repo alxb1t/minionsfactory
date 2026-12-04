@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- The `root` job of `.github/workflows/ci.yml` copies the checkout to `/root/mf` as root's, and runs the sync and `make gate` there under `sudo env` with uv's Python under `/opt` and `TMPDIR` outside `/tmp`, as the runner's `sudo` ignores `-E`. `_root_job_lacks` of `tests/test_cloud_setup.py` pins its shape, `test_the_root_job_pin_fails_on_sudo_e_or_the_runners_checkout` holds the pin, and D95 says the same (0171-cloud-root-ci, phase 1).
+
 ## [0.138.0] - 2026-12-04
 
 Gate: local 9m11s · CI not read under mf-ship · 0.137.0: local 8m57s · CI not read under mf-ship

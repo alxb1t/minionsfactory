@@ -985,7 +985,8 @@ workflow and `AGENTS.md`; `uv`'s digest is a person's, copied from the release's
 file mode skips where `tests/conftest.py`'s helper finds the process is not refused a file of mode 0; the sandbox
 stand-in of the test worker refuses the probe's write to its mark by a folder at the mark, not a mode; a test that makes
 the host's listener under `/tmp` skips where `/tmp` is not writable; the gate's `zizmor` runs `--offline`; and CI's
-`root` job runs the gate as root. The probe check
+`root` job runs the gate as root, on a root-owned copy of the checkout, with uv's Python under `/opt` and `TMPDIR`
+outside `/tmp`, as the cloud VM holds its files. The probe check
 ([D51](#d51--a-worker-runs-in-an-os-sandbox-and-no-worker-pushes)) is unchanged: bubblewrap's `--ro-bind / /` refuses
 the write for uid 0.**
 

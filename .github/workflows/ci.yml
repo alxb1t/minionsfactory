@@ -77,11 +77,19 @@ jobs:
       - name: Allow user namespaces for bwrap
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 
+      - name: Copy the checkout to root
+        run: |
+          sudo cp -a "$GITHUB_WORKSPACE" /root/mf
+          sudo chown -R root:root /root/mf
+          sudo mkdir /root/mf-tmp
+
       - name: Gate as root
-        env:
-          MF_REQUIRE_SANDBOX: "1"
-          TMPDIR: ${{ runner.temp }}
-        run: sudo -E env "PATH=$PATH" make gate DIFF_BASE=origin/main
+        run: |
+          sudo env "PATH=$PATH" MF_REQUIRE_SANDBOX=1 TMPDIR=/root/mf-tmp \
+            UV_PYTHON_INSTALL_DIR=/opt/uv-python UV_PYTHON_PREFERENCE=only-managed \
+            UV_PYTHON=3.12 UV_CACHE_DIR=/root/uv-cache \
+            UV_PROJECT_ENVIRONMENT=/root/mf/.venv \
+            sh -ec 'cd /root/mf && uv sync --locked && make gate DIFF_BASE=origin/main'
 
   macos:
     runs-on: macos-latest
