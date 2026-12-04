@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- A test that expects a refusal from a file mode skips through `skip_unless_refused` of `tests/conftest.py`, where the process is not refused a file of mode 0, as root is not: the tests of `test_kept.py`, `test_kept_pins.py`, `test_pinfiles_pins.py`, `test_review_metric_pins_runs.py`, `test_debt_pins_converge.py`, `test_upgrade.py` and `test_conduct.py`. `test_the_mode_helper_agrees_with_the_user` holds the helper to the user (0170-cloud-root, phase 1).
+
 ## [0.137.0] - 2026-12-04
 
 Gate: local 8m57s · CI not read under mf-ship · 0.136.0: local 8m23s · CI not read under mf-ship

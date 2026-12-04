@@ -19,6 +19,7 @@ from typing import Any
 import conduct_load
 import mflib.claim
 import pytest
+from conftest import skip_unless_refused
 from fake_worker import _commit, _git
 from mflib import debtfile, findings, kept, layout, marks
 
@@ -1197,6 +1198,7 @@ def test_upgrade_command_refuses_with_no_ps_or_a_claim_it_cannot_take(
 def test_upgrade_skips_an_unreadable_local_folder_is_in_the_way(
     conduct: dict[str, Any], root: Path
 ) -> None:
+    skip_unless_refused()
     local = root / ".factory" / "local"
     local.mkdir(parents=True)
     local.chmod(0)
@@ -1210,6 +1212,7 @@ def test_upgrade_skips_an_unreadable_local_folder_is_in_the_way(
 def test_upgrade_moves_a_report_that_cannot_be_taken_out_skips(
     conduct: dict[str, Any], root: Path
 ) -> None:
+    skip_unless_refused()
     local = root / ".factory" / "local"
     local.mkdir(parents=True)
     (local / "test-report.xml").write_text("<x/>\n")

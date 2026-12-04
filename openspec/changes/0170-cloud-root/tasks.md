@@ -4,29 +4,29 @@ A phase each for the tests that lean on a file mode, the sandbox stand-in with t
 
 ## Progress
 
-- [ ] 1 — The mode tests · moderate
+- [x] 1 — The mode tests · moderate
 - [ ] 2 — The stand-in and the listener · moderate
 - [ ] 3 — The gate and the decision · moderate
 
 ## 1 — The mode tests
 
-- [ ] 1.1 In `tests/conftest.py`, add `NO_MODE_REFUSAL`, the cached `refused_mode_zero()` and `skip_unless_refused()` of [D2](design.md#d2), after the fixtures.
+- [x] 1.1 In `tests/conftest.py`, add `NO_MODE_REFUSAL`, the cached `refused_mode_zero()` and `skip_unless_refused()` of [D2](design.md#d2), after the fixtures.
   Verify: `git grep -n "def skip_unless_refused" -- tests/conftest.py` prints the definition.
-- [ ] 1.2 In `tests/test_guardrails.py`, add `test_the_mode_helper_agrees_with_the_user`. As root (`os.geteuid() == 0`) it asserts `skip_unless_refused()` raises `pytest.skip.Exception` with `NO_MODE_REFUSAL`; as a user it asserts `refused_mode_zero()` is true and the skip returns `None`.
+- [x] 1.2 In `tests/test_guardrails.py`, add `test_the_mode_helper_agrees_with_the_user`. As root (`os.geteuid() == 0`) it asserts `skip_unless_refused()` raises `pytest.skip.Exception` with `NO_MODE_REFUSAL`; as a user it asserts `refused_mode_zero()` is true and the skip returns `None`.
   Verify: `uv run pytest -q tests/test_guardrails.py -k test_the_mode_helper_agrees_with_the_user` exits `0`.
-- [ ] 1.3 In `tests/test_kept.py`, import `skip_unless_refused` from `conftest` and call it first in `_readonly`, and in `_plant` before the `unreadable` shape writes its file ([D2](design.md#d2)).
+- [x] 1.3 In `tests/test_kept.py`, import `skip_unless_refused` from `conftest` and call it first in `_readonly`, and in `_plant` before the `unreadable` shape writes its file ([D2](design.md#d2)).
   Verify: `grep -c "skip_unless_refused" tests/test_kept.py` prints `3`.
-- [ ] 1.4 In `tests/test_kept_pins.py`, import `skip_unless_refused` and call it first in `_readonly`, and first in `test_repos_leaves_a_list_it_cannot_read`, `test_approval_reads_none_for_an_entry_it_cannot_open`, `test_write_the_readers_of_repos_read_a_list_of_mode_0_as_none` and `test_write_the_viewer_raises_broken_for_a_list_of_mode_0`.
+- [x] 1.4 In `tests/test_kept_pins.py`, import `skip_unless_refused` and call it first in `_readonly`, and first in `test_repos_leaves_a_list_it_cannot_read`, `test_approval_reads_none_for_an_entry_it_cannot_open`, `test_write_the_readers_of_repos_read_a_list_of_mode_0_as_none` and `test_write_the_viewer_raises_broken_for_a_list_of_mode_0`.
   Verify: `grep -c "skip_unless_refused" tests/test_kept_pins.py` prints `6`.
-- [ ] 1.5 In `tests/test_pinfiles_pins.py`, import `skip_unless_refused` and call it first in `_hold_k` and in `test_wm_a_skills_folder_of_mode_0500_is_named_and_pending_stays`. In `test_s_a_config_folder_of_mode_0500_reads_and_a_file_of_mode_0_stops`, the call takes the place of the euid skip.
+- [x] 1.5 In `tests/test_pinfiles_pins.py`, import `skip_unless_refused` and call it first in `_hold_k` and in `test_wm_a_skills_folder_of_mode_0500_is_named_and_pending_stays`. In `test_s_a_config_folder_of_mode_0500_reads_and_a_file_of_mode_0_stops`, the call takes the place of the euid skip.
   Verify: `grep -c "skip_unless_refused" tests/test_pinfiles_pins.py` prints `4`.
-- [ ] 1.6 In `tests/test_review_metric_pins_runs.py`, import `skip_unless_refused` and call it first in `test_a_record_nobody_can_read_names_nothing`, in place of its `os.access` skip. Its `import os` has no other use and goes with the skip.
+- [x] 1.6 In `tests/test_review_metric_pins_runs.py`, import `skip_unless_refused` and call it first in `test_a_record_nobody_can_read_names_nothing`, in place of its `os.access` skip. Its `import os` has no other use and goes with the skip.
   Verify: `git grep -c -e "os.access" -e "^import os" -- tests/test_review_metric_pins_runs.py` prints nothing.
-- [ ] 1.7 In `tests/test_debt_pins_converge.py`, import `skip_unless_refused` and call it before `card.parent.chmod(0o555)`, so the steps before it still run.
+- [x] 1.7 In `tests/test_debt_pins_converge.py`, import `skip_unless_refused` and call it before `card.parent.chmod(0o555)`, so the steps before it still run.
   Verify: `grep -c "skip_unless_refused" tests/test_debt_pins_converge.py` prints `2`.
-- [ ] 1.8 In `tests/test_upgrade.py`, import `skip_unless_refused` and call it first in `test_upgrade_skips_an_unreadable_local_folder_is_in_the_way` and `test_upgrade_moves_a_report_that_cannot_be_taken_out_skips`.
+- [x] 1.8 In `tests/test_upgrade.py`, import `skip_unless_refused` and call it first in `test_upgrade_skips_an_unreadable_local_folder_is_in_the_way` and `test_upgrade_moves_a_report_that_cannot_be_taken_out_skips`.
   Verify: `grep -c "skip_unless_refused" tests/test_upgrade.py` prints `3`.
-- [ ] 1.9 In `tests/test_conduct.py`, import `skip_unless_refused` and call it before `mark.chmod(0o400)` in `test_each_check_passes_only_on_disk_evidence`.
+- [x] 1.9 In `tests/test_conduct.py`, import `skip_unless_refused` and call it before `mark.chmod(0o400)` in `test_each_check_passes_only_on_disk_evidence`.
   Verify: `grep -c "skip_unless_refused" tests/test_conduct.py` prints `2`.
 
 ## 2 — The stand-in and the listener

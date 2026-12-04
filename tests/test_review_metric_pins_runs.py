@@ -5,11 +5,11 @@ A `# turns:` line names the row where the shared side reads the input differentl
 
 import importlib.util
 import json
-import os
 from pathlib import Path
 from types import ModuleType
 
 import pytest
+from conftest import skip_unless_refused
 from mflib import layout
 
 _ROOT = Path(__file__).resolve().parent.parent
@@ -223,6 +223,7 @@ def test_a_record_that_is_a_link_is_read(tmp_path: Path) -> None:
 
 # turns: R14  # noqa: ERA001
 def test_a_record_nobody_can_read_names_nothing(tmp_path: Path) -> None:
+    skip_unless_refused()
     named = tmp_path / "named"
     (named / ".minions").mkdir(parents=True)
     other = tmp_path / "other"
@@ -232,8 +233,6 @@ def test_a_record_nobody_can_read_names_nothing(tmp_path: Path) -> None:
     record.write_text(f"{other}\n", encoding="utf-8")
     record.chmod(0)
     try:
-        if os.access(record, os.R_OK):
-            pytest.skip("the record can be read despite mode 0")
         repos, _ = review_metrics.settings(_config(tmp_path, named), [], None)
     finally:
         record.chmod(0o600)

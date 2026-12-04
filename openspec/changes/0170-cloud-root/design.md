@@ -42,14 +42,20 @@ Non-goals: see [proposal](proposal.md#not-in-this-change). `test_a_usage_limit_a
 `tests/conftest.py` holds, beside the fixtures:
 
 ```python
-NO_MODE_REFUSAL = "a file of mode 0 is not refused here: the process is root or holds its override"
+NO_MODE_REFUSAL = (
+    "a file of mode 0 is not refused here: the process is root or holds its override"
+)
+
 
 @functools.cache
-def refused_mode_zero() -> bool:
-    ...  # make a file in a temporary folder, chmod it 0, try to read it: True on PermissionError
+def refused_mode_zero() -> (
+    bool
+): ...  # make a file in a temporary folder, chmod it 0, try to read it: True on PermissionError
 
-def skip_unless_refused() -> None:
-    ...  # pytest.skip(NO_MODE_REFUSAL) when refused_mode_zero() is False
+
+def skip_unless_refused() -> (
+    None
+): ...  # pytest.skip(NO_MODE_REFUSAL) when refused_mode_zero() is False
 ```
 
 A test module takes it by `from conftest import skip_unless_refused`, as `tests/test_kept_pins.py` takes `fake_worker`. A helper that makes a refusing mode (`_readonly`, `_plant`, `_hold_k`) calls it first, so every test through it skips; a test that chmods inline calls it before its first `chmod`, and a test whose earlier steps hold other proofs calls it just before the mode's step. The inline skips of `test_s_a_config_folder_of_mode_0500_reads_and_a_file_of_mode_0_stops` and `test_a_record_nobody_can_read_names_nothing` go.

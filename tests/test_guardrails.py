@@ -10,6 +10,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from conftest import NO_MODE_REFUSAL, refused_mode_zero, skip_unless_refused
 
 _REPO = Path(__file__).resolve().parent.parent
 
@@ -58,6 +59,15 @@ def test_the_isolation_fixture_holds_home_under_tmp_path(tmp_path: Path) -> None
     assert temp.is_dir()
     assert temp.is_relative_to(tmp_path.parent)
     assert not temp.is_relative_to(tmp_path)
+
+
+def test_the_mode_helper_agrees_with_the_user() -> None:
+    if os.geteuid() == 0:
+        with pytest.raises(pytest.skip.Exception, match=NO_MODE_REFUSAL):
+            skip_unless_refused()
+    else:
+        assert refused_mode_zero()
+        assert skip_unless_refused() is None
 
     only = subprocess.run(
         ["git", "config", "--global", "--get", "user.useConfigOnly"],

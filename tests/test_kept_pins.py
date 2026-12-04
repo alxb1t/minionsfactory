@@ -21,6 +21,7 @@ import mflib.kept
 import pytest
 import test_conduct
 from conduct_load import conduct as _conduct
+from conftest import skip_unless_refused
 from fake_worker import _commit, _git
 from mflib import layout, platform
 from test_conduct import (
@@ -334,6 +335,7 @@ def _with_origin(tmp_path: Path, p: Path) -> Path:
 @contextlib.contextmanager
 def _readonly(folder: Path) -> Iterator[None]:
     """Hold `folder` at mode 0500."""
+    skip_unless_refused()
     before = _modes(folder)
     folder.chmod(0o500)
     try:
@@ -1384,6 +1386,7 @@ def test_repos_records_nothing_where_the_home_refuses_it(
 
 
 def test_repos_leaves_a_list_it_cannot_read(c: dict[str, Any], p: Path) -> None:
+    skip_unless_refused()
     _kept()
     repos = layout.repos_file()
     repos.write_text("/elsewhere\n")
@@ -1689,6 +1692,7 @@ def test_approval_reads_none_for_a_folder_at_the_entry(
 def test_approval_reads_none_for_an_entry_it_cannot_open(
     gate_check: Callable[[str], str | None], p: Path
 ) -> None:
+    skip_unless_refused()
     entry = _entry(p)
     entry.write_text(f"{_HASH}\n")
     entry.chmod(0)
@@ -2304,6 +2308,7 @@ def test_write_the_readers_of_repos_take_a_list_with_a_bad_byte(
 def test_write_the_readers_of_repos_read_a_list_of_mode_0_as_none(
     p: Path, reader: Callable[[Path], list[Path]]
 ) -> None:
+    skip_unless_refused()
     (p / ".minions").mkdir()
     _kept()
     repos = layout.repos_file()
@@ -2325,6 +2330,7 @@ def test_write_the_viewer_raises_broken_for_a_list_with_a_bad_byte(p: Path) -> N
 
 
 def test_write_the_viewer_raises_broken_for_a_list_of_mode_0(p: Path) -> None:
+    skip_unless_refused()
     (p / ".minions").mkdir()
     _kept()
     repos = layout.repos_file()
