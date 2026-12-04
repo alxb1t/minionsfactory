@@ -53,4 +53,4 @@ A phase each for the tests that lean on a file mode, the sandbox stand-in with t
 - [ ] 3.4 In `docs/decisions.md`, add D95 of [D6](design.md#d6) between D85 and D86, and `D95` after `D85` in the Repo conventions index line.
   Verify: `git grep -n "^### D95 " -- docs/decisions.md` prints the heading.
 - [ ] 3.5 Check the test files the change edits pass as a user.
-  Verify: `uv run pytest -q tests/test_conduct.py tests/test_kept.py tests/test_kept_pins.py tests/test_sandboxed.py tests/test_upgrade.py tests/test_pinfiles_pins.py tests/test_debt_pins_converge.py tests/test_review_metric_pins_runs.py tests/test_guardrails.py tests/test_cloud_setup.py` exits `0`.
+  Verify: `uv run pytest -q -n auto tests/test_conduct.py tests/test_kept.py tests/test_kept_pins.py tests/test_sandboxed.py tests/test_upgrade.py tests/test_pinfiles_pins.py tests/test_debt_pins_converge.py tests/test_review_metric_pins_runs.py tests/test_guardrails.py tests/test_cloud_setup.py` exits `0`.
