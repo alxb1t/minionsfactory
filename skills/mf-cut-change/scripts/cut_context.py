@@ -168,15 +168,21 @@ def _run(argv: list[str], what: str) -> subprocess.CompletedProcess[str]:
 
 
 def _named(done: subprocess.CompletedProcess[str]) -> str:
-    """Return a failed child's error: its first stdout line, else its last stderr line.
+    """Return a failed child's error: its first stdout line, else one stderr line.
 
-    A stderr line that starts `warning:` is skipped; a child with none left gives "".
+    The line is the first that starts `error:`, else the last that starts neither
+    `warning:` nor `hint:`; a child with none left gives "".
     """
     if first := done.stdout.strip().partition("\n")[0]:
         return first
-    lines = (line.strip() for line in done.stderr.splitlines())
-    errors = [line for line in lines if line and not line.startswith("warning:")]
-    return errors[-1] if errors else ""
+    lines = [line.strip() for line in done.stderr.splitlines()]
+    for line in lines:
+        if line.startswith("error:"):
+            return line
+    rest = [
+        line for line in lines if line and not line.startswith(("warning:", "hint:"))
+    ]
+    return rest[-1] if rest else ""
 
 
 def _load(path: Path) -> ModuleType:

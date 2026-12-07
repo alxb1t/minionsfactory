@@ -1,9 +1,12 @@
 """The cut's context pack: real git in a scratch repository, `RUNNER` the interpreter.
 
-Why: 0116-cut-diet design D4.
+The program test runs `RUNNER` as a stub `uv` that runs the interpreter.
+Why: 0116-cut-diet design D4; 0173-cloud-root-hermetic design D2.
 """
 
 import importlib.util
+import os
+import shlex
 import subprocess
 import sys
 from collections.abc import Callable
@@ -131,6 +134,29 @@ def test_a_failed_child_is_named_by_its_error(
     assert named(cut_context.brief_sections, blank, stderr) == error
     warning = "sys.stderr.write('warning: tls\\n')"
     assert named(cut_context.brief_sections, warning) == "cut_context: cannot write — "
+
+
+def test_a_uv_failure_is_named_by_its_error_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stub = tmp_path / "stub.py"
+    _runner(monkeypatch)
+    monkeypatch.setattr(cut_context, "BRIEF_CHECK", stub)
+
+    def named(*lines: str) -> str:
+        text = "\n".join(lines) + "\n"
+        stub.write_text(f"import sys\nsys.stderr.write({text!r})\nsys.exit(2)\n")
+        with pytest.raises(cut_context.Stop) as stop:
+            cut_context.brief_sections(tmp_path / "brief.md")
+        return str(stop.value)
+
+    prefix = "cut_context: cannot write — "
+    error = "error: No solution found when resolving script dependencies"
+    cause = "cause: markdown-it-py was not found in the package registry"
+    hint = "hint: Packages were unavailable because the network was disabled"
+    assert named("warning: tls", error, cause, hint) == prefix + error
+    assert named(cause, hint) == prefix + cause
+    assert named(error, cause) == prefix + error
 
 
 def _facts_brief(root: Path, *lines: str) -> Path:
@@ -584,9 +610,16 @@ def test_a_pack_leaves_the_other_name_of_a_hard_linked_context(
 def test_the_script_runs_as_a_program(tmp_path: Path) -> None:
     root = tmp_path / "repo"
     brief = _pack_repo(root)
+    stubs = tmp_path / "stubs"
+    stubs.mkdir()
+    stub = stubs / "uv"
+    stub.write_text(f'#!/bin/sh\nshift 2\nexec {shlex.quote(sys.executable)} "$@"\n')
+    stub.chmod(0o755)
+    env = {**os.environ, "PATH": f"{stubs}{os.pathsep}{os.environ['PATH']}"}
     done = subprocess.run(
         [sys.executable, str(_SCRIPT), str(brief), "0116-cut-diet"],
         cwd=root,
+        env=env,
         capture_output=True,
         text=True,
         check=False,
