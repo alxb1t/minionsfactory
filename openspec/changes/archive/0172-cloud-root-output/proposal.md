@@ -1,5 +1,6 @@
 ---
 bump: patch
+version: v0.138.2
 ---
 
 # Cloud root output
