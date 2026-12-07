@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.138.3] - 2026-12-07
+
+Gate: local 12m5s · CI not read under mf-ship · 0.138.2: local 8m33s · CI not read under mf-ship
+
 - `test_the_script_runs_as_a_program` of `tests/test_cut_context.py` starts the script with a stub `uv` first on its search path, which runs the interpreter, so the test needs no uv cache and no network (0173-cloud-root-hermetic, phase 1).
 - `_named` of `skills/mf-cut-change/scripts/cut_context.py` and `skills/mf-cut-change/scripts/facts.py` names a failed uv child by the first `error:` line of its stderr, else the last line that starts neither `warning:` nor `hint:`, so uv's `hint:` no longer hides the error. `test_a_uv_failure_is_named_by_its_error_line` and `test_a_uv_brief_check_failure_is_named_by_its_error_line` hold it (0173-cloud-root-hermetic, phase 2).
 

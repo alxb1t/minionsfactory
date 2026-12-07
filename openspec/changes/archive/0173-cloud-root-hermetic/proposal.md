@@ -1,5 +1,6 @@
 ---
 bump: patch
+version: v0.138.3
 ---
 
 # Cloud root hermetic
