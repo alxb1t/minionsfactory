@@ -5,7 +5,7 @@ The program test runs without a uv cache, then a failed uv child is named by its
 ## Progress
 
 - [x] 1 — Stub uv in the program test · moderate
-- [ ] 2 — Name a failed uv child by its error · moderate
+- [x] 2 — Name a failed uv child by its error · moderate
 
 ## 1 — Stub uv in the program test
 
@@ -20,13 +20,13 @@ The program test runs without a uv cache, then a failed uv child is named by its
 
 ## 2 — Name a failed uv child by its error
 
-- [ ] 2.1 In `skills/mf-cut-change/scripts/cut_context.py`, `_named` and its docstring follow [D3](design.md#d3).
+- [x] 2.1 In `skills/mf-cut-change/scripts/cut_context.py`, `_named` and its docstring follow [D3](design.md#d3).
   Verify: `git grep -l -F 'hint:' -- skills/mf-cut-change/scripts/cut_context.py` prints `skills/mf-cut-change/scripts/cut_context.py`.
-- [ ] 2.2 In `skills/mf-cut-change/scripts/facts.py`, `_named` and its docstring follow [D3](design.md#d3).
+- [x] 2.2 In `skills/mf-cut-change/scripts/facts.py`, `_named` and its docstring follow [D3](design.md#d3).
   Verify: `git grep -l -F 'hint:' -- skills/mf-cut-change/scripts/facts.py` prints `skills/mf-cut-change/scripts/facts.py`.
-- [ ] 2.3 In `tests/test_cut_context.py`, add `test_a_uv_failure_is_named_by_its_error_line`, a stub child as in `test_a_failed_child_is_named_by_its_error`: stderr of `warning:`, `error:`, `cause:`, `hint:` lines names the `error:` line; of `cause:` and `hint:` lines names the `cause:` line; of an `error:` line and a later one names the first.
+- [x] 2.3 In `tests/test_cut_context.py`, add `test_a_uv_failure_is_named_by_its_error_line`, a stub child as in `test_a_failed_child_is_named_by_its_error`: stderr of `warning:`, `error:`, `cause:`, `hint:` lines names the `error:` line; of `cause:` and `hint:` lines names the `cause:` line; of an `error:` line and a later one names the first.
   Verify: `env UV_OFFLINE=1 UV_NO_CACHE=1 .venv/bin/python -m pytest -q -p no:cacheprovider tests/test_cut_context.py -k a_uv_failure_is_named_by_its_error_line` exits `0`.
-- [ ] 2.4 In `tests/test_facts.py`, add `test_a_uv_brief_check_failure_is_named_by_its_error_line` with the same cases, as in `test_a_failed_brief_check_is_named_by_its_error`.
+- [x] 2.4 In `tests/test_facts.py`, add `test_a_uv_brief_check_failure_is_named_by_its_error_line` with the same cases, as in `test_a_failed_brief_check_is_named_by_its_error`.
   Verify: `env UV_OFFLINE=1 UV_NO_CACHE=1 .venv/bin/python -m pytest -q -p no:cacheprovider tests/test_facts.py -k a_uv_brief_check_failure_is_named_by_its_error_line` exits `0`.
-- [ ] 2.5 The acceptance run of [D5](design.md#d5): both test files pass offline, with no uv cache, by a pytest started without uv.
+- [x] 2.5 The acceptance run of [D5](design.md#d5): both test files pass offline, with no uv cache, by a pytest started without uv.
   Verify: `env UV_OFFLINE=1 UV_NO_CACHE=1 .venv/bin/python -m pytest -q -p no:cacheprovider tests/test_cut_context.py tests/test_facts.py` exits `0`.

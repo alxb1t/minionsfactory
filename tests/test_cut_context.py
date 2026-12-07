@@ -136,6 +136,29 @@ def test_a_failed_child_is_named_by_its_error(
     assert named(cut_context.brief_sections, warning) == "cut_context: cannot write — "
 
 
+def test_a_uv_failure_is_named_by_its_error_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stub = tmp_path / "stub.py"
+    _runner(monkeypatch)
+    monkeypatch.setattr(cut_context, "BRIEF_CHECK", stub)
+
+    def named(*lines: str) -> str:
+        text = "\n".join(lines) + "\n"
+        stub.write_text(f"import sys\nsys.stderr.write({text!r})\nsys.exit(2)\n")
+        with pytest.raises(cut_context.Stop) as stop:
+            cut_context.brief_sections(tmp_path / "brief.md")
+        return str(stop.value)
+
+    prefix = "cut_context: cannot write — "
+    error = "error: No solution found when resolving script dependencies"
+    cause = "cause: markdown-it-py was not found in the package registry"
+    hint = "hint: Packages were unavailable because the network was disabled"
+    assert named("warning: tls", error, cause, hint) == prefix + error
+    assert named(cause, hint) == prefix + cause
+    assert named(error, cause) == prefix + error
+
+
 def _facts_brief(root: Path, *lines: str) -> Path:
     brief = root / "brief.md"
     brief.write_text("## Facts\n\n" + "".join(f"- {line}\n" for line in lines))

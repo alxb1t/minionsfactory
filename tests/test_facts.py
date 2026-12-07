@@ -530,6 +530,29 @@ def test_a_failed_brief_check_is_named_by_its_error(
     assert named(warning) == "facts: cannot place — "
 
 
+def test_a_uv_brief_check_failure_is_named_by_its_error_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stub = tmp_path / "stub.py"
+    _runner(monkeypatch)
+    monkeypatch.setattr(facts, "BRIEF_CHECK", stub)
+
+    def named(*lines: str) -> str:
+        text = "\n".join(lines) + "\n"
+        stub.write_text(f"import sys\nsys.stderr.write({text!r})\nsys.exit(2)\n")
+        with pytest.raises(facts.Stop) as stop:
+            facts.brief_facts(tmp_path / "brief.md")
+        return str(stop.value)
+
+    prefix = "facts: cannot place — "
+    error = "error: No solution found when resolving script dependencies"
+    cause = "cause: markdown-it-py was not found in the package registry"
+    hint = "hint: Packages were unavailable because the network was disabled"
+    assert named("warning: tls", error, cause, hint) == prefix + error
+    assert named(cause, hint) == prefix + cause
+    assert named(error, cause) == prefix + error
+
+
 def test_the_brief_reaches_the_placer(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
