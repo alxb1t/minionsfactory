@@ -565,5 +565,7 @@ def test_the_script_runs_as_a_program(tmp_path: Path) -> None:
         text=True,
         check=False,
     )
-    assert done.returncode == 0
-    assert done.stdout.splitlines()[0].startswith("readers of line 2 — line 2 · src/")
+    assert done.returncode == 0, (done.returncode, done.stdout, done.stderr)
+    assert done.stdout.splitlines()[0].startswith(
+        "readers of line 2 — line 2 · src/"
+    ), (done.returncode, done.stdout, done.stderr)

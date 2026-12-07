@@ -513,5 +513,7 @@ def test_the_script_runs_as_a_program(tmp_path: Path) -> None:
         text=True,
         check=False,
     )
-    assert done.returncode == 2
-    assert done.stdout == "cut_pre: cannot check — `bad_id` is not <digits>-<slug>\n"
+    assert done.returncode == 2, (done.returncode, done.stdout, done.stderr)
+    assert done.stdout == (
+        "cut_pre: cannot check — `bad_id` is not <digits>-<slug>\n"
+    ), (done.returncode, done.stdout, done.stderr)

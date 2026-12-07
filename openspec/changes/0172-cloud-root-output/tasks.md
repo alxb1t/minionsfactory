@@ -5,7 +5,7 @@ The stop of a failed `uv run --script` child names its error, then the "runs as 
 ## Progress
 
 - [x] 1 — stop · moderate
-- [ ] 2 — shown · moderate
+- [x] 2 — shown · moderate
 
 ## 1 — stop
 
@@ -23,20 +23,20 @@ The stop of a failed `uv run --script` child names its error, then the "runs as 
 
 ## 2 — shown
 
-- [ ] 2.1 In `tests/test_cut_context.py`, `test_the_script_runs_as_a_program`: the first assert, on the tuple of return code and stdout, ends `, (done.returncode, done.stdout, done.stderr)`.
+- [x] 2.1 In `tests/test_cut_context.py`, `test_the_script_runs_as_a_program`: the first assert, on the tuple of return code and stdout, ends `, (done.returncode, done.stdout, done.stderr)`.
   Verify: `grep -c -F "done.stderr" tests/test_cut_context.py` prints `1`.
 
-- [ ] 2.2 In `tests/test_facts.py`, `test_the_script_runs_as_a_program`: each assert on `done` ends `, (done.returncode, done.stdout, done.stderr)`.
+- [x] 2.2 In `tests/test_facts.py`, `test_the_script_runs_as_a_program`: each assert on `done` ends `, (done.returncode, done.stdout, done.stderr)`.
   Verify: `grep -c -F "done.stderr" tests/test_facts.py` prints `2`.
 
-- [ ] 2.3 In `tests/test_cut_check.py`, `test_the_script_runs_as_a_program`: each assert on `done` ends `, (done.returncode, done.stdout, done.stderr)`.
+- [x] 2.3 In `tests/test_cut_check.py`, `test_the_script_runs_as_a_program`: each assert on `done` ends `, (done.returncode, done.stdout, done.stderr)`.
   Verify: `grep -c -F "done.stderr" tests/test_cut_check.py` prints `2`.
 
-- [ ] 2.4 In `tests/test_cut_pre.py`, `test_the_script_runs_as_a_program`: each assert on `done` ends `, (done.returncode, done.stdout, done.stderr)`.
+- [x] 2.4 In `tests/test_cut_pre.py`, `test_the_script_runs_as_a_program`: each assert on `done` ends `, (done.returncode, done.stdout, done.stderr)`.
   Verify: `grep -c -F "done.stderr" tests/test_cut_pre.py` prints `2`.
 
-- [ ] 2.5 In `tests/test_release.py`, `test_the_script_runs_as_a_command`: each assert on `done` ends `, (done.returncode, done.stdout, done.stderr)`.
+- [x] 2.5 In `tests/test_release.py`, `test_the_script_runs_as_a_command`: each assert on `done` ends `, (done.returncode, done.stdout, done.stderr)`.
   Verify: `grep -c -F "done.stderr" tests/test_release.py` prints `2`.
 
-- [ ] 2.6 In `tests/test_metric_scripts.py`, `test_the_code_script_runs_as_the_collector_runs_it`: bind each `run(...)` result to `done`, the `broken` name going (`broken.returncode`, `broken.stdout`, `broken.stderr` become `done`'s), and end each assert on it `, (done.returncode, done.stdout, done.stderr)`; the formatter may put the message on lines of its own.
+- [x] 2.6 In `tests/test_metric_scripts.py`, `test_the_code_script_runs_as_the_collector_runs_it`: bind each `run(...)` result to `done`, the `broken` name going (`broken.returncode`, `broken.stdout`, `broken.stderr` become `done`'s), and end each assert on it `, (done.returncode, done.stdout, done.stderr)`; the formatter may put the message on lines of its own.
   Verify: `git grep -c -F "broken.stderr" -- tests/test_metric_scripts.py` prints nothing.

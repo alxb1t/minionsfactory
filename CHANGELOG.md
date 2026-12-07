@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 - `_named` of `skills/mf-cut-change/scripts/cut_context.py` and `skills/mf-cut-change/scripts/facts.py` names a failed `uv run --script` child by the first line of its stdout, else the last non-blank line of its stderr that does not start `warning:`, so uv's leading warning no longer hides the error. `test_a_failed_child_is_named_by_its_error` and `test_a_failed_brief_check_is_named_by_its_error` hold it (0172-cloud-root-output, phase 1).
+- The asserts of the "runs as a program" tests of `tests/test_cut_context.py`, `tests/test_facts.py`, `tests/test_cut_check.py`, `tests/test_cut_pre.py`, `tests/test_release.py` and `tests/test_metric_scripts.py` carry `(done.returncode, done.stdout, done.stderr)` as their message, so a failure shows why the child failed (0172-cloud-root-output, phase 2).
 
 ## [0.138.1] - 2026-12-04
 

@@ -594,7 +594,7 @@ def test_the_script_runs_as_a_program(tmp_path: Path) -> None:
     assert (done.returncode, done.stdout.startswith("cut_context: pack — ")) == (
         0,
         True,
-    )
+    ), (done.returncode, done.stdout, done.stderr)
     assert (root / ".minions" / "changes" / "0116-cut-diet" / "context.md").is_file()
 
 
