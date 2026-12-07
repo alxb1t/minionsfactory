@@ -192,8 +192,12 @@ def test_the_script_runs_as_a_command(repo: Repo) -> None:
         capture_output=True,
         text=True,
     )
-    assert done.returncode == 2
-    assert done.stdout == "release: cannot run — nowhere.md is missing\n"
+    assert done.returncode == 2, (done.returncode, done.stdout, done.stderr)
+    assert done.stdout == "release: cannot run — nowhere.md is missing\n", (
+        done.returncode,
+        done.stdout,
+        done.stderr,
+    )
 
 
 def test_the_git_helper_adds_the_run_options(repo: Repo) -> None:

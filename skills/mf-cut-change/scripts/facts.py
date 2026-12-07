@@ -90,15 +90,26 @@ def _run(argv: list[str], what: str) -> subprocess.CompletedProcess[str]:
         raise Stop(2, f"facts: cannot place — {what}: {error}") from None
 
 
+def _named(done: subprocess.CompletedProcess[str]) -> str:
+    """Return a failed child's error: its first stdout line, else its last stderr line.
+
+    A stderr line that starts `warning:` is skipped; a child with none left gives "".
+    """
+    if first := done.stdout.strip().partition("\n")[0]:
+        return first
+    lines = (line.strip() for line in done.stderr.splitlines())
+    errors = [line for line in lines if line and not line.startswith("warning:")]
+    return errors[-1] if errors else ""
+
+
 def brief_facts(brief: Path) -> list[Fact]:
     """Return the facts of a brief, read by `brief_check.py --facts`.
 
-    A brief it halts on or cannot read stops with exit 2, naming its first line.
+    A brief it halts on or cannot read stops with exit 2, naming the child's error.
     """
     done = _run([*RUNNER, str(BRIEF_CHECK), "--facts", str(brief)], "brief_check.py")
     if done.returncode:
-        first = (done.stdout or done.stderr).strip().partition("\n")[0]
-        raise Stop(2, f"facts: cannot place — {first}")
+        raise Stop(2, f"facts: cannot place — {_named(done)}")
     try:
         found = json.loads(done.stdout)
     except ValueError:

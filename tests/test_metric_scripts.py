@@ -253,17 +253,29 @@ def test_the_code_script_runs_as_the_collector_runs_it(tmp_path: Path) -> None:
             '<testcase name="test_a" time="0.25"/></testsuite></testsuites>',
         },
     )
-    assert run("python-lines").stdout == "44\n"
+    done = run("python-lines")
+    assert done.stdout == "44\n", (done.returncode, done.stdout, done.stderr)
     # Ruff and `pytest --collect-only` start as the collector starts them.
-    assert run("complex-functions").stdout == "1\n"
-    assert run("slowest-test-seconds").stdout == "0.25\n"
-    assert run("no-such-kind").returncode == 2
+    done = run("complex-functions")
+    assert done.stdout == "1\n", (done.returncode, done.stdout, done.stderr)
+    done = run("slowest-test-seconds")
+    assert done.stdout == "0.25\n", (done.returncode, done.stdout, done.stderr)
+    done = run("no-such-kind")
+    assert done.returncode == 2, (done.returncode, done.stdout, done.stderr)
 
     # A tree whose collection fails is a gap, whatever the report says.
     _write(tmp_path, {"tests/test_b.py": "def ("})
-    broken = run("slow-tests")
-    assert broken.returncode == 1 and broken.stdout == ""
-    assert broken.stderr.strip() == "pytest collection failed (exit 2)"
+    done = run("slow-tests")
+    assert done.returncode == 1 and done.stdout == "", (
+        done.returncode,
+        done.stdout,
+        done.stderr,
+    )
+    assert done.stderr.strip() == "pytest collection failed (exit 2)", (
+        done.returncode,
+        done.stdout,
+        done.stderr,
+    )
 
 
 def test_prose_skips_code_and_tables(tmp_path: Path) -> None:
