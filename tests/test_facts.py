@@ -506,6 +506,30 @@ def test_what_cannot_be_read_exits_2(
     assert "no-such-program-here" in exits_2("place", str(good))
 
 
+def test_a_failed_brief_check_is_named_by_its_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stub = tmp_path / "stub.py"
+    _runner(monkeypatch)
+    monkeypatch.setattr(facts, "BRIEF_CHECK", stub)
+
+    def named(*writes: str) -> str:
+        stub.write_text("import sys\n" + "\n".join(writes) + "\nsys.exit(2)\n")
+        with pytest.raises(facts.Stop) as stop:
+            facts.brief_facts(tmp_path / "brief.md")
+        assert stop.value.code == 2
+        return str(stop.value)
+
+    stderr = "sys.stderr.write('warning: tls\\nerror: no brief\\n')"
+    assert named(stderr) == "facts: cannot place — error: no brief"
+    stdout = "sys.stdout.write('halt: bad brief\\nmore\\n')"
+    assert named(stdout, stderr) == "facts: cannot place — halt: bad brief"
+    blank = "sys.stdout.write('\\n')"
+    assert named(blank, stderr) == "facts: cannot place — error: no brief"
+    warning = "sys.stderr.write('warning: tls\\n')"
+    assert named(warning) == "facts: cannot place — "
+
+
 def test_the_brief_reaches_the_placer(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],

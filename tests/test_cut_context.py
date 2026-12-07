@@ -6,6 +6,7 @@ Why: 0116-cut-diet design D4.
 import importlib.util
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
 
@@ -102,6 +103,34 @@ def test_the_brief_sections_come_from_brief_check(
     with pytest.raises(cut_context.Stop) as stop:
         cut_context.brief_sections(brief)
     assert "no-such-program-here" in str(stop.value)
+
+
+def test_a_failed_child_is_named_by_its_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stub = tmp_path / "stub.py"
+    _runner(monkeypatch)
+    monkeypatch.setattr(cut_context, "BRIEF_CHECK", stub)
+    monkeypatch.setattr(cut_context, "BUNDLE", stub)
+
+    def named(call: Callable[[Path], object], *writes: str) -> str:
+        stub.write_text("import sys\n" + "\n".join(writes) + "\nsys.exit(2)\n")
+        with pytest.raises(cut_context.Stop) as stop:
+            call(tmp_path / "brief.md")
+        assert stop.value.code == 2
+        return str(stop.value)
+
+    stderr = "sys.stderr.write('warning: tls\\nerror: no brief\\n')"
+    error = "cut_context: cannot write — error: no brief"
+    assert named(cut_context.brief_sections, stderr) == error
+    assert named(cut_context.decisions_section, stderr) == error
+    stdout = "sys.stdout.write('halt: bad brief\\nmore\\n')"
+    stopped = "cut_context: cannot write — halt: bad brief"
+    assert named(cut_context.brief_sections, stdout, stderr) == stopped
+    blank = "sys.stdout.write('\\n')"
+    assert named(cut_context.brief_sections, blank, stderr) == error
+    warning = "sys.stderr.write('warning: tls\\n')"
+    assert named(cut_context.brief_sections, warning) == "cut_context: cannot write — "
 
 
 def _facts_brief(root: Path, *lines: str) -> Path:

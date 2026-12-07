@@ -167,6 +167,18 @@ def _run(argv: list[str], what: str) -> subprocess.CompletedProcess[str]:
         raise Stop(2, f"cut_context: cannot write — {what}: {error}") from None
 
 
+def _named(done: subprocess.CompletedProcess[str]) -> str:
+    """Return a failed child's error: its first stdout line, else its last stderr line.
+
+    A stderr line that starts `warning:` is skipped; a child with none left gives "".
+    """
+    if first := done.stdout.strip().partition("\n")[0]:
+        return first
+    lines = (line.strip() for line in done.stderr.splitlines())
+    errors = [line for line in lines if line and not line.startswith("warning:")]
+    return errors[-1] if errors else ""
+
+
 def _load(path: Path) -> ModuleType:
     """Return the script at `path` as a module, run by `importlib`."""
     spec = importlib.util.spec_from_file_location(path.stem, path)
@@ -192,12 +204,11 @@ def _read(path: Path) -> str:
 def brief_sections(brief: Path) -> dict[str, list[str]]:
     """Return the brief's sections, read by `brief_check.py --sections`.
 
-    A brief it cannot read stops with exit 2, naming its first line.
+    A brief it cannot read stops with exit 2, naming the child's error.
     """
     done = _run([*RUNNER, str(BRIEF_CHECK), "--sections", str(brief)], "brief_check.py")
     if done.returncode:
-        first = (done.stdout or done.stderr).strip().partition("\n")[0]
-        raise Stop(2, f"cut_context: cannot write — {first}")
+        raise Stop(2, f"cut_context: cannot write — {_named(done)}")
     try:
         found = json.loads(done.stdout)
     except ValueError:
@@ -287,12 +298,11 @@ def facts_section(brief: Path) -> tuple[str, list[Any]]:
 def decisions_section(brief: Path) -> str:
     """Return the `## The decisions` text: `bundle.py --decisions` on the brief.
 
-    A run of it that fails stops with exit 2, naming its first line.
+    A run of it that fails stops with exit 2, naming the child's error.
     """
     done = _run([*RUNNER, str(BUNDLE), "--decisions", str(brief)], "bundle.py")
     if done.returncode:
-        first = (done.stdout or done.stderr).strip().partition("\n")[0]
-        raise Stop(2, f"cut_context: cannot write — {first}")
+        raise Stop(2, f"cut_context: cannot write — {_named(done)}")
     return _section("The decisions", [done.stdout.strip()])
 
 
