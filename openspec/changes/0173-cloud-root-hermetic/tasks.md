@@ -4,18 +4,18 @@ The program test runs without a uv cache, then a failed uv child is named by its
 
 ## Progress
 
-- [ ] 1 — Stub uv in the program test · moderate
+- [x] 1 — Stub uv in the program test · moderate
 - [ ] 2 — Name a failed uv child by its error · moderate
 
 ## 1 — Stub uv in the program test
 
-- [ ] 1.1 **HALT CHECK** `RUNNER` of `skills/mf-cut-change/scripts/cut_context.py` starts with `uv`, so a stub `uv` on the search path is what the script runs.
+- [x] 1.1 **HALT CHECK** `RUNNER` of `skills/mf-cut-change/scripts/cut_context.py` starts with `uv`, so a stub `uv` on the search path is what the script runs.
   Verify: `git grep -q -F 'RUNNER = ("uv"' -- skills/mf-cut-change/scripts/cut_context.py` exits `0`.
-- [ ] 1.2 Run `uv sync --locked`, which builds `.venv`, the interpreter the offline runs below start from; a fresh worktree lacks it.
+- [x] 1.2 Run `uv sync --locked`, which builds `.venv`, the interpreter the offline runs below start from; a fresh worktree lacks it.
   Verify: `ls .venv/bin/python` prints `.venv/bin/python`.
-- [ ] 1.3 In `tests/test_cut_context.py`, `test_the_script_runs_as_a_program` writes the stub `uv` of [D2](design.md#d2) into a folder of its `tmp_path` and starts the script with `env["PATH"]` led by that folder; the file gains `import os` and `import shlex`.
+- [x] 1.3 In `tests/test_cut_context.py`, `test_the_script_runs_as_a_program` writes the stub `uv` of [D2](design.md#d2) into a folder of its `tmp_path` and starts the script with `env["PATH"]` led by that folder; the file gains `import os` and `import shlex`.
   Verify: `env UV_OFFLINE=1 UV_NO_CACHE=1 .venv/bin/python -m pytest -q -p no:cacheprovider tests/test_cut_context.py -k the_script_runs_as_a_program` exits `0`.
-- [ ] 1.4 In `tests/test_cut_context.py`, the module docstring gains the line and the `Why:` text of [D2](design.md#d2).
+- [x] 1.4 In `tests/test_cut_context.py`, the module docstring gains the line and the `Why:` text of [D2](design.md#d2).
   Verify: `git grep -l -F 0173-cloud-root-hermetic -- tests/test_cut_context.py` prints `tests/test_cut_context.py`.
 
 ## 2 — Name a failed uv child by its error

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- `test_the_script_runs_as_a_program` of `tests/test_cut_context.py` starts the script with a stub `uv` first on its search path, which runs the interpreter, so the test needs no uv cache and no network (0173-cloud-root-hermetic, phase 1).
+
 ## [0.138.2] - 2026-12-07
 
 Gate: local 8m33s · CI not read under mf-ship · 0.138.1: local 9m58s · CI not read under mf-ship

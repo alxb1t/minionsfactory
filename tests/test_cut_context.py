@@ -1,9 +1,12 @@
 """The cut's context pack: real git in a scratch repository, `RUNNER` the interpreter.
 
-Why: 0116-cut-diet design D4.
+The program test runs `RUNNER` as a stub `uv` that runs the interpreter.
+Why: 0116-cut-diet design D4; 0173-cloud-root-hermetic design D2.
 """
 
 import importlib.util
+import os
+import shlex
 import subprocess
 import sys
 from collections.abc import Callable
@@ -584,9 +587,16 @@ def test_a_pack_leaves_the_other_name_of_a_hard_linked_context(
 def test_the_script_runs_as_a_program(tmp_path: Path) -> None:
     root = tmp_path / "repo"
     brief = _pack_repo(root)
+    stubs = tmp_path / "stubs"
+    stubs.mkdir()
+    stub = stubs / "uv"
+    stub.write_text(f'#!/bin/sh\nshift 2\nexec {shlex.quote(sys.executable)} "$@"\n')
+    stub.chmod(0o755)
+    env = {**os.environ, "PATH": f"{stubs}{os.pathsep}{os.environ['PATH']}"}
     done = subprocess.run(
         [sys.executable, str(_SCRIPT), str(brief), "0116-cut-diet"],
         cwd=root,
+        env=env,
         capture_output=True,
         text=True,
         check=False,
