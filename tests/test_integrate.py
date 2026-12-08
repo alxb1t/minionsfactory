@@ -999,8 +999,12 @@ def test_fix_read_integrate_unready_refuses_a_link(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(
     ("subject", "held"),
-    [("chore(release): next", False), ("chore(release): v0.2.0", True)],
-    ids=["no-tag", "a-tag"],
+    [
+        ("chore(release): next", False),
+        ("chore(release): v0.2.0 and more", False),
+        ("chore(release): v0.2.0", True),
+    ],
+    ids=["no-tag", "more-after-the-tag", "a-tag"],
 )
 def test_s5_holds_reads_a_release_tip_by_its_tag(
     tmp_path: Path, subject: str, held: bool

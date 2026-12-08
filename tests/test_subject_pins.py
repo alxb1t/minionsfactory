@@ -138,6 +138,7 @@ def test_s1_amended_refuses_a_second_parent(plain: Path) -> None:
     assert not _amended(plain, merge)
 
 
+@pytest.mark.slow
 def test_s1_amended_refuses_another_subject_and_an_outside_path(plain: Path) -> None:
     named = _made(plain, {TASKS_MD: "a\n"}, AMEND)
     other = _made(plain, {TASKS_MD: "b\n"}, NOT_AN_AMEND)
@@ -154,6 +155,7 @@ def test_s1_amended_refuses_another_subject_and_an_outside_path(plain: Path) -> 
 # --- the conductor's amend readers (S6, S7, S8) ------------------------------------
 
 
+@pytest.mark.slow
 def test_conductor_amend_s8_none_off_head(plain: Path) -> None:
     amends = _conduct()["_amends"]
     halted = _head(plain)
@@ -169,6 +171,7 @@ def test_conductor_amend_s8_none_off_head(plain: Path) -> None:
     assert amends(plain, CHANGE, side) == []
 
 
+@pytest.mark.slow
 def test_conductor_amend_s6_refuses_a_second_commit(plain: Path) -> None:
     amend = _conduct()["_amend"]
     allowed = ("tasks.md", "design.md")
@@ -185,6 +188,7 @@ def test_conductor_amend_s6_refuses_a_second_commit(plain: Path) -> None:
     )
 
 
+@pytest.mark.slow
 def test_conductor_amend_s7_refuses_another_subject(plain: Path) -> None:
     supervised = _conduct()["_supervised"]
     before = _head(plain)
@@ -598,6 +602,7 @@ def test_simplify_subject_reset_and_commit(
     assert _head(tree) == near
 
 
+@pytest.mark.slow
 def test_simplify_and_move_subjects_are_written(root: Path) -> None:  # noqa: F811
     sha = _conduct()["_upgrade_commit"](root)
 

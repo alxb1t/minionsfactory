@@ -12496,6 +12496,7 @@ def test_tag_of_reads_no_tag_from_a_word(tmp_path: Path) -> None:
     _git(root, "switch", "-q", "-c", "0001-todo")
     for subject, tag in (
         ("chore(release): next", None),
+        ("chore(release): v0.2.0 and more", None),
         ("chore(release): v0.2.0", "v0.2.0"),
     ):
         _git(root, "commit", "-q", "--allow-empty", "-m", subject)
