@@ -1207,6 +1207,58 @@ def test_review_metrics_books_a_worker_by_its_log_name(tmp_path: Path) -> None:
     ]
 
 
+def test_a_shadow_conformance_worker_is_a_checker(tmp_path: Path) -> None:
+    _findings(tmp_path, "0001-x_conformance.md", _front())
+    sonnet = "claude-sonnet-5-5"
+    claude = (
+        _said(None, "f1", sonnet, input_tokens=4),
+        {"type": "result", "usage": {"input_tokens": 10, "output_tokens": 5}},
+    )
+    _worker_log(tmp_path, "0001-x", "A-converge-shadow-conformance.log", *claude)
+
+    keys = ("role", "round", "model", "tokens", "source")
+    booked = [
+        tuple(w[k] for k in keys)
+        for w in review_metrics._converge_workers(tmp_path, "0001-x")
+    ]
+
+    assert booked == [("shadow-conformance", None, sonnet, 15, "mailbox")]
+
+
+def _escaped(role: dict[str, str], earlier: str) -> list[dict[str, Any]]:
+    """Return the escapes of a change repeating card `earlier` of one with `role`."""
+    source = {"repo": "r", "change": "0001-a", "roles": [role], "repeats": []}
+    later = {
+        "repo": "r",
+        "change": "0002-b",
+        "roles": [],
+        "repeats": [("R1", "1", earlier)],
+    }
+    return review_metrics.escapes([source, later])
+
+
+def test_an_old_era_role_names_its_repeats_executor() -> None:
+    [found] = _escaped({"role": "review", "executor": "codex"}, "R2")
+
+    assert (found["role"], found["executor"]) == ("conformance", "codex")
+    [found] = _escaped({"role": "security", "executor": "claude"}, "S2")
+    assert (found["role"], found["executor"]) == ("adversarial", "claude")
+    [found] = _escaped({"role": "security", "executor": "claude"}, "R2")
+    assert (found["role"], found["executor"]) == ("conformance", None)
+
+
+def test_an_earlier_s_id_is_adversarial() -> None:
+    adversarial = {"role": "adversarial", "executor": "codex"}
+    conformance = {"role": "conformance", "executor": "claude"}
+
+    for earlier, role in (("S4", "adversarial"), ("R4", "conformance")):
+        [found] = _escaped(adversarial, earlier)
+        assert found["role"] == role
+        assert found["earlier"] == f"1·{earlier}"
+    [found] = _escaped(conformance, "S4")
+    assert (found["role"], found["executor"]) == ("adversarial", None)
+
+
 def test_workers_are_priced_per_round_and_role(tmp_path: Path) -> None:
     # A round's record sums its own run's workers alone, never another run's of
     # the same round number; a worker placed in no run joins no record.

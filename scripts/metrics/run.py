@@ -28,6 +28,7 @@ import mflib.debtfile
 import mflib.eras
 import mflib.findings
 import mflib.layout
+import mflib.line
 import mflib.marks
 import mflib.prices
 import mflib.runlog
@@ -37,15 +38,10 @@ import mflib.statuslog
 TIMEOUT_SECONDS = 600
 # why: a run log line is cut here, so no line is held whole; 0162-metric-scripts D6
 PART = 262_144
-STATIONS = ("build", "converge", "integrate", "release", "rescue", "supervise")
+STATIONS = mflib.line.METRIC_STATIONS
 # The checkers an older converge's mailbox started: no stage of their own, so no
 # minutes. Why: 0097-cross-model design D11.
-CHECKERS = (
-    "converge-conformance",
-    "converge-adversarial",
-    "converge-shadow-conformance",
-    "converge-shadow-adversarial",
-)
+CHECKERS = mflib.line.MAILBOX_CHECKERS
 # A worker the converge script starts, as its checkers are: e.g. `converge-fix-r2`.
 # Why: 0108-converge-script design D4, D10.
 WORKER = re.compile(r"converge-[a-z-]+-r\d+")
@@ -53,7 +49,7 @@ HALT = re.compile(r"(\w+) (?:check fail|worker exit|timed out)\b")
 STAGES = ("build", "converge", "catch-up", "integrate")
 # The stages a version's cost sums; the release's own log is still being written.
 SPENT = (*STAGES, "rescue", "supervise")
-ROLES = ("conformance", "adversarial")
+ROLES = mflib.line.ROLES
 MODEL_USAGE = (
     "inputTokens",
     "outputTokens",
@@ -671,7 +667,7 @@ METRICS: dict[str, Callable[[Version], Number]] = {
     "amend-rounds": Version.amends,
     **{
         f"halts-{station}": lambda v, s=station: v.halts(s)
-        for station in ("build", "converge", "integrate", "release")
+        for station in mflib.line.CONDUCTOR_STATIONS
     },
     "rescues-fixed": lambda v: v.rescues("fixed"),
     "rescues-diagnosed": lambda v: v.rescues("diagnosed"),

@@ -360,6 +360,21 @@ def test_write_stops_with_2_when_git_finds_no_repository(
     assert not (outside / ".minions").exists()
 
 
+def test_write_refuses_a_change_id_with_trailing_text(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _git_init(tmp_path)
+    brief = str(_write(tmp_path, _READY))
+    monkeypatch.chdir(root)
+    for word in ("0001-a x", "0001-a\n", "0001-a-"):
+        argv = ["--models", brief, "0083-plan-queues", "--write", word]
+        assert brief_check.main(argv) == 2
+        assert capsys.readouterr().out == (
+            f"brief: cannot write — not a change id: `{word}`\n"
+        )
+    assert not (root / ".minions").exists()
+
+
 def test_the_sections_flag_prints_each_section_as_json(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -1003,6 +1018,21 @@ def test_a_models_line_naming_a_skip(
         " build · converge · release · cut, then any of build-moderate · build-close"
         " · conformance · adversarial · fix · rescue · supervise, each <model>"
         " <effort>, or skip for converge, conformance and adversarial, then shadow",
+    ]
+
+
+def test_a_later_part_is_checked_after_a_skips_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    stations = "build a b · converge a b · release a b · cut a b"
+    line = f"{stations} · adversarial skip x · fix other/a b"
+    brief = _READY + f"2. **ok** · minor · after: none\n   - models: {line}\n"
+
+    assert brief_check.main([str(_write(tmp_path, brief))]) == 1
+
+    assert capsys.readouterr().out.splitlines() == [
+        "brief: halt — ## For the cut: item 2 — a skip takes no model or effort",
+        "brief: halt — ## For the cut: item 2 — not a host: `other`",
     ]
 
 

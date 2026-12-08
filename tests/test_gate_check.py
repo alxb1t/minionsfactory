@@ -427,6 +427,20 @@ def test_a_planned_change_that_removes_an_unquoted_line_halts(tmp_path: Path) ->
     assert "\n  removed: Makefile: SHELL := /bin/bash -o pipefail\n" in result.stdout
 
 
+def test_a_probe_change_is_refused(tmp_path: Path) -> None:
+    base = _branch(tmp_path, {"Makefile": _GATE}, _UNPLANNED, {"README.md": "x\n"})
+
+    done = subprocess.run(
+        [sys.executable, str(_SCRIPT), "--change", "probe", "--base", base],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+    )
+
+    assert (done.returncode, done.stdout) == (2, "")
+    assert done.stderr.endswith("--change: not a change id: probe\n")
+
+
 def test_a_planned_change_the_task_quotes_passes(tmp_path: Path) -> None:
     branch = {"Makefile": "gate:\n\techo a\n\t-echo c\n"}
     tasks = _planned("\n  It drops `echo b` and adds `-echo c`.")

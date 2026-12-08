@@ -9,7 +9,6 @@ Why: 0081-cut-awake design D1.
 
 import argparse
 import os
-import re
 import signal
 import subprocess
 import sys
@@ -17,12 +16,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import mflib.layout
+import mflib.line
 import mflib.platform
 
 TIMEOUT_SECONDS = 600
 HOLD_SECONDS = 7200
 LAUNCHERS = {"sh", "bash", "zsh", "dash", "ksh", "fish", "csh", "tcsh", "uv"}
-CHANGE_ID = re.compile(r"\d+-[a-z0-9]+(?:-[a-z0-9]+)*")
+CHANGE_ID = mflib.line.CHANGE_ID
 
 
 class Stop(Exception):

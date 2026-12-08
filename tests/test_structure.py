@@ -8,6 +8,7 @@ from collections import Counter
 from pathlib import Path
 
 import pytest
+from mflib import line as _line
 from mflib import marks
 
 _REPO = Path(__file__).resolve().parent.parent
@@ -38,12 +39,11 @@ LOADS_OUTSIDE: frozenset[tuple[str, str]] = frozenset(
         ("viewer.py", "converge.py"),
     }
 )
-CYCLE_FILES: frozenset[str] = frozenset({"brief_check.py", "conduct.py", "pin.py"})
+CYCLE_FILES: frozenset[str] = frozenset({"brief_check.py", "conduct.py"})
 PRIVATE_REACH: frozenset[tuple[str, str]] = frozenset(
     {
         ("brief_check.py", "_plain_row"),
         ("brief_check.py", "_rows"),
-        ("pin.py", "_scratch"),
         ("review_metrics.py", "_STYLE"),
         ("viewer.py", "_build_halt"),
         ("viewer.py", "_claim"),
@@ -75,6 +75,18 @@ FORMAT_SITES: frozenset[tuple[str, str]] = frozenset(
         ("cut_context.py", "- **"),
     }
 )
+LIST_SITES: frozenset[tuple[str, tuple[str, ...]]] = frozenset(
+    {
+        # a pick of stations or stages at one branch, which no table names
+        ("conduct.py", ("converge", "integrate")),
+        ("conduct.py", ("converge", "release")),
+        ("conduct.py", ("converge-halted", "integrating")),
+        ("conduct.py", ("integrate", "release")),
+        ("conduct.py", ("rescue", "build")),
+        ("conduct.py", ("rescue", "supervise")),
+    }
+)
+_TABLES = [value for value in vars(_line).values() if isinstance(value, tuple)]
 _OS_WORDS = re.compile(r"\b(sandbox-exec|bwrap|caffeinate|sysctl|ps)\b")
 _PORT = "skills/mflib/platform.py"
 _LAYOUT = "skills/mflib/layout.py"
@@ -494,6 +506,43 @@ def check_formats(
     }
     shown = {f"{file} spells {name}" for file, name in listed}
     return _against(found, shown, "a format name outside skills/mflib/", "FORMAT_SITES")
+
+
+def _words(node: ast.AST) -> tuple[str, ...]:
+    """Return the strings of a literal tuple, set or list of strings, else `()`.
+
+    e.g. `("a", "b")` → `("a", "b")`, `("a", *rest)` → `()`
+    """
+    if not isinstance(node, ast.Tuple | ast.Set | ast.List):
+        return ()
+    words = tuple(
+        item.value
+        for item in node.elts
+        if isinstance(item, ast.Constant) and isinstance(item.value, str)
+    )
+    return words if len(words) == len(node.elts) else ()
+
+
+def check_lists(
+    root: Path, listed: frozenset[tuple[str, tuple[str, ...]]] = LIST_SITES
+) -> list[str]:
+    """Return a breach line for each literal list of the line's words outside the home.
+
+    e.g. `["x.py lists ('claude', 'codex'): a literal list of one table of line.py, …"]`
+    Why: 0174-names design D9.
+    """
+    found = {
+        f"{path.rpartition('/')[2]} lists {words}"
+        for path, tree in _parse(root).items()
+        if not path.startswith(_HOME)
+        for node in ast.walk(tree)
+        if len(words := _words(node)) > 1
+        and any(set(words) <= set(table) for table in _TABLES)
+    }
+    shown = {f"{file} lists {words}" for file, words in listed}
+    return _against(
+        found, shown, "a literal list of one table of line.py", "LIST_SITES"
+    )
 
 
 def _loads_home(node: ast.stmt) -> bool:
@@ -1213,6 +1262,67 @@ def test_check_formats_card_head_passes_the_findings_module(tmp_path: Path) -> N
 def test_check_formats_passes_a_docstring(tmp_path: Path, source: str) -> None:
     root = _plant(tmp_path, {"scripts/x.py": source})
     assert check_formats(root, listed=frozenset()) == []
+
+
+_PAIR = ("claude", "codex")
+
+
+def test_check_lists_holds_on_the_tree() -> None:
+    assert check_lists(_REPO) == []
+
+
+def test_check_lists_fails_on_a_planted_tuple(tmp_path: Path) -> None:
+    root = _plant(tmp_path, {"scripts/x.py": 'X = ("hard", "moderate")\n'})
+    assert check_lists(root, listed=frozenset()) == [
+        "x.py lists ('hard', 'moderate'): a literal list of one table of line.py,"
+        " not listed in LIST_SITES"
+    ]
+
+
+def test_check_lists_fails_on_a_planted_set(tmp_path: Path) -> None:
+    root = _plant(tmp_path, {"skills/mf-a/scripts/x.py": 'X = {"human", "released"}\n'})
+    assert check_lists(root, listed=frozenset()) == [
+        "x.py lists ('human', 'released'): a literal list of one table of line.py,"
+        " not listed in LIST_SITES"
+    ]
+
+
+def test_check_lists_fails_on_a_planted_list(tmp_path: Path) -> None:
+    root = _plant(tmp_path, {"scripts/x.py": 'X = ["minor", "patch"]\n'})
+    assert check_lists(root, listed=frozenset()) == [
+        "x.py lists ('minor', 'patch'): a literal list of one table of line.py,"
+        " not listed in LIST_SITES"
+    ]
+
+
+def test_check_lists_passes_a_listed_site(tmp_path: Path) -> None:
+    root = _plant(tmp_path, {"scripts/x.py": 'X = ("claude", "codex")\n'})
+    assert check_lists(root, listed=frozenset({("x.py", _PAIR)})) == []
+
+
+def test_check_lists_fails_on_a_listed_site_that_is_gone(tmp_path: Path) -> None:
+    root = _plant(tmp_path, {"scripts/x.py": ""})
+    assert check_lists(root, listed=frozenset({("x.py", _PAIR)})) == [
+        "x.py lists ('claude', 'codex'): listed in LIST_SITES, not found"
+    ]
+
+
+_MIXED = """\
+A = ("build", "fix")
+B = ("build", *OTHERS)
+C = ("build", 1)
+D = ("build",)
+E = {"build": "converge"}
+F = ("build", "claude")
+"""
+
+
+def test_check_lists_passes_a_mixed_tuple_and_the_home(tmp_path: Path) -> None:
+    root = _plant(
+        tmp_path,
+        {"scripts/x.py": _MIXED, "skills/mflib/y.py": 'Z = ("claude", "codex")\n'},
+    )
+    assert check_lists(root, listed=frozenset()) == []
 
 
 _SEEDED = f"import sys\nfrom pathlib import Path\n\n{SEED}\nimport mflib.platform\n"

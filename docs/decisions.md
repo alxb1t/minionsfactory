@@ -12,7 +12,7 @@ An id in force is never reused or renumbered. A new decision takes the next numb
     └─ Planning ─┘       └─ The check loop and the release ─┘
      D5…D10, D38, D58, D59, D62, D81, D65, D69, D77, D80  D11…D17, D40, D43, D49, D50, D82, D63, D64, D66, D68, D71, D73, D74, D75, D78, D79, D92
 
-  The shape D1…D4, D52, D83 · The target repo D18, D46, D48 · Repo conventions D19…D23, D36, D37, D39, D41, D42, D44, D45, D47, D51, D53, D55, D56, D57, D94, D60, D61, D67, D70, D72, D76, D84, D85, D95, D86, D87, D88, D89, D91, D93
+  The shape D1…D4, D52, D83, D96 · The target repo D18, D46, D48 · Repo conventions D19…D23, D36, D37, D39, D41, D42, D44, D45, D47, D51, D53, D55, D56, D57, D94, D60, D61, D67, D70, D72, D76, D84, D85, D95, D86, D87, D88, D89, D91, D93
 ```
 
 ## The shape
@@ -73,7 +73,8 @@ the map, the loads, the private names, the cycles, the OS commands, the state pa
 `skills/mflib/layout.py`, the format names spelled outside `skills/mflib/` — the card head `- **`, written by
 `skills/mflib/findings.py` and `skills/mflib/debtfile.py`, the status log's name `status_log.md` and its heading
 `## Run`, written by `skills/mflib/statuslog.py`, and the run log's title `# Ship run` and the event's
-clock `\d\d:\d\d:\d\d`, in either spelling, written by `skills/mflib/runlog.py`, among them — the seed line its folder fixes before a script's first `mflib` import, and a threat-model
+clock `\d\d:\d\d:\d\d`, in either spelling, written by `skills/mflib/runlog.py`, and a literal tuple, set or list of strings that are all words of one table of
+`skills/mflib/line.py`, written outside the home ([D96](#d96--the-lines-own-words-live-once-in-skillsmflibline-py)), among them — the seed line its folder fixes before a script's first `mflib` import, and a threat-model
 surface for each Python file under `skills/`, in `make gate` and `make check`.**
 
 - **Why:** the refactoring series moves code one region at a time, and a shape no gate holds drifts back with the next
@@ -84,7 +85,19 @@ surface for each Python file under `skills/`, in `make gate` and `make check`.**
   only the files it loads and the private name it reaches · a name that is no load, held as an edge · a row in `docs/modules.md`
   for each new script.
 - **Rejected:** a layer table beyond the map's layers · a rule per file · a new gate step · a decision per rule.
-- **Amends:** D2, D57 and D79, each edited where it lives.
+- **Amends:** D2, D57 and D79, each edited where it lives; [D96](#d96--the-lines-own-words-live-once-in-skillsmflibline-py) adds the lists kind here.
+
+### D96 · The line's own words live once, in `skills/mflib/line.py`
+
+**The stations, roles, executors, bump kinds, phase ratings, halt stages, the change-id patterns and the remote call's
+settings stand once in the home, `skills/mflib/line.py`. A script binds its list to the home's table, and
+`tests/test_structure.py` fails a literal list of them outside the home.**
+
+- **Why:** a list spelt where it is read comes back with the next feature, and no gate sees the fifth copy.
+- **Accepts:** a binding of the same name in each reader · the lists of `brief_check.py` and `run.py` that hold a word of
+  their own · the sites `LIST_SITES` lists, which only shrink.
+- **Rejected:** a module per list · a rename in each reader · a list of efforts.
+- **Amends:** D83, which gains the lists kind.
 
 ## Planning
 

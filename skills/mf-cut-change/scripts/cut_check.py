@@ -23,6 +23,7 @@ from typing import Any, NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import mflib.layout
+import mflib.line
 
 TIMEOUT_SECONDS = 600
 HERE = Path(__file__).resolve().parent
@@ -31,7 +32,7 @@ VERIFY_CHECK = HERE / "verify_check.py"
 CONVERGE = HERE.parents[1] / "mf-converge" / "scripts"
 GATE_CHECK = CONVERGE / "gate_check.py"
 PLAN_CHECK = CONVERGE / "plan_check.py"
-CHANGE_ID = re.compile(r"\d+-[a-z0-9]+(?:-[a-z0-9]+)*")
+CHANGE_ID = mflib.line.CHANGE_ID
 PROGRESS = re.compile(r"^- \[[ x]\] (\d+) — (.+)$")
 PHASE = re.compile(r"(\d+) — ")
 PERSON_PHASE = re.compile(r"\*\*HUMAN")
@@ -311,7 +312,9 @@ def row_i4(change: Change, plan: dict[str, Any]) -> str | None:
     if not phases:
         problems.append("`## Progress` lists no phase")
     for phase in phases:
-        if not phase[2].endswith((" · moderate", " · hard")):
+        if not phase[2].endswith(
+            tuple(f" · {rating}" for rating in mflib.line.RATINGS)
+        ):
             problems.append(f"phase {phase[1]} lacks ` · moderate` or ` · hard`")
         if int(phase[1]) not in sections:
             problems.append(f"phase {phase[1]} has no `## {phase[1]} — …` section")
@@ -369,7 +372,7 @@ def row_i12(change: Change, plan: dict[str, Any]) -> str | None:
 def row_i13(change: Change, bump: str | None) -> str | None:
     """Return why the proposal's `bump:` is not `minor` or `patch`, or not the given."""
     found = frontmatter(change.proposal).get("bump")
-    if found not in ("minor", "patch"):
+    if found not in mflib.line.BUMPS:
         return "proposal.md opens no frontmatter with `bump: minor` or `bump: patch`"
     if bump not in (None, found):
         return f"`bump: {found}` is not the bump given, {bump}"

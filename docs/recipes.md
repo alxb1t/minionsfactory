@@ -1,6 +1,6 @@
 # MinionsFactory — the recipes
 
-What an extension edits today: a station, a state file, a new fact on the board, an OS, an executor. Each section names the files, the row it
+What an extension edits today: a station, a state file, a new fact on the board, an OS, an executor, a converge role. Each section names the files, the row it
 adds to [the module map](modules.md) and the structure rule of `tests/test_structure.py` that holds it, per
 [D83](decisions.md#d83--the-code-is-layered-with-named-seams-held-by-the-gate).
 
@@ -19,8 +19,8 @@ A new `mf-*` skill, with or without scripts.
 | `skills/mf-<name>/SKILL.md` | the station's instructions; its frontmatter follows the Agent Skills standard, with `name`, `description`, `license` and `compatibility`; `pin.py` exports the `skills/` tree and links each `mf-*` folder, so the pin needs no edit |
 | `skills/mf-<name>/scripts/<script>.py` | each script, a `uv` script per [the coding standards](../CODING_STANDARDS.md) |
 | `tests/test_<script>.py` | each script's tests |
-| `skills/mf-ship/scripts/conduct.py` | when `mf-ship` starts it: `STATIONS` or `PLANNED`, and its prompt in `PROMPTS` |
-| `skills/mf-plan/scripts/brief_check.py` | when the brief picks its model: `STATIONS` |
+| `skills/mflib/line.py` | the station's name in `STATIONS`, and in each subset its reader holds: `CONDUCTOR_STATIONS` for the conductor, `BRIEF_STATIONS` for the brief's model pick, `METRIC_STATIONS` for the metrics |
+| `skills/mf-ship/scripts/conduct.py` | when `mf-ship` starts it: `PLANNED`, and its prompt in `PROMPTS` |
 | `AGENTS.md`, `README.md` | the station in the `skills/` bullet of *Layout*, and a row in the README's table of skills |
 
 - **Row:** one per script, layer `station`, its `names` cell the base names it names, `—` for none.
@@ -28,7 +28,8 @@ A new `mf-*` skill, with or without scripts.
   by base name, and `check_map` fails on a base name that more than one file holds.
 - **Rules:** `check_map` holds the row. `check_loads` lets the script name a file of its own folder or of the shared
   home, never another station's script or `conduct.py`. `check_cycles` and `check_names` hold no cycle and no `_name`
-  taken from a named file.
+  taken from a named file. `check_lists` fails a literal list of station names outside `skills/mflib/line.py`: a reader
+  binds the home's table.
 
 ## A state file
 
@@ -107,9 +108,9 @@ A worker host beside `claude` and `codex`.
 
 | file | edit |
 |---|---|
-| `skills/mf-ship/scripts/conduct.py` | `EXECUTORS`; `argv`, its command line and sandbox flags; `_executor_missing`; its log readers beside `_codex_denied`, `_codex_limit` and `usage_limit` |
+| `skills/mflib/line.py` | `EXECUTORS`, which the conductor's `--executor` choices and the brief's host check read |
+| `skills/mf-ship/scripts/conduct.py` | `argv`, its command line and sandbox flags; `_executor_missing`; its log readers beside `_codex_denied`, `_codex_limit` and `usage_limit` |
 | `skills/mflib/layout.py` | `SKILLS`, each host's skills folder, which the conductor checks and the pin links |
-| `skills/mf-plan/scripts/brief_check.py` | `HOSTS`, the executors a brief may name |
 | `skills/mf-converge/scripts/converge.py` | `fixer`, its attribution line; `Host`, when it needs a call the conductor does not give |
 | `skills/mf-review-metrics/scripts/review_metrics.py` | its session reader beside `_codex_sessions`, `_codex_spent` and `_codex_usage` |
 | `tests/escape_drill.py` | the sandbox-escape drill for it |
@@ -120,3 +121,20 @@ one module there.
 - **Row:** none, unless the extension adds a script; then a row as for a station.
 - **Rules:** `check_loads` holds that `converge.py` reaches an executor through the `Host` the conductor hands it,
   never by naming `conduct.py`. `check_names` holds that no reader takes a new `_name` from `conduct.py`.
+
+## A new converge role
+
+A checker beside `conformance` and `adversarial`, whose cards a worker writes under its own prefix.
+
+| file | edit |
+|---|---|
+| `skills/mflib/line.py` | the role in `ROLES`, and its card-id prefix in `PREFIXES`; `ROLE_OF` is the inverse and needs no edit |
+| `skills/mflib/findings.py` | the role's blocking grades in `BLOCKS` |
+| `skills/mflib/eras.py` | the role's old name in `ROLES`: `CHECKED` of `skills/mf-review-metrics/scripts/review_metrics.py` pairs it with the home's roles by position, and fails on import when the two differ in length |
+| `skills/mf-converge/scripts/converge.py` | the pickup check's `conformance, adversarial = ROLES`, which unpacks exactly two roles |
+| `tests/test_line.py`, `tests/test_list_pins.py` | the literals that pin the roles, the prefixes and the grades |
+
+- **Row:** none, unless the extension adds a script; then a row as for a station.
+- **Rules:** `check_lists` fails a literal list of the roles outside `skills/mflib/line.py`: each reader binds
+  `ROLES` and names a card's role through `ROLE_OF`, per
+  [D96](decisions.md#d96--the-lines-own-words-live-once-in-skillsmflibline-py).

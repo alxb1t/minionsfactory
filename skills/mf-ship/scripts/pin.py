@@ -9,23 +9,20 @@ Why: 0068-pinned-release design D1, D2 and D3.
 
 import argparse
 import contextlib
-import functools
 import os
 import re
-import runpy
 import subprocess
 import sys
 import tarfile
 import tempfile
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import mflib.kept
 import mflib.layout
+import mflib.line
 
-CONDUCT = Path(__file__).resolve().with_name("conduct.py")
 TAG = re.compile(r"v(\d+)\.(\d+)\.(\d+)")
 NO_HOOKS = ("-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null")
 NO_ORIGIN = (
@@ -36,12 +33,6 @@ FAILURES = (OSError, subprocess.SubprocessError)
 
 class Refused(Exception):
     """An install or a move that cannot go on; its message says why."""
-
-
-@functools.cache
-def _conduct() -> dict[str, Any]:
-    """Return the conductor's namespace: its scratch folder and remote call options."""
-    return runpy.run_path(str(CONDUCT))
 
 
 def holder(mark: Path) -> int | None:
@@ -100,12 +91,12 @@ def _out(cwd: Path, *args: str) -> str:
 
 @contextlib.contextmanager
 def _scratch() -> Iterator[Path]:
-    """Yield an empty bare repo in the conductor's scratch folder, for remote calls.
+    """Yield an empty bare repo in a scratch folder of the home, for remote calls.
 
     Taken as `GIT_DIR`, it stops git finding a repo a worker planted above the folder.
     Why: 0052-security-hardening design D9.
     """
-    with _conduct()["_scratch"]() as scratch:
+    with mflib.layout.scratch() as scratch:
         _out(Path(scratch), "init", "-q", "--bare", "--template=")
         yield Path(scratch)
 
@@ -113,15 +104,14 @@ def _scratch() -> Iterator[Path]:
 def _remote(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
     """Return a remote git call with `cwd`, a `_scratch` repo, as its `GIT_DIR`.
 
-    It reads the operator's config and no repo's above `cwd`. It takes the conductor's
+    It reads the operator's config and no repo's above `cwd`. It takes the line's git
     timeout and, with no ssh command the operator set, its ssh options.
     """
-    conduct = _conduct()
     env = {**os.environ, "GIT_DIR": str(cwd)}
     named = _git(cwd, "config", "--get", "core.sshCommand", env=env).stdout.strip()
     if not named and not any(env.get(name) for name in ("GIT_SSH_COMMAND", "GIT_SSH")):
-        env["GIT_SSH_COMMAND"] = conduct["SSH_COMMAND"]
-    return _git(cwd, *args, env=env, timeout=conduct["GIT_TIMEOUT"])
+        env["GIT_SSH_COMMAND"] = mflib.line.SSH_COMMAND
+    return _git(cwd, *args, env=env, timeout=mflib.line.GIT_TIMEOUT)
 
 
 def _origin(primary: Path) -> str | None:

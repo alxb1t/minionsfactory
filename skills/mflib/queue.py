@@ -8,7 +8,6 @@ import errno
 import fcntl
 import json
 import os
-import re
 import stat
 import types
 import typing
@@ -16,9 +15,9 @@ from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import Any, NotRequired, TypedDict, TypeGuard
 
-from . import layout, statefile
+from . import layout, line, statefile
 
-CHANGE_ID = re.compile(r"(\d+)-([a-z0-9]+(?:-[a-z0-9]+)*)")
+CHANGE_ID = line.CHANGE_ID
 UNREADABLE = {"halt": "the queue entry is unreadable"}
 BOUND_ENTRY = 262144
 BOUND_RECORD = 65536

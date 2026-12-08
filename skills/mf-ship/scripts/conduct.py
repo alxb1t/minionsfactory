@@ -49,6 +49,7 @@ import mflib.findings
 import mflib.judged
 import mflib.kept
 import mflib.layout
+import mflib.line
 import mflib.marks
 import mflib.modelsfile
 import mflib.platform
@@ -59,7 +60,7 @@ import mflib.statuslog
 
 TIMEOUT = 10800
 STAMP = "%Y%m%d-%H%M%S"
-GIT_TIMEOUT = 60
+GIT_TIMEOUT = mflib.line.GIT_TIMEOUT
 PUSH_TIMEOUT = 1800
 PYPI_INDEX = "https://pypi.org/simple"
 PREFETCH_SECONDS = 600
@@ -111,8 +112,8 @@ NOTE_BOUND = 60000
 DECISIONS = "docs/decisions.md"
 # A started build's gate and rules: changed since its base, they are merged in.
 GATE_FILES = ("Makefile", "*.mk", "AGENTS.md", "CODING_STANDARDS.md", "CONTRIBUTING.md")
-SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
-CHANGE_ID = re.compile(rf"(\d+)-({SLUG.pattern})")
+SLUG = mflib.line.SLUG
+CHANGE_ID = mflib.line.CHANGE_ID
 DEPENDENCIES = "## Dependencies"
 INLINE_HEADING = re.compile(r"<h[1-6](?:[\s/>]|$)", re.IGNORECASE)
 BLOCK_HEADING = re.compile(r"<h[12](?:[\s/>]|$)", re.IGNORECASE)
@@ -142,7 +143,7 @@ RELEASE_SUBJECT = re.compile(r"chore\(release\): (\S+)")
 EVENT = mflib.runlog.EVENT
 last_log = mflib.runlog.newest
 TAG = re.compile(r"v\d+\.\d+\.\d+")
-HALTS = ("integrating", "released", "human", "converge-halted")
+HALTS = mflib.line.HALTS
 AMENDED = "amended: HEAD past the halted head"
 # A halt before round 1 runs again once a run at its head.
 # Why: 0084-ship-fixes-2 design D1.
@@ -153,7 +154,7 @@ STUCK = (*HALTS, "waiting")
 # The lines of each phase's append to the build's notes the run keeps.
 # Why: 0102-build-per-phase design D3.
 NOTES = 40
-STATIONS = ("build", "converge", "integrate", "release")
+STATIONS = mflib.line.CONDUCTOR_STATIONS
 FIXER = "converge.fix"
 WORKERS = ("converge.conformance", "converge.adversarial", FIXER)
 # The stations a missing Codex does not halt. Why: 0132-cloud-run design D5.
@@ -200,10 +201,10 @@ AMENDS = ("tasks.md", "design.md")
 # A line the converge fixer appends to a decision's entry; the run reads it as no
 # decision change. Why: 0103-fewer-rounds design D3.
 FIX_NOTE = re.compile(r"Fix note \(\d{4}-\d{2}-\d{2}, [RS]\d+\): \S.*")
-ROLES = ("conformance", "adversarial")
+ROLES = mflib.line.ROLES
 # The Status words that leave a security card unheld. Why: 0138-findings design D5.
 CLOSED = ("fixed", "verified", "wontfix", "accepted")
-EXECUTORS = ("claude", "codex")
+EXECUTORS = mflib.line.EXECUTORS
 SKILLS_DIR = Path(__file__).resolve().parents[2]
 # The longest one script's environment takes to build. Why: 0112-uv-race design D2.
 SYNC_SECONDS = 600
@@ -211,7 +212,7 @@ CONFIG_CHANGED = "the local git config changed during the run: {file} differs"
 GIT_FILES = (".git/config", ".git/info/attributes")
 SCANNER = "betterleaks"
 LEAKED = 3
-SSH_COMMAND = "ssh -o ConnectTimeout=15 -o BatchMode=yes"
+SSH_COMMAND = mflib.line.SSH_COMMAND
 TOOLS = ("Read", "Glob", "Grep", "Agent", "Skill")
 # The tools a Claude worker starts with, by `--tools`; any other station takes
 # `WORKER_TOOLS`. Why: 0100-worker-diet design D1.
@@ -726,7 +727,8 @@ def _rating(title: str) -> str:
     e.g. "Two · moderate" → "moderate"; "Three" → "hard"
     Why: 0102-build-per-phase design D5.
     """
-    return "moderate" if title.endswith(" · moderate") else "hard"
+    hard, moderate = mflib.line.RATINGS
+    return moderate if title.endswith(f" · {moderate}") else hard
 
 
 def _folder_fd(root: Path, *parts: str) -> int:
@@ -2053,21 +2055,6 @@ def _read_url(primary: Path, first_read: bool) -> str | None:
     return fetch[0] if fetch and readable else None
 
 
-def _scratch() -> tempfile.TemporaryDirectory[str]:
-    """Return a scratch folder in the home folder, which no worker can write.
-
-    Where the home folder refuses it, this process is itself in a sandbox, and the
-    temp folder serves.
-    """
-    prefix = mflib.layout.SCRATCH_PREFIX
-    try:
-        return tempfile.TemporaryDirectory(
-            dir=mflib.layout.scratch_parent(), prefix=prefix
-        )
-    except OSError:
-        return tempfile.TemporaryDirectory(prefix=prefix)
-
-
 def _outside(
     primary: Path, *args: str, timeout: int = GIT_TIMEOUT, keep: bool = False
 ) -> subprocess.CompletedProcess[str]:
@@ -2076,7 +2063,7 @@ def _outside(
     `keep` stores what it downloads there. Why: 0052-security-hardening design D9;
     0062-offline-origin design D3; 0132-cloud-run design D3.
     """
-    with _scratch() as scratch:
+    with mflib.layout.scratch() as scratch:
         root = Path(scratch)
         _git(root, "init", "-q", "--bare", "--template=")
         objects = _git(
@@ -2101,7 +2088,7 @@ def _scan(primary: Path, base: str | None, sha: str) -> None:
     """
     commits = f"{base}..{sha}" if base else sha
     span = f"--remerge-diff {commits}"
-    with _scratch() as scratch:
+    with mflib.layout.scratch() as scratch:
         root = Path(scratch)
         _git(root, "init", "-q", "--bare", "--template=")
         objects = _git(
@@ -7691,7 +7678,7 @@ def _upgrade_commit(primary: Path) -> str | None:
     if not mflib.kept.moved_fits(sorted(written)):
         raise Skipped("the step's record would pass the bound it is read under")
     head = _git(primary, "rev-parse", "HEAD").strip()
-    with _scratch() as scratch:
+    with mflib.layout.scratch() as scratch:
         env = {**os.environ, "GIT_INDEX_FILE": str(Path(scratch) / "index")}
         index = functools.partial(_run, primary, env=env)
         steps = [index("read-tree", head)]
@@ -9860,25 +9847,25 @@ def main(argv_: list[str] | None = None) -> int:
     logging = commands.add_parser("log", help="exit 0 when a run log is complete")
     logging.add_argument("--verify", required=True, metavar="run-log")
     running = commands.add_parser("run", help="the loop")
-    running.add_argument("--executor", required=True, choices=("claude", "codex"))
+    running.add_argument("--executor", required=True, choices=EXECUTORS)
     running.add_argument("--detach", action="store_true")
     cutting = commands.add_parser("cut", help="queue a settled brief for a run to cut")
     cutting.add_argument("slug")
-    cutting.add_argument("bump", choices=("minor", "patch"))
+    cutting.add_argument("bump", choices=mflib.line.BUMPS)
     cutting.add_argument("brief", metavar="brief=<path>")
     cutting.add_argument("links", metavar="[after=<ids>] [beside=<ids>]", nargs="*")
-    cutting.add_argument("--executor", required=True, choices=("claude", "codex"))
+    cutting.add_argument("--executor", required=True, choices=EXECUTORS)
     cutting.add_argument("--model")
     cutting.add_argument("--effort")
     commands.add_parser("stop", help="end the live run")
     granting = commands.add_parser("grant", help="one more round past the cap")
     granting.add_argument("change_id", metavar="change-id")
-    granting.add_argument("--executor", required=True, choices=("claude", "codex"))
+    granting.add_argument("--executor", required=True, choices=EXECUTORS)
     rejoining = commands.add_parser("rejoin", help="the live run takes a version back")
     rejoining.add_argument("change_id", metavar="change-id", nargs="?")
     rejoining.add_argument("--yes", metavar="hash")
     agenting = commands.add_parser("agent", help="one worker in the cwd")
-    agenting.add_argument("--executor", required=True, choices=("claude", "codex"))
+    agenting.add_argument("--executor", required=True, choices=EXECUTORS)
     agenting.add_argument("prompt")
     converging = commands.add_parser(
         "converge", help="converge one version by hand, in the cwd's repo"

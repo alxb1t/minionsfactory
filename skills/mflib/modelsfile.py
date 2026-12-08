@@ -35,6 +35,15 @@ class Broken(ValueError):
     """Say what is wrong with a models file, as a phrase."""
 
 
+def split_host(word: str) -> tuple[str, str]:
+    """Return the host and the model of a models word; the host is "" with no `/`.
+
+    e.g. "codex/m" → ("codex", "m"); "m" → ("", "m")
+    """
+    host, _, model = word.rpartition("/")
+    return host, model
+
+
 def text(decided: bool, named: dict[str, list[str]], shadowed: bool) -> str:
     """Return the models file as TOML: one table per part of `TABLES`, in its order.
 
@@ -49,9 +58,9 @@ def text(decided: bool, named: dict[str, list[str]], shadowed: bool) -> str:
         if rest == ["skip"]:
             lines.append("skip = true")
         else:
-            host, slash, model = rest[0].rpartition("/")
+            host, model = split_host(rest[0])
             lines += [f'model = "{model}"', f'effort = "{rest[1]}"']
-            lines += [f'executor = "{host}"'] if slash else []
+            lines += [f'executor = "{host}"'] if host else []
         lines += ["shadow = true"] if name == "converge" and shadowed else []
         blocks.append("\n".join(lines))
     return "\n\n".join(blocks) + "\n"

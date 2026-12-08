@@ -30,6 +30,7 @@ import mflib.debtfile
 import mflib.findings
 import mflib.judged
 import mflib.layout
+import mflib.line
 import mflib.marks
 import mflib.statefile
 import mflib.statuslog
@@ -44,7 +45,7 @@ EVIDENCE = runpy.run_path(str(HERE / "evidence.py"))
 GATE_INTEGRITY = runpy.run_path(str(HERE / "gate_integrity.py"))
 OVERLAP = runpy.run_path(str(HERE / "overlap.py"))
 INTEGRATE = runpy.run_path(str(HERE.parents[1] / "mf-integrate/scripts/integrate.py"))
-ROLES = ("conformance", "adversarial")
+ROLES = mflib.line.ROLES
 CAP = 3
 TIMEOUT_SECONDS = 600
 SPAN = re.compile(r"(\w+)\.\.(\w+) · (\d+) commits? · (\d+) files?")
@@ -669,7 +670,7 @@ def read_findings(path: Path, role: str) -> Verdict | None:
         return Verdict(role, malformed=f"{name} is malformed: {fault}")
     no_open = (
         not stub
-        and front["verdict"] == "changes-requested"
+        and front["verdict"] == mflib.findings.CHANGES_REQUESTED
         and all(card.status in ("verified", "accepted") for card in cards)
     )
     verdict = Verdict(
@@ -747,7 +748,9 @@ def held(
             raise Halt(f"{role}.md is missing: its checker left no findings file")
         if verdict.unclean is not None:
             raise Halt(verdict.unclean)
-        if verdict.verdict == "changes-requested" and not blockers({role: verdict}):
+        if verdict.verdict == mflib.findings.CHANGES_REQUESTED and not blockers(
+            {role: verdict}
+        ):
             cleared(context, role)
             verdict = verdict._replace(verdict="clean", open_blocking=0)
         kept[role] = verdict
@@ -1339,8 +1342,11 @@ def check(context: Context, frozen: Freeze) -> dict[str, Verdict]:
     roles = dispatched(context)
     for role in roles:
         open_cards(context, role)
+    conformance, adversarial = ROLES
     needed = (
-        "adversarial" if any(i[:1] == "S" for i in context.picked) else "conformance"
+        adversarial
+        if any(mflib.line.ROLE_OF.get(i[:1]) == adversarial for i in context.picked)
+        else conformance
     )
     station = f"converge-verify-pickup-r{context.round}"
     told = verify_prompt(context, frozen, "pickup", roles)

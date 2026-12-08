@@ -19,10 +19,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import mflib.findings
 import mflib.layout
+import mflib.line
 import mflib.marks
 
 TIMEOUT_SECONDS = 60
-CHANGE_ID = re.compile(r"(\d+)-([a-z0-9]+(?:-[a-z0-9]+)*)")
+CHANGE_ID = mflib.line.CHANGE_ID
 PROGRESS = re.compile(r"^- \[([ x])\] (\d+) — ", re.MULTILINE)
 RELEASE = re.compile(r"chore\(release\): \S+")
 UNRELEASED = re.compile(r"^## \[Unreleased\]\n", re.MULTILINE)
@@ -179,8 +180,7 @@ def unready(cwd: Path, change: str, tree: Path | None) -> str | None:
             return f"after {dependency}"
     primary = _primary(cwd)
     files = [
-        mflib.layout.findings_file(primary, change, role)
-        for role in ("conformance", "adversarial")
+        mflib.layout.findings_file(primary, change, role) for role in mflib.line.ROLES
     ]
     patch = mflib.layout.change_dir(primary, change) / "diff.patch"
     present: list[tuple[str, str]] = []

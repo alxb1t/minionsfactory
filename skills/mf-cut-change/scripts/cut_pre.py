@@ -11,7 +11,6 @@ Exit 0 no halt · 1 a halt · 2 unrunnable. Why: 0106-cut-scripts design D5.
 import argparse
 import contextlib
 import os
-import re
 import stat
 import subprocess
 import sys
@@ -20,10 +19,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import mflib.layout
+import mflib.line
 import mflib.statefile
 
 TIMEOUT_SECONDS = 60
-CHANGE_ID = re.compile(r"(\d+)-[a-z0-9]+(?:-[a-z0-9]+)*")
+CHANGE_ID = mflib.line.CHANGE_ID
 NO_WORK = ("is up to date", "Nothing to be done")
 CLEARED = ("MAKEFLAGS", "MFLAGS", "MAKELEVEL")
 

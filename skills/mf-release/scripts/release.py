@@ -25,13 +25,14 @@ import mflib.debtfile
 import mflib.findings
 import mflib.judged
 import mflib.layout
+import mflib.line
 import mflib.marks
 import mflib.modelsfile
 import mflib.statefile
 
 TIMEOUT_SECONDS = 60
 GATE_SECONDS = 3700
-CHANGE_ID = re.compile(r"\d+-[a-z0-9]+(?:-[a-z0-9]+)*")
+CHANGE_ID = mflib.line.CHANGE_ID
 TAG = re.compile(r"v\d+\.\d+\.\d+")
 RELEASE_SUBJECT = re.compile(r"chore\(release\): (v\d+\.\d+\.\d+)")
 GATE_TIME = re.compile(r"^gate: (?:green|reused) — .*? · (\d+)s", re.MULTILINE)
@@ -54,7 +55,7 @@ RUN_OPTIONS = (
     *("-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"),
     *("-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"),
 )
-ROLES = ("conformance", "adversarial")
+ROLES = mflib.line.ROLES
 SETTLED = ("verified", "accepted")
 PATCH = "diff.patch"
 VERSION_FILES = ("pyproject.toml", "uv.lock", "package.json", "package-lock.json")
@@ -475,7 +476,7 @@ def _proposal(git: Git, change: str) -> dict[str, str]:
 def _tag(git: Git, keys: dict[str, str], origin: Origin) -> str:
     """Return the tag the release takes from its `bump:`; one not its own halts."""
     bump = keys.get("bump", "")
-    if bump not in ("minor", "patch"):
+    if bump not in mflib.line.BUMPS:
         raise halt(f"proposal.md: bump is {bump or 'missing'}, not minor or patch")
     done = _exec([sys.executable, str(NEXT_TAG), bump], git.cwd, "next_tag.py")
     tag = done.stdout.strip()

@@ -1,0 +1,232 @@
+{
+  "change": "0174-names",
+  "version": "v0.139",
+  "base": "b62abeb0",
+  "analyzed": "a4247058",
+  "measured_on": "local",
+  "collected_at": "2026-12-08T11:24:57+02:00",
+  "mf_version": "v0.138.3",
+  "executor": "unidentified",
+  "model": "unidentified",
+  "values": {
+    "converge-reading-set": {
+      "value": 4975
+    },
+    "converge-conformance-reading-set": {
+      "value": 6628
+    },
+    "converge-adversarial-reading-set": {
+      "value": 10316
+    },
+    "shared-context": {
+      "value": 21494
+    },
+    "rule-ids": {
+      "value": 64
+    },
+    "tests-collected": {
+      "value": 4140
+    },
+    "gate-seconds": {
+      "value": 556
+    },
+    "largest-module-lines": {
+      "value": 18578
+    },
+    "modules-over-1000-lines": {
+      "value": 34
+    },
+    "complex-functions": {
+      "value": 41
+    },
+    "suppressions": {
+      "value": 224
+    },
+    "test-to-code-lines": {
+      "value": 2.41
+    },
+    "python-lines": {
+      "value": 120807
+    },
+    "dependencies": {
+      "value": 2
+    },
+    "dev-dependencies": {
+      "value": 9
+    },
+    "test-seconds": {
+      "value": 550.01
+    },
+    "slowest-test-seconds": {
+      "value": 139.48
+    },
+    "test-seconds-summed": {
+      "value": 5183.2
+    },
+    "slow-tests": {
+      "value": 183
+    },
+    "total-coverage": {
+      "value": 99.46
+    },
+    "hedge-words": {
+      "value": 2
+    },
+    "long-sentences": {
+      "value": 124
+    },
+    "broken-references": {
+      "value": 4
+    },
+    "commits-without-trailer": {
+      "value": 0
+    },
+    "minions-files-tracked": {
+      "value": 0
+    },
+    "amends": {
+      "value": 1
+    },
+    "open-backlog-cards": {
+      "value": 9
+    },
+    "diff-lines": {
+      "value": 1717
+    },
+    "diff-files": {
+      "value": 47
+    },
+    "lead-minutes": {
+      "value": 73.6
+    },
+    "build-minutes": {
+      "value": 33.3
+    },
+    "converge-minutes": {
+      "value": 28.2
+    },
+    "catch-up-minutes": {
+      "value": 0.0
+    },
+    "integrate-minutes": {
+      "value": 0.0
+    },
+    "wait-minutes": {
+      "value": 0.0
+    },
+    "after-wait-minutes": {
+      "value": 0.0
+    },
+    "converge-rounds": {
+      "value": 1
+    },
+    "blockers-round-1": {
+      "value": 0
+    },
+    "grants": {
+      "value": 0
+    },
+    "amend-rounds": {
+      "value": 0
+    },
+    "halts-build": {
+      "value": 1
+    },
+    "halts-converge": {
+      "value": 0
+    },
+    "halts-integrate": {
+      "value": 0
+    },
+    "halts-release": {
+      "value": 0
+    },
+    "rescues-fixed": {
+      "value": 1
+    },
+    "rescues-diagnosed": {
+      "value": 0
+    },
+    "rescues-decided": {
+      "value": 0
+    },
+    "supervisor-decided": {
+      "value": 0
+    },
+    "build-commits": {
+      "value": 7
+    },
+    "fix-commits": {
+      "value": 2
+    },
+    "cost-usd": {
+      "value": 14.24
+    },
+    "cost-usd-build": {
+      "value": 11.06
+    },
+    "cost-usd-converge": {
+      "value": 2.99
+    },
+    "cost-usd-catch-up": {
+      "value": 0
+    },
+    "cost-usd-integrate": {
+      "value": 0
+    },
+    "tokens": {
+      "value": 65381491
+    },
+    "tokens-build": {
+      "value": 54251795
+    },
+    "tokens-converge": {
+      "value": 10662396
+    },
+    "tokens-catch-up": {
+      "value": 0
+    },
+    "tokens-integrate": {
+      "value": 0
+    },
+    "codex-window-5h": {
+      "status": "unavailable",
+      "why": "no mf.quota line in a Codex log"
+    },
+    "codex-window-week": {
+      "status": "unavailable",
+      "why": "no mf.quota line in a Codex log"
+    },
+    "cost-per-changed-line": {
+      "value": 0.0083
+    },
+    "conformance-confirmed": {
+      "value": 3
+    },
+    "adversarial-confirmed": {
+      "value": 0
+    },
+    "conformance-refuted": {
+      "value": 6
+    },
+    "adversarial-refuted": {
+      "value": 9
+    },
+    "conformance-tokens-per-confirmed": {
+      "value": 1883682
+    },
+    "adversarial-tokens-per-confirmed": {
+      "status": "unavailable",
+      "why": "no confirmed adversarial card"
+    },
+    "escapes": {
+      "value": 1
+    },
+    "debt-added": {
+      "value": 1
+    },
+    "debt-paid": {
+      "value": 1
+    }
+  }
+}

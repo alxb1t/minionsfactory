@@ -13,6 +13,10 @@ import argparse
 import re
 import subprocess
 import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import mflib.line
 
 TAG = re.compile(r"v(\d+)\.(\d+)\.(\d+)")
 TIMEOUT_SECONDS = 60
@@ -51,7 +55,7 @@ def default_branch() -> str:
 def main(argv: list[str] | None = None) -> int:
     """Print the next tag; return the exit code."""
     parser = argparse.ArgumentParser(description="Print the next release's tag.")
-    parser.add_argument("bump", choices=("minor", "patch"))
+    parser.add_argument("bump", choices=mflib.line.BUMPS)
     args = parser.parse_args(argv)
     try:
         listing = subprocess.run(

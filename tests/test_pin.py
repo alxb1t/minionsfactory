@@ -20,6 +20,8 @@ from mflib import kept, layout
 _REPO = Path(__file__).resolve().parent.parent
 _SCRIPT = _REPO / "skills" / "mf-ship" / "scripts" / "pin.py"
 _HOSTS = (".claude/skills", ".agents/skills")
+_SSH = "ssh -o ConnectTimeout=15 -o BatchMode=yes"
+_PRINTED = ("-c", "alias.env=!env", "env")
 
 
 def _pin() -> dict[str, Any]:
@@ -234,20 +236,72 @@ def test_the_quiet_move_follows_origin(tmp_path: Path, isolated_home: Path) -> N
     assert _links(isolated_home) == _into(isolated_home, tree, ("build", "ship"))
 
 
-def test_a_remote_call_takes_the_conductors_ssh_options(
+def test_a_remote_call_takes_the_lines_ssh_options(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     pin = _pin()
-    printed = ("-c", "alias.env=!env", "env")
     monkeypatch.delenv("GIT_SSH", raising=False)
     monkeypatch.delenv("GIT_SSH_COMMAND", raising=False)
-    ssh = pin["_conduct"]()["SSH_COMMAND"]
     with pin["_scratch"]() as scratch:
-        assert f"GIT_SSH_COMMAND={ssh}" in pin["_remote"](scratch, *printed).stdout
+        assert f"GIT_SSH_COMMAND={_SSH}" in pin["_remote"](scratch, *_PRINTED).stdout
 
         monkeypatch.setenv("GIT_SSH_COMMAND", "ssh -o mine")
-        said = pin["_remote"](scratch, *printed).stdout
+        said = pin["_remote"](scratch, *_PRINTED).stdout
         assert "GIT_SSH_COMMAND=ssh -o mine" in said
+
+
+def test_a_remote_call_runs_in_the_scratch_repo(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pin = _pin()
+    monkeypatch.delenv("GIT_DIR", raising=False)
+    with pin["_scratch"]() as scratch:
+        said = pin["_remote"](scratch, *_PRINTED).stdout.splitlines()
+
+        assert f"GIT_DIR={scratch}" in said
+        assert (scratch / "HEAD").is_file()
+        assert pin["_remote"](scratch, "rev-parse", "--is-bare-repository").stdout == (
+            "true\n"
+        )
+
+
+def test_an_operators_ssh_command_wins(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pin = _pin()
+    monkeypatch.delenv("GIT_SSH", raising=False)
+    monkeypatch.delenv("GIT_SSH_COMMAND", raising=False)
+    _git(tmp_path, "config", "--global", "core.sshCommand", "ssh -o mine")
+    with pin["_scratch"]() as scratch:
+        said = pin["_remote"](scratch, *_PRINTED).stdout
+
+    assert "GIT_SSH_COMMAND" not in said
+    monkeypatch.delenv("GIT_SSH_COMMAND", raising=False)
+    monkeypatch.setenv("GIT_SSH", "ssh-mine")
+    _git(tmp_path, "config", "--global", "--unset", "core.sshCommand")
+    with pin["_scratch"]() as scratch:
+        said = pin["_remote"](scratch, *_PRINTED).stdout
+
+    assert "GIT_SSH_COMMAND" not in said
+
+
+def test_a_remote_call_takes_the_git_timeout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pin = _pin()
+    seen: list[int | None] = []
+
+    def run(
+        command: list[str], *, timeout: int | None, **_: object
+    ) -> subprocess.CompletedProcess[str]:
+        seen.append(timeout)
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(subprocess, "run", run)
+
+    pin["_remote"](tmp_path, "ls-remote")
+
+    assert seen == [None, 60]
 
 
 def test_a_non_link_is_refused_and_left_untouched(
@@ -382,10 +436,9 @@ def test_a_repo_planted_above_the_scratch_supplies_no_config(
 
     assert pin["install"](root, None) == "pin: linked v0.2.0"
 
-    ssh = pin["_conduct"]()["SSH_COMMAND"]
     with pin["_scratch"]() as scratch:
-        printed = pin["_remote"](scratch, "-c", "alias.env=!env", "env").stdout
-    assert f"GIT_SSH_COMMAND={ssh}" in printed
+        printed = pin["_remote"](scratch, *_PRINTED).stdout
+    assert f"GIT_SSH_COMMAND={_SSH}" in printed
 
 
 def test_uninstall_removes_the_links_into_the_release_or_the_checkout(

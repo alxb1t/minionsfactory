@@ -23,13 +23,14 @@ from typing import NamedTuple
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import mflib.kept
 import mflib.layout
+import mflib.line
 
 TIMEOUT_SECONDS = 300
 # A make that runs this script passes its flags down, `-i` or `-q` among them.
 CLEARED = ("MAKEFLAGS", "MFLAGS", "MAKELEVEL")
 # `gate_makefiles` parses make's English `Reading makefile` and directory lines.
 PINNED = {"LC_ALL": "C"}
-CHANGE_ID = re.compile(r"[a-z0-9][a-z0-9-]*")
+CHANGE_ID = mflib.line.CHANGE_ID
 SUBTASK = re.compile(r"- \[[ x]\] (\d+\.\d+\b.*)$")
 SPAN = re.compile(r"(`+)(.+?)(?<!`)\1(?!`)")
 GATE_MAKEFILE = re.compile(r"`(?:[^`\s]*/)?Makefile`|`[^`\s]*\.mk`")

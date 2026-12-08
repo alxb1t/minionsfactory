@@ -1790,6 +1790,18 @@ def test_a_pickup_check_runs_on_the_needed_role(host: Host) -> None:
 
     host.answers = {
         "converge-conformance-r1": answer(host, "conformance", _card("R2 nit")),
+        "converge-adversarial-r1": answer(
+            host, "adversarial", _card("S1 low", size="a test")
+        ),
+    }
+
+    assert run(host) == 0
+
+    assert "round 1 · pickup — R2, S1" in events(host)
+    assert host.checks[-1][:2] == ("converge-verify-pickup-r1", "adversarial")
+
+    host.answers = {
+        "converge-conformance-r1": answer(host, "conformance", _card("R2 nit")),
         "converge-verify-pickup-r1": answer(
             host, "conformance", _card("R5 blocking"), blocking=1
         ),
@@ -3412,6 +3424,41 @@ def test_changes_requested_with_nits_alone_counts_clean(host: Host) -> None:
     assert "open_blocking: 0\n" in text
     assert "changes-requested" not in text
     assert events(host)[3] == _verdicts("conformance", verdict="changes-requested")
+
+    host.answers = {}
+    host.answers["converge-conformance-r1"] = answer(
+        host, "conformance", nit, verdict="changes-requested", open_blocking=2
+    )
+
+    assert run(host) == 0
+
+    _front_holds(host, "conformance", verdict="clean", open_blocking=0)
+    assert events(host)[3] == _verdicts(
+        "conformance", verdict="changes-requested", blocking=2
+    )
+
+
+def test_a_changes_requested_file_with_closed_cards_has_no_open_blocker(
+    host: Host,
+) -> None:
+    converge = _converge()
+    head = _git(host.tree, "rev-parse", "HEAD")
+    folder = host.folder()
+    folder.mkdir(parents=True)
+
+    def read(*cards: str) -> Read:
+        body = "## Summary\n\nJudged.\n\n" + "".join(cards)
+        text = findings("conformance", head, verdict="changes-requested", body=body)
+        (folder / "conformance.md").write_text(text)
+        return converge["read_findings"](folder / "conformance.md", "conformance")
+
+    why = "conformance.md is malformed: verdict is changes-requested with no open card"
+    for status in ("verified", "accepted"):
+        assert read(_card("R1 blocking", status=status)).malformed == why, status
+    assert (
+        read(_card("R1 blocking", status="verified"), _card("R2 nit")).malformed is None
+    )
+    assert read(_card("R1 blocking", status="fixed")).malformed is None
 
 
 @pytest.mark.slow
