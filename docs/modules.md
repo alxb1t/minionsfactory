@@ -8,7 +8,7 @@ The layers:
 - **`conductor`** — the scripts under `skills/mf-ship/scripts/` that run a version's line and load a station in process.
 - **`station`** — a station's own scripts.
 - **`reader`** — the operator's readers of run data, and the metric scripts.
-- **`gate`** — the scripts `make gate` and `make corpus` run, and the setup script a cloud environment runs.
+- **`gate`** — the scripts `make gate` and `make corpus` run, the setup script a cloud environment runs, and the script CI's `tag` job runs.
 - **`home`** — the shared home, `skills/mflib/`: the port to the OS, the layout of the run directory and of the home folder, the formats of the state files, and the line's own words, in `line.py`.
 
 A row gives a path once, and `check_map` fails on a `conductor` or `home` row outside its folder.
@@ -31,6 +31,7 @@ name `integrate.py`, `"run integrate.py"` names nothing. The `names` cell lists 
 | `scripts/metrics/rule_ids.py` | reader | — |
 | `scripts/metrics/run.py` | reader | debtfile.py, eras.py, findings.py, layout.py, line.py, marks.py, prices.py, runlog.py, statefile.py, statuslog.py |
 | `scripts/metrics/tests_collected.py` | reader | — |
+| `scripts/release_tags.py` | gate | judged.py, releases.py |
 | `skills/mf-build/scripts/metrics.py` | station | layout.py |
 | `skills/mf-converge/scripts/bundle.py` | station | statefile.py |
 | `skills/mf-converge/scripts/converge.py` | station | bundle.py, debt_match.py, debtfile.py, evidence.py, findings.py, gate_check.py, gate_integrity.py, gate_run.py, integrate.py, judged.py, layout.py, line.py, marks.py, open_cards.py, overlap.py, plan_check.py, skip_stub.py, statefile.py, statuslog.py |

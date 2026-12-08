@@ -5,7 +5,7 @@ The phases build the rule in the home, the script, the CI job and the record, in
 ## Progress
 
 - [x] 1 — rule · moderate
-- [ ] 2 — script · moderate
+- [x] 2 — script · moderate
 - [ ] 3 — job · moderate
 - [ ] 4 — record · moderate
 
@@ -30,17 +30,17 @@ The release rule moves into the home and `conduct.py`'s start uses it, so the sc
 
 `scripts/release_tags.py` tags on origin each release `HEAD` holds that origin lists no tag for ([D3](design.md#d3), [D4](design.md#d4)).
 
-- [ ] 2.1 Add `scripts/release_tags.py` with the `uv` script header of [the coding standards](../../../CODING_STANDARDS.md), the `sys.path.insert` seed line of `scripts/cloud_setup.py` before its first `mflib` import, and `main(argv: list[str]) -> int`: it lists the tags of `origin` under `origin_env`, takes `mflib.releases.held` of `HEAD` through its own git runner, and ends with the exits and the lines of [D3](design.md#d3).
+- [x] 2.1 Add `scripts/release_tags.py` with the `uv` script header of [the coding standards](../../../CODING_STANDARDS.md), the `sys.path.insert` seed line of `scripts/cloud_setup.py` before its first `mflib` import, and `main(argv: list[str]) -> int`: it lists the tags of `origin` under `origin_env`, takes `mflib.releases.held` of `HEAD` through its own git runner, and ends with the exits and the lines of [D3](design.md#d3).
   Verify: `grep -n "^def main" scripts/release_tags.py` prints the line.
-- [ ] 2.2 In the same file add `tag_and_push`: the annotated tag with the bot's identity where no local tag stands, the push of `refs/tags/<tag>` alone under `origin_env`, never forced, the `kept` line for a local tag that is not the release's annotated tag, the `failed` line for a tag git cannot make or push, and the run through every tag after one fails, per [D3](design.md#d3).
+- [x] 2.2 In the same file add `tag_and_push`: the annotated tag with the bot's identity where no local tag stands, the push of `refs/tags/<tag>` alone under `origin_env`, never forced, the `kept` line for a local tag that is not the release's annotated tag, the `failed` line for a tag git cannot make or push, and the run through every tag after one fails, per [D3](design.md#d3).
   Verify: `grep -n "^def tag_and_push" scripts/release_tags.py` prints the line.
-- [ ] 2.3 In the same file add `origin_env(token: str | None) -> dict[str, str]`, which lays the config keys of [D4](design.md#d4) over the process environment for each call that reaches `origin`, and gives the process environment unchanged for `None`.
+- [x] 2.3 In the same file add `origin_env(token: str | None) -> dict[str, str]`, which lays the config keys of [D4](design.md#d4) over the process environment for each call that reaches `origin`, and gives the process environment unchanged for `None`.
   Verify: `grep -n "^def origin_env" scripts/release_tags.py` prints the line.
-- [ ] 2.4 Extend `tests/test_release_tags.py` with the cases of the script listed in [Tests](design.md#tests), each against a bare `origin` and a clone in `tmp_path`, and the script run as a program with `runpy`.
+- [x] 2.4 Extend `tests/test_release_tags.py` with the cases of the script listed in [Tests](design.md#tests), each against a bare `origin` and a clone in `tmp_path`, and the script run as a program with `runpy`.
   Verify: `grep -n "runpy" tests/test_release_tags.py` prints a line.
-- [ ] 2.5 Hold the cases of 1.4 and 2.4 to the file's own run.
+- [x] 2.5 Hold the cases of 1.4 and 2.4 to the file's own run.
   Verify: `uv run pytest -q tests/test_release_tags.py` exits `0`.
-- [ ] 2.6 In `docs/modules.md` add the row of `scripts/release_tags.py`, layer `gate`, its `names` cell as `check_map` reads it, and extend the `gate` layer's line with the script CI's `tag` job runs (card 0169·R3).
+- [x] 2.6 In `docs/modules.md` add the row of `scripts/release_tags.py`, layer `gate`, its `names` cell as `check_map` reads it, and extend the `gate` layer's line with the script CI's `tag` job runs (card 0169·R3).
   Verify: `uv run pytest -q tests/test_structure.py -k check_map_holds_on_the_tree` exits `0`.
 
 ## 3 — job
