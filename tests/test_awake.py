@@ -261,6 +261,16 @@ def test_both_tools_missing_prints_the_caffeinate_line_first(
     assert capsys.readouterr().out == "awake: not held — caffeinate not on PATH\n"
 
 
+def test_awake_refuses_a_slug_with_no_number(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _repo(tmp_path, monkeypatch)
+
+    assert awake.main(["stop", "--", "-slug"]) == 2
+
+    assert capsys.readouterr().out == "awake: cannot run — not a change id: -slug\n"
+
+
 def test_stop_kills_only_a_recorded_caffeinate(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

@@ -1055,6 +1055,26 @@ def test_run_metrics_read_cost_and_review_yield(tmp_path: Path) -> None:
     assert fielded_run.role_tokens("conformance") == 100
 
 
+def test_a_shadow_conformance_spend_counts_as_a_checkers(tmp_path: Path) -> None:
+    env = _run_fixture(tmp_path)
+    read = _reader(tmp_path, env)
+    shadowed = _RUN_A.replace(
+        "00:10:30 · 0001-x · finish — converge",
+        "23:40:00 · 0001-x · spawn — converge-shadow-conformance · model m\n"
+        "23:50:00 · 0001-x · finish — converge-shadow-conformance · exit 0 · 600s\n"
+        "00:10:30 · 0001-x · finish — converge",
+    )
+    _write(tmp_path, {".minions/runs/20261101-230000.md": shadowed})
+    logs = "0001-x/logs/20261101-230000-"
+    _worker_log(tmp_path, f"{logs}converge.log", 2.0, 500)
+    _worker_log(tmp_path, f"{logs}converge-2.log", 0.5, 50)
+    _worker_log(tmp_path, f"{logs}converge-shadow-conformance.log", 0.25, 7)
+
+    assert read("tokens-converge") == 557
+    assert read("cost-usd-converge") == 2.75
+    assert read("converge-minutes") == 50.0
+
+
 def test_the_backlog_is_read_from_the_primary_run_directory(tmp_path: Path) -> None:
     primary, worktree = tmp_path / "primary", tmp_path / "v0.2_x"
     primary.mkdir()

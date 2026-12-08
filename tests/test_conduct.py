@@ -317,6 +317,43 @@ def test_each_conduct_load_is_a_fresh_module() -> None:
     assert "<run_path>" not in sys.modules
 
 
+def test_a_foreign_executor_is_refused_on_run_cut_grant_and_agent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    conduct = _conduct()
+    commands = (
+        ("run",),
+        ("cut", "a", "minor", "brief=/x"),
+        ("grant", "0001-a"),
+        ("agent", "go"),
+    )
+
+    for command in commands:
+        with pytest.raises(SystemExit) as stop:
+            _main(
+                conduct,
+                tmp_path,
+                *command,
+                "--executor",
+                "gemini",
+                monkeypatch=monkeypatch,
+            )
+        assert stop.value.code == 2, command
+        assert "invalid choice: 'gemini'" in capsys.readouterr().err, command
+
+
+def test_a_foreign_bump_is_refused_on_cut(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    command = ("cut", "a", "major", "brief=/x", "--executor", "claude")
+
+    with pytest.raises(SystemExit) as stop:
+        _main(_conduct(), tmp_path, *command, monkeypatch=monkeypatch)
+
+    assert stop.value.code == 2
+    assert "invalid choice: 'major'" in capsys.readouterr().err
+
+
 def test_a_change_id_has_no_empty_word() -> None:
     pattern = _conduct()["CHANGE_ID"]
 

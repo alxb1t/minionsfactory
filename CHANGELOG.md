@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- `tests/test_list_pins.py` pins each list of the conductor, the brief check, the metrics and the readers, the bump pair and each change-id pattern by literal through the name its reader keeps, so a move of a list to the home shows. Added cases hold each survivor of the mutation run in `tests/test_pin.py`, `tests/test_brief_check.py`, `tests/test_converge.py`, `tests/test_cut_check.py`, `tests/test_awake.py`, `tests/test_metric_scripts.py`, `tests/test_review_metrics.py` and `tests/test_conduct.py`, and `tests/test_gate_check.py` pins today's answer to `--change probe` (0174-names, phase 1).
+
 ## [0.138.3] - 2026-12-07
 
 Gate: local 12m5s · CI not read under mf-ship · 0.138.2: local 8m33s · CI not read under mf-ship

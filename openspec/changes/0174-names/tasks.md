@@ -4,7 +4,7 @@ Pin each list and each survivor, make the home and its rule, break the cycle and
 
 ## Progress
 
-- [ ] 1 — Pin the lists and the survivors · moderate
+- [x] 1 — Pin the lists and the survivors · moderate
 - [ ] 2 — Make the home and its rule · moderate
 - [ ] 3 — Break the cycle and take the change id · hard
 - [ ] 4 — Move the readers to the home · moderate
@@ -12,35 +12,35 @@ Pin each list and each survivor, make the home and its rule, break the cycle and
 
 ## 1 — Pin the lists and the survivors
 
-- [ ] 1.1 Add `tests/test_list_pins.py` with `test_the_conductor_lists_hold`: `STATIONS`, `HALTS`, `ROLES` and `EXECUTORS` of `skills/mf-ship/scripts/conduct.py` equal today's tuples, read by [D11](design.md#d11).
+- [x] 1.1 Add `tests/test_list_pins.py` with `test_the_conductor_lists_hold`: `STATIONS`, `HALTS`, `ROLES` and `EXECUTORS` of `skills/mf-ship/scripts/conduct.py` equal today's tuples, read by [D11](design.md#d11).
   Verify: `uv run pytest tests/test_list_pins.py -k conductor_lists -q` exits `0`.
-- [ ] 1.2 Add `test_the_brief_lists_hold` to `tests/test_list_pins.py`: `BUMPS`, `STATIONS`, `CHECKS`, `PARTS`, `HOSTLESS` and `SKIPPABLE` of `skills/mf-plan/scripts/brief_check.py`, and a models line with the host `claude/` and one with `codex/` pass, one with `other/` fails.
+- [x] 1.2 Add `test_the_brief_lists_hold` to `tests/test_list_pins.py`: `BUMPS`, `STATIONS`, `CHECKS`, `PARTS`, `HOSTLESS` and `SKIPPABLE` of `skills/mf-plan/scripts/brief_check.py`, and a models line with the host `claude/` and one with `codex/` pass, one with `other/` fails.
   Verify: `uv run pytest tests/test_list_pins.py -k brief_lists -q` exits `0`.
-- [ ] 1.3 Add `test_the_metric_lists_hold` to `tests/test_list_pins.py`: `STATIONS`, `CHECKERS`, `STAGES`, `SPENT` and `ROLES` of `scripts/metrics/run.py`, and `CHECKERS`, `STATIONS`, `ROLES` and `CHECKED` of `skills/mf-review-metrics/scripts/review_metrics.py`.
+- [x] 1.3 Add `test_the_metric_lists_hold` to `tests/test_list_pins.py`: `STATIONS`, `CHECKERS`, `STAGES`, `SPENT` and `ROLES` of `scripts/metrics/run.py`, and `CHECKERS`, `STATIONS`, `ROLES` and `CHECKED` of `skills/mf-review-metrics/scripts/review_metrics.py`.
   Verify: `uv run pytest tests/test_list_pins.py -k metric_lists -q` exits `0`.
-- [ ] 1.4 Add `test_the_reader_lists_hold` to `tests/test_list_pins.py`: `ROLES` and `NEEDS_YOU` of `skills/mf-ui/scripts/viewer.py`, `ROLES` of `converge.py`, `skip_stub.py` and `release.py`, and the blocking grades `overlap.py` counts by.
+- [x] 1.4 Add `test_the_reader_lists_hold` to `tests/test_list_pins.py`: `ROLES` and `NEEDS_YOU` of `skills/mf-ui/scripts/viewer.py`, `ROLES` of `converge.py`, `skip_stub.py` and `release.py`, and the blocking grades `overlap.py` counts by.
   Verify: `uv run pytest tests/test_list_pins.py -k reader_lists -q` exits `0`.
-- [ ] 1.5 Add `test_a_bump_outside_the_pair_is_refused` to `tests/test_list_pins.py`: `next_tag.py` and `release.py` refuse `major`, and the bump row of `cut_check.py` names it.
+- [x] 1.5 Add `test_a_bump_outside_the_pair_is_refused` to `tests/test_list_pins.py`: `next_tag.py` and `release.py` refuse `major`, and the bump row of `cut_check.py` names it.
   Verify: `uv run pytest tests/test_list_pins.py -k outside_the_pair -q` exits `0`.
-- [ ] 1.6 Add `test_each_change_id_pattern_holds` to `tests/test_list_pins.py`: the `CHANGE_ID` that each script holds, save `gate_check.py`, and that of `skills/mflib/queue.py`, takes `0001-a` and `0001-a-b`, and refuses `a`, `0001-`, `0001-A`, `0001--a` and trailing text.
+- [x] 1.6 Add `test_each_change_id_pattern_holds` to `tests/test_list_pins.py`: the `CHANGE_ID` that each script holds, save `gate_check.py`, and that of `skills/mflib/queue.py`, takes `0001-a` and `0001-a-b`, and refuses `a`, `0001-`, `0001-A`, `0001--a` and trailing text.
   Verify: `uv run pytest tests/test_list_pins.py -k change_id_pattern -q` exits `0`.
-- [ ] 1.7 Add to `tests/test_pin.py` the cases `test_a_remote_call_runs_in_the_scratch_repo`, `test_an_operators_ssh_command_wins` and `test_a_remote_call_takes_the_git_timeout`, and read its ssh options as the literal text.
+- [x] 1.7 Add to `tests/test_pin.py` the cases `test_a_remote_call_runs_in_the_scratch_repo`, `test_an_operators_ssh_command_wins` and `test_a_remote_call_takes_the_git_timeout`, and read its ssh options as the literal text.
   Verify: `uv run pytest tests/test_pin.py -k "scratch_repo or operators_ssh or git_timeout" -q` exits `0`.
-- [ ] 1.8 Add to `tests/test_brief_check.py` the cases `test_write_refuses_a_change_id_with_trailing_text` and `test_a_later_part_is_checked_after_a_skips_error`.
+- [x] 1.8 Add to `tests/test_brief_check.py` the cases `test_write_refuses_a_change_id_with_trailing_text` and `test_a_later_part_is_checked_after_a_skips_error`.
   Verify: `uv run pytest tests/test_brief_check.py -k "trailing_text or later_part" -q` exits `0`.
-- [ ] 1.9 Add to `tests/test_converge.py` the cases `test_a_pick_of_an_r_and_an_s_id_reads_as_adversarial`, `test_a_changes_requested_file_with_closed_cards_has_no_open_blocker` and `test_a_file_of_nits_alone_has_open_blocking_zero`.
+- [x] 1.9 Add to `tests/test_converge.py` the cases `test_a_pick_of_an_r_and_an_s_id_reads_as_adversarial`, `test_a_changes_requested_file_with_closed_cards_has_no_open_blocker` and `test_a_file_of_nits_alone_has_open_blocking_zero`.
   Verify: `uv run pytest tests/test_converge.py -k "r_and_an_s_id or with_closed_cards or file_of_nits_alone" -q` exits `0`.
-- [ ] 1.10 Add to `tests/test_cut_check.py` the case `test_row_i13_passes_bump_patch`.
+- [x] 1.10 Add to `tests/test_cut_check.py` the case `test_row_i13_passes_bump_patch`.
   Verify: `uv run pytest tests/test_cut_check.py -k row_i13_passes -q` exits `0`.
-- [ ] 1.11 Add to `tests/test_awake.py` the case `test_awake_refuses_a_slug_with_no_number`, with the id `-slug`.
+- [x] 1.11 Add to `tests/test_awake.py` the case `test_awake_refuses_a_slug_with_no_number`, with the id `-slug`.
   Verify: `uv run pytest tests/test_awake.py -k no_number -q` exits `0`.
-- [ ] 1.12 Add to `tests/test_metric_scripts.py` the case `test_a_shadow_conformance_spend_counts_as_a_checkers` for `scripts/metrics/run.py`.
+- [x] 1.12 Add to `tests/test_metric_scripts.py` the case `test_a_shadow_conformance_spend_counts_as_a_checkers` for `scripts/metrics/run.py`.
   Verify: `uv run pytest tests/test_metric_scripts.py -k shadow_conformance_spend -q` exits `0`.
-- [ ] 1.13 Add to `tests/test_review_metrics.py` the cases `test_a_shadow_conformance_worker_is_a_checker`, `test_an_old_era_role_names_its_repeats_executor` and `test_an_earlier_s_id_is_adversarial`.
+- [x] 1.13 Add to `tests/test_review_metrics.py` the cases `test_a_shadow_conformance_worker_is_a_checker`, `test_an_old_era_role_names_its_repeats_executor` and `test_an_earlier_s_id_is_adversarial`.
   Verify: `uv run pytest tests/test_review_metrics.py -k "shadow_conformance_worker or old_era_role or earlier_s_id" -q` exits `0`.
-- [ ] 1.14 Add to `tests/test_conduct.py` the cases `test_a_foreign_executor_is_refused_on_run_cut_grant_and_agent` and `test_a_foreign_bump_is_refused_on_cut`.
+- [x] 1.14 Add to `tests/test_conduct.py` the cases `test_a_foreign_executor_is_refused_on_run_cut_grant_and_agent` and `test_a_foreign_bump_is_refused_on_cut`.
   Verify: `uv run pytest tests/test_conduct.py -k "foreign_executor or foreign_bump" -q` exits `0`.
-- [ ] 1.15 Add to `tests/test_gate_check.py` the case `test_a_probe_change_passes_the_id_check_today`, which [D8](design.md#d8) flips in the third phase.
+- [x] 1.15 Add to `tests/test_gate_check.py` the case `test_a_probe_change_passes_the_id_check_today`, which [D8](design.md#d8) flips in the third phase.
   Verify: `uv run pytest tests/test_gate_check.py -k passes_the_id_check -q` exits `0`.
 
 ## 2 — Make the home and its rule

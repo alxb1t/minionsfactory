@@ -748,6 +748,22 @@ def test_a_proposal_with_no_frontmatter_fails_i13(
     assert code == 1
 
 
+def test_row_i13_passes_bump_patch() -> None:
+    def row(bump: str, given: str | None = None) -> str | None:
+        proposal = f"---\nbump: {bump}\n---\n\n# Thing\n"
+        return cut_check.row_i13(
+            cut_check.Change("x", Path("x"), proposal, "", ""), given
+        )
+
+    assert row("patch") is None
+    assert row("patch", "patch") is None
+    assert row("minor", "minor") is None
+    assert row("patch", "minor") == "`bump: patch` is not the bump given, minor"
+    assert row("major") == (
+        "proposal.md opens no frontmatter with `bump: minor` or `bump: patch`"
+    )
+
+
 def test_a_search_names_its_literal_needle() -> None:
     parts = cut_check.search_parts
     assert parts("git grep -n 'a b' -- x.py") == (["a b"], ["x.py"])
