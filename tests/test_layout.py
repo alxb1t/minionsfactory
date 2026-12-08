@@ -118,8 +118,8 @@ def test_beneath_splits_a_path_below_minions(tmp_path: Path) -> None:
     assert layout.beneath(layout.runs_dir(tmp_path)) == (tmp_path, (".minions", "runs"))
 
 
-def test_beneath_gives_a_path_with_no_minions_itself(tmp_path: Path) -> None:
-    assert layout.beneath(tmp_path / "runs") == (tmp_path / "runs", ())
+def test_beneath_gives_a_path_with_no_minions_itself() -> None:
+    assert layout.beneath(Path("/r/runs")) == (Path("/r/runs"), ())
 
 
 def test_beneath_takes_the_nearest_minions(tmp_path: Path) -> None:
@@ -185,14 +185,12 @@ def test_factory_pick_the_local_part_alone_is_no_run_folder_of_the_factory(
     assert layout.run_primary(tmp_path / ".factory" / "debt") == tmp_path / ".factory"
 
 
-def test_factory_pick_beneath_stops_at_the_local_part(tmp_path: Path) -> None:
-    runs = tmp_path / ".factory" / "local" / "runs"
-
-    assert layout.beneath(runs) == (tmp_path, (".factory", "local", "runs"))
-    assert layout.beneath(tmp_path / ".factory" / "debt") == (
-        tmp_path / ".factory" / "debt",
-        (),
+def test_factory_pick_beneath_stops_at_the_local_part() -> None:
+    assert layout.beneath(Path("/r/.factory/local/runs")) == (
+        Path("/r"),
+        (".factory", "local", "runs"),
     )
+    assert layout.beneath(Path("/r/.factory/debt")) == (Path("/r/.factory/debt"), ())
 
 
 def test_factory_pick_a_claim_stands_under_the_local_runs(tmp_path: Path) -> None:

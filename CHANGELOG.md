@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.139.1] - 2026-12-08
+
+Gate: local 11m54s · CI not read under mf-ship · 0.139.0: local 9m16s · CI not read under mf-ship
+
+- `test_beneath_gives_a_path_with_no_minions_itself` and `test_factory_pick_beneath_stops_at_the_local_part` give `layout.beneath` made-up paths, not `tmp_path`, so they pass when a worker's `TMPDIR` lies under the primary's `.factory/local` (0175-cloud-root-tmp, phase 1).
+
 ## [0.139.0] - 2026-12-08
 
 Gate: local 9m16s · CI not read under mf-ship · 0.138.3: local 12m5s · CI not read under mf-ship
