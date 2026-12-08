@@ -83,26 +83,7 @@ SUBJECT_HEADS: tuple[str, ...] = (
     "file the debt cards",
     "trailers:key=",
 )
-# Each reader's own spelling, which its task of 0176-subjects moves to the home.
-SUBJECT_SITES: frozenset[tuple[str, str]] = frozenset(
-    {
-        ("conduct.py", "amend the change directory"),
-        ("conduct.py", "land the change directory"),
-        ("conduct.py", "chore(release): "),
-        ("conduct.py", "chore(integrate): merge"),
-        ("conduct.py", "chore(stack): merge"),
-        ("conduct.py", "): simplify"),
-        ("conduct.py", "trailers:key="),
-        ("converge.py", "amend the change directory"),
-        ("converge.py", "file the debt cards"),
-        ("converge.py", "trailers:key="),
-        ("gate_check.py", "amend the change directory"),
-        ("release.py", "chore(release): "),
-        ("conformance.py", "amend the change directory"),
-        ("conformance.py", "trailers:key="),
-        ("run.py", "land the change directory"),
-    }
-)
+SUBJECT_SITES: frozenset[tuple[str, str]] = frozenset()
 LIST_SITES: frozenset[tuple[str, tuple[str, ...]]] = frozenset(
     {
         # a pick of stations or stages at one branch, which no table names

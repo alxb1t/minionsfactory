@@ -51,7 +51,7 @@ from fake_worker import (
     _findings,
     _git,
 )
-from mflib import layout, marks, platform, runlog
+from mflib import commits, layout, marks, platform, runlog
 from old_layout import ENTRIES, LOG, ROLES
 from old_layout import plant as plant_old
 
@@ -7070,7 +7070,7 @@ def test_a_queued_cut_is_cut_then_built(
     assert lines[-1].endswith(" · run · done — released v0.1.0")
     # The upgrade step's commit copies the old file's card; converge has none to file.
     touched = _git(root, "log", "--all", "--format=%s", "--", layout.debt_rel())
-    assert touched == layout.MOVE_SUBJECT
+    assert touched == commits.MOVE
 
     # A cut queued while a run builds a held version is taken at a poll.
     hold = tmp_path / "hold"
@@ -12487,6 +12487,19 @@ def test_the_tags_origin_holds_are_made_locally(tmp_path: Path) -> None:
     _git(root, "push", "-q", "origin", "main")
     assert make() == ["v0.3.0"]
     assert not _git(root, "tag", "-l", "v0.4.0", "v0.5.0")
+
+
+def test_tag_of_reads_no_tag_from_a_word(tmp_path: Path) -> None:
+    # Why: 0176-subjects design D2; the twin reads the tag of a release subject.
+    conduct = _conduct()
+    root = _primary(tmp_path)
+    _git(root, "switch", "-q", "-c", "0001-todo")
+    for subject, tag in (
+        ("chore(release): next", None),
+        ("chore(release): v0.2.0", "v0.2.0"),
+    ):
+        _git(root, "commit", "-q", "--allow-empty", "-m", subject)
+        assert conduct["_tag_of"](root, "0001-todo") == tag, subject
 
 
 @pytest.mark.slow

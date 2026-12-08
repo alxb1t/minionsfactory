@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "skills"))
+import mflib.commits
 import mflib.debtfile
 import mflib.eras
 import mflib.findings
@@ -319,7 +320,7 @@ class Version:
         releases = self.stage("release")
         if not releases:
             raise Gap("no release spawn")
-        subject = f"docs({self.change}): land the change directory"
+        subject = mflib.commits.land(self.change)
         log = _git(
             self.root, "log", "--format=%ct %s", "--fixed-strings", "--grep", subject
         )

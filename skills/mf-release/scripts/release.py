@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import mflib.commits
 import mflib.debtfile
 import mflib.findings
 import mflib.judged
@@ -34,7 +35,7 @@ TIMEOUT_SECONDS = 60
 GATE_SECONDS = 3700
 CHANGE_ID = mflib.line.CHANGE_ID
 TAG = re.compile(r"v\d+\.\d+\.\d+")
-RELEASE_SUBJECT = re.compile(r"chore\(release\): (v\d+\.\d+\.\d+)")
+RELEASE_SUBJECT = mflib.commits.RELEASE
 GATE_TIME = re.compile(r"^gate: (?:green|reused) — .*? · (\d+)s", re.MULTILINE)
 UNRELEASED = re.compile(r"^## \[Unreleased\][ \t]*\n(.*?)(?=^## |\Z)", re.M | re.S)
 GATE_RUN = (
@@ -1039,17 +1040,19 @@ def _committed(
     if untracked := [path for path in left if path]:
         raise halt(f"tree: {untracked[0]} is untracked — nothing is committed")
     body = "".join(f"{line}\n" for line in skips)
-    message = f"chore(release): {tag}\n\n" + (f"{body}\n" if body else "")
+    subject = mflib.commits.release(tag)
+    message = f"{subject}\n\n" + (f"{body}\n" if body else "")
     parent, tree = git.out("rev-parse", "HEAD").strip(), git.out("write-tree").strip()
     wrote, took = cards.wrote, cards.took
     _record(
         primary, change, mflib.marks.record_commit("release", parent, tree, wrote, took)
     )
-    git.out("commit", "-q", "-m", f"{message}Change: {change}")
+    trailer = mflib.commits.trailer(mflib.commits.CHANGE, change)
+    git.out("commit", "-q", "-m", f"{message}{trailer}")
     _sealed(git, primary, change)
     if dirty := git.out("status", "--porcelain"):
         raise halt(f"tree: dirty after the commit — {dirty.splitlines()[0].strip()}")
-    _ok(f"commit · chore(release): {tag}")
+    _ok(f"commit · {subject}")
 
 
 def _resumed(git: Git, tag: str, origin: Origin) -> None:
@@ -1187,7 +1190,8 @@ def merge(cwd: Path, change: str, run: bool, _given: str | None = None) -> str:
     elif (on := there.out("branch", "--show-current").strip()) != default:
         raise halt(f"primary: on {on or 'no branch'}, not {default}")
     standing, kept = _old_file(git, primary, default)
-    message = ("-m", f"Merge branch '{branch}'", "-m", f"Change: {change}")
+    trailer = mflib.commits.trailer(mflib.commits.CHANGE, change)
+    message = ("-m", f"Merge branch '{branch}'", "-m", trailer)
     there.out("merge", "-q", "--no-ff", *message, branch)
     if not there.ok("diff", "--quiet", branch, default):
         raise halt(f"merge: {default}'s tree is not {branch}'s")

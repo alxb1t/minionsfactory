@@ -12,6 +12,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "skills"))
+import mflib.commits
+
 TIMEOUT_SECONDS = 600
 
 
@@ -33,9 +36,12 @@ def count(root: Path, kind: str, change: str, base: str, head: str) -> int:
     if kind == "minions":
         return len(_git(root, "ls-files", "--", ".minions").splitlines())
     if kind == "amends":
-        subject = f"docs({change}): amend the change directory"
+        subject = mflib.commits.amend(change)
         return _git(root, "log", "--format=%s", span).splitlines().count(subject)
-    form = "--format=%(trailers:key=Change,valueonly,separator=%x2C)%x1e"
+    form = (
+        mflib.commits.trailers(mflib.commits.CHANGE, valueonly=True, separator="%x2C")
+        + "%x1e"
+    )
     trailers = _git(root, "log", form, span).split("\x1e")[:-1]
     return sum(value.strip() != change for value in trailers)
 

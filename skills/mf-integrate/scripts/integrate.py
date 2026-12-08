@@ -17,6 +17,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import mflib.commits
 import mflib.findings
 import mflib.layout
 import mflib.line
@@ -25,7 +26,7 @@ import mflib.marks
 TIMEOUT_SECONDS = 60
 CHANGE_ID = mflib.line.CHANGE_ID
 PROGRESS = re.compile(r"^- \[([ x])\] (\d+) — ", re.MULTILINE)
-RELEASE = re.compile(r"chore\(release\): \S+")
+RELEASE = mflib.commits.RELEASE
 UNRELEASED = re.compile(r"^## \[Unreleased\]\n", re.MULTILINE)
 RELEASED = re.compile(r"^## \[", re.MULTILINE)
 DECISIONS = "docs/decisions.md"

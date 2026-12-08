@@ -26,8 +26,6 @@ LOCAL = "local"
 TEST_REPORT = "test-report.xml"
 DEBT = "debt"
 CARD_SUFFIX = ".md"
-# Why: 0169-factory-local design D7.
-MOVE_SUBJECT = f"chore(factory): move the run state to {FACTORY}/{LOCAL}"
 # The upgrade card's id: `0000` is no change's number, `U` no security class.
 # Why: 0169-factory-local design D11.
 U1_ID = "0000·U1"

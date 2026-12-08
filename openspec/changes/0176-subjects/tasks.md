@@ -6,7 +6,7 @@ Pin the subjects, build the home and its kind, move each reader, hold the prose,
 
 - [x] 1 — Pins · moderate
 - [x] 2 — The home · moderate
-- [ ] 3 — The readers · hard
+- [x] 3 — The readers · hard
 - [ ] 4 — The prose · moderate
 - [ ] 5 — The record · moderate
 
@@ -59,34 +59,34 @@ Each pin passes on today's code and spells the subject or trailer as a literal, 
 
 Each task moves one script's sites to the home and drops its pairs from the `SUBJECT_SITES` table of [D6](design.md#d6). A script that gains `import mflib.commits` gains `commits.py` in its row of `docs/modules.md`.
 
-- [ ] 3.1 In `scripts/metrics/conformance.py` add the seed line of its depth and `import mflib.commits`; read the amend subject with `commits.amend`, in place of `docs({change}): amend the change directory`, and build the format `trailers:key=Change` with `commits.trailers`.
+- [x] 3.1 In `scripts/metrics/conformance.py` add the seed line of its depth and `import mflib.commits`; read the amend subject with `commits.amend`, in place of `docs({change}): amend the change directory`, and build the format `trailers:key=Change` with `commits.trailers`.
   Verify: `git grep -c -F -e 'trailers:key=' -e '): amend' -- scripts/metrics/conformance.py` prints nothing.
-- [ ] 3.2 In `scripts/metrics/run.py` read `Version.lead`'s subject with `commits.land`, in place of the f-string `docs({self.change}): land the change directory`.
+- [x] 3.2 In `scripts/metrics/run.py` read `Version.lead`'s subject with `commits.land`, in place of the f-string `docs({self.change}): land the change directory`.
   Verify: `git grep -c -F 'docs({self.change}' -- scripts/metrics/run.py` prints nothing.
-- [ ] 3.3 In `skills/mf-converge/scripts/gate_check.py` read `check_verify`'s subject with `commits.amend`, in place of the f-string `docs({change}): amend the change directory`.
+- [x] 3.3 In `skills/mf-converge/scripts/gate_check.py` read `check_verify`'s subject with `commits.amend`, in place of the f-string `docs({change}): amend the change directory`.
   Verify: `git grep -c -F '): amend' -- skills/mf-converge/scripts/gate_check.py` prints nothing.
-- [ ] 3.4 In `skills/mf-converge/scripts/converge.py` bind `PLAN_TEXT` to `commits.PLAN_TEXT`; build the format `--format=%(trailers:key=…` with `commits.trailers`; read `amended` with `commits.amend`, in place of `docs({context.change}): amend the change directory`; write the debt commit `chore({context.change}): file the debt cards` and its `Change: {…}` trailer with `commits.debt` and `commits.trailer`.
+- [x] 3.4 In `skills/mf-converge/scripts/converge.py` bind `PLAN_TEXT` to `commits.PLAN_TEXT`; build the format `--format=%(trailers:key=…` with `commits.trailers`; read `amended` with `commits.amend`, in place of `docs({context.change}): amend the change directory`; write the debt commit `chore({context.change}): file the debt cards` and its `Change: {…}` trailer with `commits.debt` and `commits.trailer`.
   Verify: `git grep -c -F -e 'trailers:key=' -e 'Change: {' -e '): amend' -e '): file' -- skills/mf-converge/scripts/converge.py` prints nothing.
-- [ ] 3.5 In `skills/mf-release/scripts/release.py` bind `RELEASE_SUBJECT` to `commits.RELEASE`, and write the subject `chore(release): `, the progress line and both `Change: {…}` trailers with `commits.release` and `commits.trailer`.
+- [x] 3.5 In `skills/mf-release/scripts/release.py` bind `RELEASE_SUBJECT` to `commits.RELEASE`, and write the subject `chore(release): `, the progress line and both `Change: {…}` trailers with `commits.release` and `commits.trailer`.
   Verify: `git grep -c -F -e 'chore(release): ' -e 'Change: {' -- skills/mf-release/scripts/release.py` prints nothing.
-- [ ] 3.6 In `skills/mf-integrate/scripts/integrate.py` bind `RELEASE` to `commits.RELEASE`; add S5 to `tests/test_integrate.py`: a tip that says `chore(release): next` is not held.
+- [x] 3.6 In `skills/mf-integrate/scripts/integrate.py` bind `RELEASE` to `commits.RELEASE`; add S5 to `tests/test_integrate.py`: a tip that says `chore(release): next` is not held.
   Verify: `uv run pytest tests/test_integrate.py -q` exits `0`.
-- [ ] 3.7 In `skills/mf-ship/scripts/conduct.py` add `import mflib.commits`; read the land subject in `_check_cut` and `_cut_commit` with `commits.land`, in place of `docs({change}): land the change directory`.
+- [x] 3.7 In `skills/mf-ship/scripts/conduct.py` add `import mflib.commits`; read the land subject in `_check_cut` and `_cut_commit` with `commits.land`, in place of `docs({change}): land the change directory`.
   Verify: `git grep -c -F '): land' -- skills/mf-ship/scripts/conduct.py` prints nothing.
-- [ ] 3.8 In `conduct.py` read the amend subject in `_replanned`, `_amends`, `_amend`, `_supervised` and `_amended_since_simplify` with `commits.amend`, in place of `docs({change}): amend the change directory`.
+- [x] 3.8 In `conduct.py` read the amend subject in `_replanned`, `_amends`, `_amend`, `_supervised` and `_amended_since_simplify` with `commits.amend`, in place of `docs({change}): amend the change directory`.
   Verify: `git grep -c -F '): amend' -- skills/mf-ship/scripts/conduct.py` prints nothing.
-- [ ] 3.9 In `conduct.py` bind `RELEASE_SUBJECT` to `commits.RELEASE`; read `_release_merge` against `commits.release(tag)` and `_release_commits` with `RELEASE_SUBJECT`; reword the docstring that quotes `chore(release): <tag>`.
+- [x] 3.9 In `conduct.py` bind `RELEASE_SUBJECT` to `commits.RELEASE`; read `_release_merge` against `commits.release(tag)` and `_release_commits` with `RELEASE_SUBJECT`; reword the docstring that quotes `chore(release): <tag>`.
   Add the case to `tests/test_conduct.py` that `_tag_of` reads no tag from `chore(release): next`.
   Verify: `git grep -c -F 'chore(release): ' -- skills/mf-ship/scripts/conduct.py` prints nothing.
-- [ ] 3.10 In `conduct.py` write the merge subject in `Run.merge_in` with `commits.integrate` and `commits.stack`, its `Change: {…}` trailer with `commits.trailer`, and read the integrate check's subject with `commits.integrate`, in place of `chore(integrate): merge` and `chore(stack): merge`.
+- [x] 3.10 In `conduct.py` write the merge subject in `Run.merge_in` with `commits.integrate` and `commits.stack`, its `Change: {…}` trailer with `commits.trailer`, and read the integrate check's subject with `commits.integrate`, in place of `chore(integrate): merge` and `chore(stack): merge`.
   Verify: `git grep -c -F -e 'chore(integrate): merge' -e 'chore(stack): merge' -e 'Change: {' -- skills/mf-ship/scripts/conduct.py` prints nothing.
-- [ ] 3.11 In `conduct.py` read the simplify subject in `_close_gate` and `_simplify_commit` with `commits.simplify`, in place of `refactor({change}): simplify`; reword the docstring that quotes it.
+- [x] 3.11 In `conduct.py` read the simplify subject in `_close_gate` and `_simplify_commit` with `commits.simplify`, in place of `refactor({change}): simplify`; reword the docstring that quotes it.
   Verify: `git grep -c -F '): simplify' -- skills/mf-ship/scripts/conduct.py` prints nothing.
-- [ ] 3.12 In `conduct.py` build every format `trailers:key=` with `commits.trailers` and its keys: in `_replanned`, `_note`, `_amend`, `_resettable`, `_supervised` and `_amended_alone`; read `Decided-by` against `commits.BY_SUPERVISOR`.
+- [x] 3.12 In `conduct.py` build every format `trailers:key=` with `commits.trailers` and its keys: in `_replanned`, `_note`, `_amend`, `_resettable`, `_supervised` and `_amended_alone`; read `Decided-by` against `commits.BY_SUPERVISOR`.
   Verify: `git grep -c -F 'trailers:key=' -- skills/mf-ship/scripts/conduct.py` prints nothing.
-- [ ] 3.13 In `conduct.py` parse `_settle_kept`'s `: test fixed` line with `commits.TEST_FIXED`.
+- [x] 3.13 In `conduct.py` parse `_settle_kept`'s `: test fixed` line with `commits.TEST_FIXED`.
   Verify: `git grep -c -F ': test fixed' -- skills/mf-ship/scripts/conduct.py` prints nothing.
-- [ ] 3.14 In `conduct.py` write `_upgrade_commit`'s subject with `commits.MOVE`. Delete `MOVE_SUBJECT` from `skills/mflib/layout.py` and change its import in `tests/test_layout.py`, `tests/test_conduct.py` and `tests/test_upgrade.py`, never the value asserted; the table of `SUBJECT_SITES` is then empty.
+- [x] 3.14 In `conduct.py` write `_upgrade_commit`'s subject with `commits.MOVE`. Delete `MOVE_SUBJECT` from `skills/mflib/layout.py` and change its import in `tests/test_layout.py`, `tests/test_conduct.py` and `tests/test_upgrade.py`, never the value asserted; the table of `SUBJECT_SITES` is then empty.
   Verify: `git grep -c -F 'MOVE_SUBJECT' -- skills tests` prints nothing.
 
 ## 4 — The prose

@@ -995,3 +995,19 @@ def test_fix_read_integrate_unready_refuses_a_link(tmp_path: Path) -> None:
     assert unready(root, "0001-todo", tree) == (
         "adversarial.md cannot be read: Too many levels of symbolic links"
     )
+
+
+@pytest.mark.parametrize(
+    ("subject", "held"),
+    [("chore(release): next", False), ("chore(release): v0.2.0", True)],
+    ids=["no-tag", "a-tag"],
+)
+def test_s5_holds_reads_a_release_tip_by_its_tag(
+    tmp_path: Path, subject: str, held: bool
+) -> None:
+    holds = runpy.run_path(str(_SCRIPT))["_holds"]
+    root = _primary(tmp_path, {"README.md": "x\n"})
+    _git(root, "switch", "-q", "-c", "0001-todo")
+    _commit(root, {"CHANGELOG.md": "x\n"}, subject)
+
+    assert holds(root, "0001-todo") is held
