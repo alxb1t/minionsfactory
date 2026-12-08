@@ -8,7 +8,7 @@ Pin each list and each survivor, make the home and its rule, break the cycle and
 - [x] 2 — Make the home and its rule · moderate
 - [x] 3 — Break the cycle and take the change id · hard
 - [x] 4 — Move the readers to the home · moderate
-- [ ] 5 — Write the record · moderate
+- [x] 5 — Write the record · moderate
 
 ## 1 — Pin the lists and the survivors
 
@@ -138,13 +138,13 @@ Pin each list and each survivor, make the home and its rule, break the cycle and
 
 ## 5 — Write the record
 
-- [ ] 5.1 In `docs/decisions.md` add `### D96` after D83, as [D12](design.md#d12) words it, and add the lists kind to D83's rules and the line to its `Amends`.
+- [x] 5.1 In `docs/decisions.md` add `### D96` after D83, as [D12](design.md#d12) words it, and add the lists kind to D83's rules and the line to its `Amends`.
   Verify: `git grep -q -F '### D96' -- docs/decisions.md` exits `0`.
-- [ ] 5.2 In `docs/recipes.md` add `## A new converge role`: the role in `ROLES`, its prefix in `PREFIXES` and its blocking grades in `findings.BLOCKS`, each of `skills/mflib/line.py`.
+- [x] 5.2 In `docs/recipes.md` add `## A new converge role`: the role in `ROLES`, its prefix in `PREFIXES` and its blocking grades in `findings.BLOCKS`, each of `skills/mflib/line.py`.
   Verify: `git grep -q -F '## A new converge role' -- docs/recipes.md` exits `0`.
-- [ ] 5.3 In `docs/recipes.md` make the station recipe edit `skills/mflib/line.py` for the station's name and subset, and the executor recipe edit `EXECUTORS` there; the `HOSTS` row of `brief_check.py` goes.
+- [x] 5.3 In `docs/recipes.md` make the station recipe edit `skills/mflib/line.py` for the station's name and subset, and the executor recipe edit `EXECUTORS` there; the `HOSTS` row of `brief_check.py` goes.
   Verify: `git grep -n -w -e 'HOSTS' -- docs/recipes.md` prints nothing.
-- [ ] 5.4 In `docs/modules.md` say in the `home` layer's line that it holds the line's own words.
+- [x] 5.4 In `docs/modules.md` say in the `home` layer's line that it holds the line's own words.
   Verify: `git grep -q -F "own words" -- docs/modules.md` exits `0`.
-- [ ] 5.5 Run the acceptance tests of the brief over the finished tree.
+- [x] 5.5 Run the acceptance tests of the brief over the finished tree.
   Verify: `uv run pytest tests/test_structure.py tests/test_line.py tests/test_queue.py -n auto -q` exits `0`.
