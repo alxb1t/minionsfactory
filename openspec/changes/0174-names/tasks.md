@@ -40,8 +40,8 @@ Pin each list and each survivor, make the home and its rule, break the cycle and
   Verify: `uv run pytest tests/test_review_metrics.py -k "shadow_conformance_worker or old_era_role or earlier_s_id" -q` exits `0`.
 - [x] 1.14 Add to `tests/test_conduct.py` the cases `test_a_foreign_executor_is_refused_on_run_cut_grant_and_agent` and `test_a_foreign_bump_is_refused_on_cut`.
   Verify: `uv run pytest tests/test_conduct.py -k "foreign_executor or foreign_bump" -q` exits `0`.
-- [x] 1.15 Add to `tests/test_gate_check.py` the case `test_a_probe_change_passes_the_id_check_today`, which [D8](design.md#d8) flips in the third phase.
-  Verify: `uv run pytest tests/test_gate_check.py -k passes_the_id_check -q` exits `0`.
+- [x] 1.15 Add to `tests/test_gate_check.py` the case `test_a_probe_change_passes_the_id_check_today`, which [D8](design.md#d8) flips in the third phase, and 3.14 renames to `test_a_probe_change_is_refused`.
+  Verify: `uv run pytest tests/test_gate_check.py -k a_probe_change -q` exits `0`.
 
 ## 2 — Make the home and its rule
 
