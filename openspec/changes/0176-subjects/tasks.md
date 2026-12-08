@@ -8,7 +8,7 @@ Pin the subjects, build the home and its kind, move each reader, hold the prose,
 - [x] 2 — The home · moderate
 - [x] 3 — The readers · hard
 - [x] 4 — The prose · moderate
-- [ ] 5 — The record · moderate
+- [x] 5 — The record · moderate
 
 ## 1 — Pins
 
@@ -98,9 +98,9 @@ Each task moves one script's sites to the home and drops its pairs from the `SUB
 
 ## 5 — The record
 
-- [ ] 5.1 In `docs/decisions.md` add `### D97` after D96, and D97 to the index line of its group, *The shape*: commit subjects and trailers live once in `skills/mflib/commits.py`, held to the prose by `tests/test_contracts.py`; it amends D21, D42, D53, D60, D61 and D83.
+- [x] 5.1 In `docs/decisions.md` add `### D97` after D96, and D97 to the index line of its group, *The shape*: commit subjects and trailers live once in `skills/mflib/commits.py`, held to the prose by `tests/test_contracts.py`; it amends D21, D42, D53, D60, D61 and D83.
   Verify: `git grep -n -F '### D97' -- docs/decisions.md` prints the heading.
-- [ ] 5.2 Close the entries of D21, D53, D60 and D61 with a note `Fix note (D97):` that the module holds the subject and trailers, D42 with one that a contract held by a test is no phrase scan, and D83 with one for the subjects kind.
+- [x] 5.2 Close the entries of D21, D53, D60 and D61 with a note `Fix note (D97):` that the module holds the subject and trailers, D42 with one that a contract held by a test is no phrase scan, and D83 with one for the subjects kind.
   Verify: `git grep -n -F 'Fix note (D97):' -- docs/decisions.md` prints each note.
-- [ ] 5.3 In `docs/recipes.md` add the section *A commit subject or trailer*: the files an extension edits, the `commits.py` name, the row of `tests/test_contracts.py`, the kind of `tests/test_structure.py`.
+- [x] 5.3 In `docs/recipes.md` add the section *A commit subject or trailer*: the files an extension edits, the `commits.py` name, the row of `tests/test_contracts.py`, the kind of `tests/test_structure.py`.
   Verify: `git grep -n -F 'commit subject' -- docs/recipes.md` prints the heading.
