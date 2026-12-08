@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.139.0] - 2026-12-08
+
+Gate: local 9m16s · CI not read under mf-ship · 0.138.3: local 12m5s · CI not read under mf-ship
+
 - `tests/test_list_pins.py` pins each list of the conductor, the brief check, the metrics and the readers, the bump pair and each change-id pattern by literal through the name its reader keeps, so a move of a list to the home shows. Added cases hold each survivor of the mutation run in `tests/test_pin.py`, `tests/test_brief_check.py`, `tests/test_converge.py`, `tests/test_cut_check.py`, `tests/test_awake.py`, `tests/test_metric_scripts.py`, `tests/test_review_metrics.py` and `tests/test_conduct.py`, and `tests/test_gate_check.py` pins today's answer to `--change probe` (0174-names, phase 1).
 - `skills/mflib/line.py` holds the line's own words once: the station tuples, the roles with their card-id prefixes, the executors, the bump kinds, the phase ratings, the halt stages, the slug and change-id patterns, and the remote call's timeout and ssh command. `tests/test_line.py` pins each by literal, and `check_lists` of `tests/test_structure.py` fails a literal list of them outside the home that `LIST_SITES` does not list (0174-names, phase 2).
 - `pin.py` loads no conductor: its scratch folder is `mflib.layout.scratch()`, and its git timeout and ssh command are `mflib.line`'s, so the cycle through `pin.py` is gone. Each script's `CHANGE_ID`, and the conductor's and the brief check's `SLUG`, is now the home's pattern, so `gate_check.py --change probe` exits 2 with `--change: not a change id: probe` (0174-names, phase 3).
