@@ -130,6 +130,8 @@ A checker beside `conformance` and `adversarial`, whose cards a worker writes un
 |---|---|
 | `skills/mflib/line.py` | the role in `ROLES`, and its card-id prefix in `PREFIXES`; `ROLE_OF` is the inverse and needs no edit |
 | `skills/mflib/findings.py` | the role's blocking grades in `BLOCKS` |
+| `skills/mflib/eras.py` | the role's old name in `ROLES`: `CHECKED` of `skills/mf-review-metrics/scripts/review_metrics.py` pairs it with the home's roles by position, and fails on import when the two differ in length |
+| `skills/mf-converge/scripts/converge.py` | the pickup check's `conformance, adversarial = ROLES`, which unpacks exactly two roles |
 | `tests/test_line.py`, `tests/test_list_pins.py` | the literals that pin the roles, the prefixes and the grades |
 
 - **Row:** none, unless the extension adds a script; then a row as for a station.

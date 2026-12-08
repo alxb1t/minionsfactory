@@ -1790,6 +1790,18 @@ def test_a_pickup_check_runs_on_the_needed_role(host: Host) -> None:
 
     host.answers = {
         "converge-conformance-r1": answer(host, "conformance", _card("R2 nit")),
+        "converge-adversarial-r1": answer(
+            host, "adversarial", _card("S1 low", size="a test")
+        ),
+    }
+
+    assert run(host) == 0
+
+    assert "round 1 · pickup — R2, S1" in events(host)
+    assert host.checks[-1][:2] == ("converge-verify-pickup-r1", "adversarial")
+
+    host.answers = {
+        "converge-conformance-r1": answer(host, "conformance", _card("R2 nit")),
         "converge-verify-pickup-r1": answer(
             host, "conformance", _card("R5 blocking"), blocking=1
         ),
@@ -1816,20 +1828,6 @@ def test_a_pickup_check_runs_on_the_needed_role(host: Host) -> None:
     assert events(host)[-1] == (
         f"round 1 · halt — converge-verify-pickup-r1 worker exit 1 · head {_head(host)}"
     )
-
-
-def test_a_pick_of_an_r_and_an_s_id_reads_as_adversarial(host: Host) -> None:
-    host.answers["converge-conformance-r1"] = answer(
-        host, "conformance", _card("R2 nit")
-    )
-    host.answers["converge-adversarial-r1"] = answer(
-        host, "adversarial", _card("S1 low", size="a test")
-    )
-
-    assert run(host) == 0
-
-    assert "round 1 · pickup — R2, S1" in events(host)
-    assert host.checks[-1][:2] == ("converge-verify-pickup-r1", "adversarial")
 
 
 @pytest.mark.parametrize(
@@ -3427,9 +3425,7 @@ def test_changes_requested_with_nits_alone_counts_clean(host: Host) -> None:
     assert "changes-requested" not in text
     assert events(host)[3] == _verdicts("conformance", verdict="changes-requested")
 
-
-def test_a_file_of_nits_alone_has_open_blocking_zero(host: Host) -> None:
-    nit = _card("R1 nit", size="a module")
+    host.answers = {}
     host.answers["converge-conformance-r1"] = answer(
         host, "conformance", nit, verdict="changes-requested", open_blocking=2
     )

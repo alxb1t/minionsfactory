@@ -236,7 +236,7 @@ def test_the_quiet_move_follows_origin(tmp_path: Path, isolated_home: Path) -> N
     assert _links(isolated_home) == _into(isolated_home, tree, ("build", "ship"))
 
 
-def test_a_remote_call_takes_the_conductors_ssh_options(
+def test_a_remote_call_takes_the_lines_ssh_options(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     pin = _pin()
