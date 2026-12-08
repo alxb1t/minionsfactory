@@ -4,7 +4,7 @@ Pin the subjects, build the home and its kind, move each reader, hold the prose,
 
 ## Progress
 
-- [ ] 1 — Pins · moderate
+- [x] 1 — Pins · moderate
 - [ ] 2 — The home · moderate
 - [ ] 3 — The readers · hard
 - [ ] 4 — The prose · moderate
@@ -14,28 +14,28 @@ Pin the subjects, build the home and its kind, move each reader, hold the prose,
 
 Each pin passes on today's code and spells the subject or trailer as a literal, per [D8](design.md#d8). A test name carries a stem, as its task spells it, so each `Verify:` selects its own tests with `-k`.
 
-- [ ] 1.1 Create `tests/test_subject_pins.py` with a docstring and a git fixture. Pin `converge.amended` in `test_s1_amended_takes_the_amend_subject`
+- [x] 1.1 Create `tests/test_subject_pins.py` with a docstring and a git fixture. Pin `converge.amended` in `test_s1_amended_takes_the_amend_subject`
   (`docs(0001-todo): amend the change directory`) and `test_s1_amended_refuses_a_second_parent`, `test_s1_amended_refuses_another_subject_and_an_outside_path`.
   Verify: `uv run pytest tests/test_subject_pins.py -k s1 -q` exits `0`.
-- [ ] 1.2 In the same file pin the conductor's amend readers: `test_conductor_amend_s8_none_off_head` (`_amends` gives none for a halted head that is no ancestor of `HEAD`),
+- [x] 1.2 In the same file pin the conductor's amend readers: `test_conductor_amend_s8_none_off_head` (`_amends` gives none for a halted head that is no ancestor of `HEAD`),
   `test_conductor_amend_s6_refuses_a_second_commit` (`_amend` returns `(None, "", False)` for no commit), `test_conductor_amend_s7_refuses_another_subject` (`_supervised`).
   Verify: `uv run pytest tests/test_subject_pins.py -k conductor_amend -q` exits `0`.
-- [ ] 1.3 Pin in `test_amend_trailer_readers_hold_the_literals`: `_amended_since_simplify`, `_replanned` with its `Plan-text:` trailer, `gate_check.check_verify`, the plan-edit check of `converge.py` that reads `Plan-text`,
+- [x] 1.3 Pin in `test_amend_trailer_readers_hold_the_literals`: `_amended_since_simplify`, `_replanned` with its `Plan-text:` trailer, `gate_check.check_verify`, the plan-edit check of `converge.py` that reads `Plan-text`,
   the text `marks.diagnosis_text` writes, and the trailers `_amend`, `_resettable`, `_supervised` and `_amended_alone` read: `Rescue:`, `Supervisor:` and `Decided-by: supervisor`.
   Verify: `uv run pytest tests/test_subject_pins.py -k amend_trailer -q` exits `0`.
-- [ ] 1.4 Pin the land subject in `test_land_subject_is_read_by_each_reader`: `_cut_commit`, `_check_cut` at the branch tip, and `Version.lead` of `scripts/metrics/run.py`, each against `docs(0001-todo): land the change directory`.
+- [x] 1.4 Pin the land subject in `test_land_subject_is_read_by_each_reader`: `_cut_commit`, `_check_cut` at the branch tip, and `Version.lead` of `scripts/metrics/run.py`, each against `docs(0001-todo): land the change directory`.
   Verify: `uv run pytest tests/test_subject_pins.py -k land -q` exits `0`.
-- [ ] 1.5 Pin in `test_release_subject_is_written_and_read` that `release.py` writes `chore(release): v0.2.0` under `Change: 0001-todo`, `_released` reads it, and `release.py` refuses `chore(release): next`.
+- [x] 1.5 Pin in `test_release_subject_is_written_and_read` that `release.py` writes `chore(release): v0.2.0` under `Change: 0001-todo`, `_released` reads it, and `release.py` refuses `chore(release): next`.
   The conductor's `_tag_of`, `_release_merge` and `_release_commits`, and `integrate.py`'s `_holds`, read `chore(release): v0.2.0`.
   Verify: `uv run pytest tests/test_subject_pins.py -k release -q` exits `0`.
-- [ ] 1.6 Pin in `test_merge_subjects_are_written_and_read` the integrate and stack subjects as `Run.merge_in` writes them, each under `Change: 0001-todo`; in `test_merge_s4_names_head_subject` the check that names HEAD's subject after `: ` and reads HEAD's own when HEAD is no merge;
+- [x] 1.6 Pin in `test_merge_subjects_are_written_and_read` the integrate and stack subjects as `Run.merge_in` writes them, each under `Change: 0001-todo`; in `test_merge_s4_names_head_subject` the check that names HEAD's subject after `: ` and reads HEAD's own when HEAD is no merge;
   in `test_merge_settle_kept_parses_test_fixed` `_settle_kept`'s parse of a merge body's `<path>: test fixed — …` line.
   Verify: `uv run pytest tests/test_subject_pins.py -k merge -q` exits `0`.
-- [ ] 1.7 Pin in `test_s2_debt_commit_message_and_trailer` the debt commit: its message is exactly `chore(0001-todo): file the debt cards` and its trailer `Change: 0001-todo`.
+- [x] 1.7 Pin in `test_s2_debt_commit_message_and_trailer` the debt commit: its message is exactly `chore(0001-todo): file the debt cards` and its trailer `Change: 0001-todo`.
   Verify: `uv run pytest tests/test_subject_pins.py -k s2 -q` exits `0`.
-- [ ] 1.8 Pin in `test_s3_note_joins_designs_once` the conductor's `_note`: it joins the designs with `, `, names a design once that several commits carry, and splits the heading on `: `.
+- [x] 1.8 Pin in `test_s3_note_joins_designs_once` the conductor's `_note`: it joins the designs with `, `, names a design once that several commits carry, and splits the heading on `: `.
   Verify: `uv run pytest tests/test_subject_pins.py -k s3 -q` exits `0`.
-- [ ] 1.9 Pin `refactor(0001-todo): simplify` in `test_simplify_subject_reset_and_commit` through `_close_gate`'s reset and `_simplify_commit`, and the move subject in `test_simplify_and_move_subjects_are_written` through `_upgrade_commit`.
+- [x] 1.9 Pin `refactor(0001-todo): simplify` in `test_simplify_subject_reset_and_commit` through `_close_gate`'s reset and `_simplify_commit`, and the move subject in `test_simplify_and_move_subjects_are_written` through `_upgrade_commit`.
   Verify: `uv run pytest tests/test_subject_pins.py -k simplify -q` exits `0`.
 
 ## 2 — The home

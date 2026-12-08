@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- `tests/test_subject_pins.py` pins each commit subject and trailer the scripts write and read by literal, through the code that does it: the amend, land, release, integrate, stack, debt, simplify and move subjects, the `Rescue:`, `Supervisor:`, `Decided-by:` and `Plan-text:` trailers, and the integrate note's join of designs, so a move of a subject to a home shows (0176-subjects, phase 1).
+
 ## [0.139.1] - 2026-12-08
 
 Gate: local 11m54s · CI not read under mf-ship · 0.139.0: local 9m16s · CI not read under mf-ship
