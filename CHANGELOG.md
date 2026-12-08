@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `skills/mflib/releases.py` holds the rule that finds each release a head's first-parent merges hold, as `held`; `conduct.py`'s `_make_tags` reads through it, so the script of the next phase shares the rule (0176-cloud-tag, phase 1).
 - `scripts/release_tags.py` tags on `origin` each release `HEAD` holds that `origin` lists no tag for, pushing `refs/tags/<tag>` alone with `GITHUB_TOKEN` in git's environment config; it goes through every tag when one fails and exits 1 naming it (0176-cloud-tag, phase 2).
+- `.github/workflows/ci.yml` gains the job `tag`, after `gate`, `root` and `macos`, on a push to `main` alone: it runs `scripts/release_tags.py` with `contents: write` on that job only, and `_tag_job_lacks` of `tests/test_cloud_setup.py` pins its text (0176-cloud-tag, phase 3).
 
 ## [0.139.1] - 2026-12-08
 

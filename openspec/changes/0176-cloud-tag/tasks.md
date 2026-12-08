@@ -6,7 +6,7 @@ The phases build the rule in the home, the script, the CI job and the record, in
 
 - [x] 1 — rule · moderate
 - [x] 2 — script · moderate
-- [ ] 3 — job · moderate
+- [x] 3 — job · moderate
 - [ ] 4 — record · moderate
 
 ## 1 — rule
@@ -47,13 +47,13 @@ The release rule moves into the home and `conduct.py`'s start uses it, so the sc
 
 `ci.yml` gains the `tag` job and a test pins its text ([D5](design.md#d5), [D6](design.md#d6)).
 
-- [ ] 3.1 In `.github/workflows/ci.yml` add the job `tag` after `macos`, as the sketch of [D5](design.md#d5) shows, with `contents: write` on the job alone, and the checkout and `uv` steps pinned to the SHAs and the version the other jobs use.
+- [x] 3.1 In `.github/workflows/ci.yml` add the job `tag` after `macos`, as the sketch of [D5](design.md#d5) shows, with `contents: write` on the job alone, and the checkout and `uv` steps pinned to the SHAs and the version the other jobs use.
   Verify: `grep -c "contents: write" .github/workflows/ci.yml` prints `1`.
-- [ ] 3.2 In `tests/test_cloud_setup.py` add `_tag_job_lacks(ci)` beside `_root_job_lacks`, and a test that it names what a copy of the file lacks: a copy whose `needs` omits a job, a copy without the `if`, a copy whose grant sits at the workflow, a copy with `persist-credentials: true`, a copy with a second `contents: write`, a copy with `fetch-depth` unset, a copy with `enable-cache: false` gone, a copy whose `GITHUB_TOKEN: ${{ github.token }}` is another value and a copy without the step `uv run --script scripts/release_tags.py`. The file's own text lacks nothing.
+- [x] 3.2 In `tests/test_cloud_setup.py` add `_tag_job_lacks(ci)` beside `_root_job_lacks`, and a test that it names what a copy of the file lacks: a copy whose `needs` omits a job, a copy without the `if`, a copy whose grant sits at the workflow, a copy with `persist-credentials: true`, a copy with a second `contents: write`, a copy with `fetch-depth` unset, a copy with `enable-cache: false` gone, a copy whose `GITHUB_TOKEN: ${{ github.token }}` is another value and a copy without the step `uv run --script scripts/release_tags.py`. The file's own text lacks nothing.
   Verify: `grep -n "_tag_job_lacks" tests/test_cloud_setup.py` prints a line.
-- [ ] 3.3 Hold the file to the gate's lint. A finding on the grant is handled as [D5](design.md#d5) says.
+- [x] 3.3 Hold the file to the gate's lint. A finding on the grant is handled as [D5](design.md#d5) says.
   Verify: `uv run zizmor --offline .github/workflows/ci.yml` exits `0`.
-- [ ] 3.4 Hold the phase to the plan's acceptance: the script's tests and the cloud setup's tests pass together.
+- [x] 3.4 Hold the phase to the plan's acceptance: the script's tests and the cloud setup's tests pass together.
   Verify: `uv run pytest -q tests/test_release_tags.py tests/test_cloud_setup.py` exits `0`.
 
 ## 4 — record
