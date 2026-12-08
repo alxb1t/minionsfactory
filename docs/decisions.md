@@ -1023,8 +1023,9 @@ through git's environment config, never an argument or a file.**
   newest tag `origin` lists, could not install it. The gate has passed on the merge, whose tree is the release commit's,
   so the tag stands on a tree CI has run.
 - **Accepts:** a merge shaped like a release gets a tag, whoever made its branch; the merge needs write access and the
-  tag moves nothing · a tag deleted from `origin` while its merge stays on `main` comes back with the next push, until a
-  revert takes the merge out of the first-parent history · the one write grant of the workflow, on one job that runs
+  tag moves nothing · a tag deleted from `origin` while its merge stays on `main` comes back with the next push, and a
+  revert does not stop it, since the merge stays in the first-parent history: only a rewrite of `main`'s history or a
+  change to the script does · the one write grant of the workflow, on one job that runs
   repository code after the gate, on `main`, never for a pull request · no CI run on the made tag, which a tag pushed with
   the workflow's token starts none of.
 - **Rejected:** a personal access token · a dispatch · a scan of the pushed range alone · a grant on the workflow · the

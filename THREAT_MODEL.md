@@ -71,8 +71,9 @@ What a security review weighs MF's changes against. Read by the cut, build and c
   pushes no tag; a run's start makes the tag of each release commit `origin`'s default branch holds, and pushes it only
   where tags are pushed. CI's `tag` job tags on `origin` each release commit the default branch holds that `origin` lists
   no tag for ([D97](docs/decisions.md#d97--ci-tags-a-release-that-reaches-main-untagged)): a merge shaped like a release,
-  whoever made its branch, gets a tag, and a tag a person deletes while its merge stays comes back until a revert takes
-  the merge out of the first-parent history.
+  whoever made its branch, gets a tag, and a tag a person deletes while its merge stays comes back with the next push:
+  a revert leaves the merge in the first-parent history, so only a rewrite of the default branch's history or a change
+  to the script stops it.
 - **The viewer runs outside the sandbox** ([D82](docs/decisions.md#d82--the-viewer-is-an-operator-tool)): it reads files a
   worker wrote, each project in a child it kills past its bound, binds `127.0.0.1`, refuses a foreign `Host` and sets every
   string as text. It reads the status log, the run log, a findings file, the queue and `repos` through `skills/mflib/`
@@ -169,7 +170,8 @@ hooks reshape the whole run, is on it.
 
 - `skills/*/scripts/*` — the bundled scripts, the conductor's among them, run on the operator's machine.
 - `skills/mflib/*` — the shared home: the port to the OS, the layout of the run directory and of the home folder, and the formats of the state files — the staged write, the status log, the findings files, `findings.py`, the debt cards under `.factory/debt/`, `debtfile.py`, the run log, `runlog.py`, the claim, `claim.py`, the models file, `modelsfile.py`, the marks of a change's folder, `marks.py`, the kept files, kept.py, the pin's files and the read of `ship.toml` among them, the price table, `prices.py`, and the home queue, `queue.py`, each following no link, and the old forms of a run, `eras.py`, which reads and writes nothing, reads `layout.py`'s old names and no disk, and which no station loads — loaded by the scripts that run on the operator's machine.
-- `scripts/*` — the metric scripts the gate and the collector run, and the setup script a cloud environment runs as root.
+- `scripts/*` — the metric scripts the gate and the collector run, the setup script a cloud environment runs as root, and
+  `scripts/release_tags.py`, which CI's `tag` job runs with the workflow's one write token.
 - `skills/mf-bootstrap/assets/*` — what a new repo's gate, ignore list and threat model start from.
 - `skills/mf-ship/SKILL.md` — the unattended run's instructions, its merges and pushes.
 - `skills/mf-release/SKILL.md` — the merge and push on the person's yes.
