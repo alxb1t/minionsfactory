@@ -39,8 +39,10 @@ The second test gives `beneath` `Path("/r/.factory/local/runs")` and expects `(P
 
 ```
 mkdir -p .factory/local/tmp
-env TMPDIR=.factory/local/tmp uv run pytest -q -p no:cacheprovider tests/test_layout.py
+env TMPDIR=.factory/local/tmp uv run pytest -q -p no:cacheprovider --noconftest tests/test_layout.py -k beneath
 ```
+
+`--noconftest` and `-k beneath`: the suite's autouse fixture writes `isolated-home/.gitconfig` under each test's temp folder, and a Claude worker's sandbox on the MacBook refuses a file of that name inside the worktree, so the whole file errors at setup there; the four `beneath` tests take no fixture of the conftest's. On `8fb5c87a` this run fails on the two tests of D1 alone, 2 failed, 2 passed.
 
 A full `make gate` under that `TMPDIR` was run on `8fb5c87a`: it failed on `test_beneath_gives_a_path_with_no_minions_itself` and `test_factory_pick_beneath_stops_at_the_local_part` alone.
 
