@@ -7,7 +7,7 @@ Pin each list and each survivor, make the home and its rule, break the cycle and
 - [x] 1 — Pin the lists and the survivors · moderate
 - [x] 2 — Make the home and its rule · moderate
 - [x] 3 — Break the cycle and take the change id · hard
-- [ ] 4 — Move the readers to the home · moderate
+- [x] 4 — Move the readers to the home · moderate
 - [ ] 5 — Write the record · moderate
 
 ## 1 — Pin the lists and the survivors
@@ -91,49 +91,49 @@ Pin each list and each survivor, make the home and its rule, break the cycle and
 
 ## 4 — Move the readers to the home
 
-- [ ] 4.1 **HALT CHECK** `skills/mflib/line.py` holds the subsets the phase binds.
+- [x] 4.1 **HALT CHECK** `skills/mflib/line.py` holds the subsets the phase binds.
   Verify: `git grep -q -F 'CONDUCTOR_STATIONS' -- skills/mflib/line.py` exits `0`.
-- [ ] 4.2 Add `def split_host(word)` to `skills/mflib/modelsfile.py` per [D5](design.md#d5), and call it in `text`.
+- [x] 4.2 Add `def split_host(word)` to `skills/mflib/modelsfile.py` per [D5](design.md#d5), and call it in `text`.
   Verify: `git grep -q -F 'def split_host(' -- skills/mflib/modelsfile.py` exits `0`.
-- [ ] 4.3 Add `test_split_host_reads_a_host_and_a_model` and `test_split_host_reads_a_bare_model` to `tests/test_modelsfile.py`.
+- [x] 4.3 Add `test_split_host_reads_a_host_and_a_model` and `test_split_host_reads_a_bare_model` to `tests/test_modelsfile.py`.
   Verify: `uv run pytest tests/test_modelsfile.py -k split_host -q` exits `0`.
-- [ ] 4.4 Add `CLEAN` and `CHANGES_REQUESTED` to `skills/mflib/findings.py`, bound from `VERDICTS` ([D7](design.md#d7)).
+- [x] 4.4 Add `CLEAN` and `CHANGES_REQUESTED` to `skills/mflib/findings.py`, bound from `VERDICTS` ([D7](design.md#d7)).
   Verify: `git grep -q -F 'CHANGES_REQUESTED' -- skills/mflib/findings.py` exits `0`.
-- [ ] 4.5 In `skills/mf-plan/scripts/brief_check.py` add bindings of `BUMPS`, `STATIONS`, `CHECKS`, `EXECUTORS` and `ROLES` to the home, read `EXECUTORS` for the host check in place of `HOSTS`, split a word by `split_host`, and build `SKIPPABLE` from `ROLES` ([D10](design.md#d10)).
+- [x] 4.5 In `skills/mf-plan/scripts/brief_check.py` add bindings of `BUMPS`, `STATIONS`, `CHECKS`, `EXECUTORS` and `ROLES` to the home, read `EXECUTORS` for the host check in place of `HOSTS`, split a word by `split_host`, and build `SKIPPABLE` from `ROLES` ([D10](design.md#d10)).
   Verify: `git grep -n -w -e 'HOSTS' -- skills/mf-plan/scripts/brief_check.py` prints nothing.
-- [ ] 4.6 In `skills/mf-ship/scripts/conduct.py` bind `STATIONS`, `HALTS`, `ROLES` and `EXECUTORS` to the home, in place of the `EXECUTORS = ("claude", "codex")` literal and its kin ([D3](design.md#d3)).
+- [x] 4.6 In `skills/mf-ship/scripts/conduct.py` bind `STATIONS`, `HALTS`, `ROLES` and `EXECUTORS` to the home, in place of the `EXECUTORS = ("claude", "codex")` literal and its kin ([D3](design.md#d3)).
   Verify: `git grep -n -F 'EXECUTORS = ("claude"' -- skills/mf-ship/scripts/conduct.py` prints nothing.
-- [ ] 4.7 In `skills/mf-ship/scripts/conduct.py` read `mflib.line.EXECUTORS` as each `choices=("claude", "codex")`.
+- [x] 4.7 In `skills/mf-ship/scripts/conduct.py` read `mflib.line.EXECUTORS` as each `choices=("claude", "codex")`.
   Verify: `git grep -n -F 'choices=("claude", "codex")' -- skills` prints nothing.
-- [ ] 4.8 In `skills/mf-ship/scripts/conduct.py` read `mflib.line.BUMPS` as the bump's `choices=("minor", "patch")`.
+- [x] 4.8 In `skills/mf-ship/scripts/conduct.py` read `mflib.line.BUMPS` as the bump's `choices=("minor", "patch")`.
   Verify: `git grep -n -F 'choices=("minor", "patch")' -- skills/mf-ship/scripts/conduct.py` prints nothing.
-- [ ] 4.9 In `skills/mf-ship/scripts/conduct.py` read the rating of a phase from `mflib.line.RATINGS`, in place of `endswith(" · moderate")`.
+- [x] 4.9 In `skills/mf-ship/scripts/conduct.py` read the rating of a phase from `mflib.line.RATINGS`, in place of `endswith(" · moderate")`.
   Verify: `git grep -n -F 'endswith(" · moderate")' -- skills/mf-ship/scripts/conduct.py` prints nothing.
-- [ ] 4.10 In `skills/mf-converge/scripts/converge.py` and `skills/mf-converge/scripts/skip_stub.py` bind `ROLES` to the home, read `mflib.findings.CHANGES_REQUESTED` for `"changes-requested"`, and name a pick's role by `mflib.line.ROLE_OF` ([D6](design.md#d6)).
+- [x] 4.10 In `skills/mf-converge/scripts/converge.py` and `skills/mf-converge/scripts/skip_stub.py` bind `ROLES` to the home, read `mflib.findings.CHANGES_REQUESTED` for `"changes-requested"`, and name a pick's role by `mflib.line.ROLE_OF` ([D6](design.md#d6)).
   Verify: `git grep -n -F '"changes-requested"' -- skills/mf-converge/scripts/converge.py` prints nothing.
-- [ ] 4.11 In `skills/mf-converge/scripts/overlap.py` iterate `mflib.findings.BLOCKS.items()` where its loop reads `ROLES.items()`; its own `ROLES` goes.
+- [x] 4.11 In `skills/mf-converge/scripts/overlap.py` iterate `mflib.findings.BLOCKS.items()` where its loop reads `ROLES.items()`; its own `ROLES` goes.
   Verify: `git grep -n -w -e 'ROLES' -- skills/mf-converge/scripts/overlap.py` prints nothing.
-- [ ] 4.12 In `skills/mf-release/scripts/release.py` and `skills/mf-release/scripts/next_tag.py` read `ROLES` and the `"minor", "patch"` pair from the home; `next_tag.py` adds the seed line of its folder, the `Path` import the seed needs, and `import mflib.line`.
+- [x] 4.12 In `skills/mf-release/scripts/release.py` and `skills/mf-release/scripts/next_tag.py` read `ROLES` and the `"minor", "patch"` pair from the home; `next_tag.py` adds the seed line of its folder, the `Path` import the seed needs, and `import mflib.line`.
   Verify: `git grep -n -F '"minor", "patch"' -- skills/mf-release` prints nothing.
-- [ ] 4.13 In `skills/mf-cut-change/scripts/cut_check.py` and `skills/mf-cut-change/scripts/cut_context.py` read the `"minor", "patch"` pair and the ratings from the home.
+- [x] 4.13 In `skills/mf-cut-change/scripts/cut_check.py` and `skills/mf-cut-change/scripts/cut_context.py` read the `"minor", "patch"` pair and the ratings from the home.
   Verify: `git grep -n -F '"minor", "patch"' -- skills/mf-cut-change` prints nothing.
-- [ ] 4.14 In `skills/mf-integrate/scripts/integrate.py` read the `"conformance", "adversarial"` roles of its card loop from `mflib.line.ROLES`.
+- [x] 4.14 In `skills/mf-integrate/scripts/integrate.py` read the `"conformance", "adversarial"` roles of its card loop from `mflib.line.ROLES`.
   Verify: `git grep -n -F '"conformance", "adversarial"' -- skills/mf-integrate` prints nothing.
-- [ ] 4.15 In `skills/mf-review-metrics/scripts/review_metrics.py` bind `CHECKERS` to `mflib.line.MAILBOX_CHECKERS` and `ROLES` to the home, bind `STATIONS` as `(*mflib.line.STATIONS, *CHECKERS)`, build `CHECKED` from `findings.BLOCKS`, `eras.ROLES` and `PREFIXES`, and add a read of `ROLE_OF` for the `startswith("S")` test.
+- [x] 4.15 In `skills/mf-review-metrics/scripts/review_metrics.py` bind `CHECKERS` to `mflib.line.MAILBOX_CHECKERS` and `ROLES` to the home, bind `STATIONS` as `(*mflib.line.STATIONS, *CHECKERS)`, build `CHECKED` from `findings.BLOCKS`, `eras.ROLES` and `PREFIXES`, and add a read of `ROLE_OF` for the `startswith("S")` test.
   Verify: `git grep -n -F 'startswith("S")' -- skills/mf-review-metrics/scripts/review_metrics.py` prints nothing.
-- [ ] 4.16 In `skills/mf-review-metrics/scripts/review_metrics.py` read the blocking grades from `mflib.findings.BLOCKS` where the shadow counts read `tools["ROLES"][role]` from the `overlap.py` namespace.
+- [x] 4.16 In `skills/mf-review-metrics/scripts/review_metrics.py` read the blocking grades from `mflib.findings.BLOCKS` where the shadow counts read `tools["ROLES"][role]` from the `overlap.py` namespace.
   Verify: `git grep -n -F 'tools["ROLES"]' -- skills/mf-review-metrics/scripts/review_metrics.py` prints nothing.
-- [ ] 4.17 In `scripts/metrics/run.py` bind `STATIONS` to `METRIC_STATIONS`, `CHECKERS` to `MAILBOX_CHECKERS` and `ROLES` to the home, and add a read of `CONDUCTOR_STATIONS` for the loop over `"build", "converge", "integrate", "release"`.
+- [x] 4.17 In `scripts/metrics/run.py` bind `STATIONS` to `METRIC_STATIONS`, `CHECKERS` to `MAILBOX_CHECKERS` and `ROLES` to the home, and add a read of `CONDUCTOR_STATIONS` for the loop over `"build", "converge", "integrate", "release"`.
   Verify: `git grep -n -F '"build", "converge", "integrate", "release"' -- scripts/metrics/run.py` prints nothing.
-- [ ] 4.18 In `skills/mf-ui/scripts/viewer.py` add bindings of `ROLES` and `NEEDS_YOU` to the home, in place of `NEEDS_YOU = (`, and build `SUFFIX` from `RATINGS`.
+- [x] 4.18 In `skills/mf-ui/scripts/viewer.py` add bindings of `ROLES` and `NEEDS_YOU` to the home, in place of `NEEDS_YOU = (`, and build `SUFFIX` from `RATINGS`.
   Verify: `git grep -n -F 'NEEDS_YOU = (' -- skills/mf-ui/scripts/viewer.py` prints nothing.
-- [ ] 4.19 In `tests/test_structure.py` take from `LIST_SITES`, the list of the second phase, each site the readers no longer hold; add no site, and a site that stays keeps its reason.
+- [x] 4.19 In `tests/test_structure.py` take from `LIST_SITES`, the list of the second phase, each site the readers no longer hold; add no site, and a site that stays keeps its reason.
   Verify: `uv run pytest tests/test_structure.py -k check_lists -q` exits `0`.
-- [ ] 4.20 In `docs/modules.md` add `line.py` to the names cell of each script this phase binds to the home, `next_tag.py` among them.
+- [x] 4.20 In `docs/modules.md` add `line.py` to the names cell of each script this phase binds to the home, `next_tag.py` among them.
   Verify: `uv run pytest tests/test_structure.py -k check_map -q` exits `0`.
-- [ ] 4.21 Hold the role pair once: no script but the home spells `("conformance", "adversarial")`.
+- [x] 4.21 Hold the role pair once: no script but the home spells `("conformance", "adversarial")`.
   Verify: `git grep -l -F '("conformance", "adversarial")' -- skills scripts` prints `skills/mflib/line.py`.
-- [ ] 4.22 In `skills/mf-plan/scripts/brief_check.py` read the pair test of `skipped` from `mflib.line.ROLES`, where the set literal `{"conformance"` stands.
+- [x] 4.22 In `skills/mf-plan/scripts/brief_check.py` read the pair test of `skipped` from `mflib.line.ROLES`, where the set literal `{"conformance"` stands.
   Verify: `git grep -n -F '{"conformance"' -- skills/mf-plan/scripts/brief_check.py` prints nothing.
 
 ## 5 — Write the record

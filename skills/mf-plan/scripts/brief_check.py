@@ -60,14 +60,15 @@ CITE = re.compile(rf"`(?P<path>{PATH}):(?P<start>\d+)(?:-(?P<end>\d+))?`")
 MARKDOWN = MarkdownIt("commonmark").enable("table")
 CHECKED = ("## Decisions", "## For the cut")
 HEADINGS = ("## Decisions", "## Dependencies", "## For the cut")
-BUMPS = ("minor", "patch")
-STATIONS = ("build", "converge", "release", "cut")
-CHECKS = ("conformance", "adversarial", "fix")
+BUMPS = mflib.line.BUMPS
+STATIONS = mflib.line.BRIEF_STATIONS
+EXECUTORS = mflib.line.EXECUTORS
+ROLES = mflib.line.ROLES
+CHECKS = (*ROLES, "fix")
 # The optional parts, in order. Why: 0102-build-per-phase design D6.
 PARTS = ("build-moderate", "build-close", *CHECKS, "rescue", "supervise")
-HOSTS = ("claude", "codex")
 HOSTLESS = ("cut", "build-moderate", "build-close", "rescue", "supervise")
-SKIPPABLE = ("converge", "conformance", "adversarial")
+SKIPPABLE = ("converge", *ROLES)
 SHADOW = ["shadow"]
 LIGHT = "the title says light: /mf-plan <what> depth=hard from=<brief>"
 MODELS = (
@@ -258,10 +259,11 @@ def models(number: str, text: str) -> list[str]:
         if model == "skip":
             found.append(f"item {number} — a skip takes no model or effort")
             continue
-        host, slash, word = model.rpartition("/")
+        host, word = mflib.modelsfile.split_host(model)
+        slash = "/" in model
         if slash and name in HOSTLESS:
             found.append(f"item {number} — {name} takes no host: `{model}`")
-        elif slash and host not in HOSTS:
+        elif slash and host not in EXECUTORS:
             found.append(f"item {number} — not a host: `{host}`")
         found += [
             f"item {number} — not a model or effort: `{token}`"
@@ -275,7 +277,7 @@ def models(number: str, text: str) -> list[str]:
             f"item {number} — converge skip takes no conformance, adversarial or fix"
             " part"
         )
-    elif {"conformance", "adversarial"} <= skipped:
+    elif set(ROLES) <= skipped:
         found.append(
             f"item {number} — conformance skip and adversarial skip together:"
             " write converge skip"

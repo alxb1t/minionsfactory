@@ -180,8 +180,7 @@ def unready(cwd: Path, change: str, tree: Path | None) -> str | None:
             return f"after {dependency}"
     primary = _primary(cwd)
     files = [
-        mflib.layout.findings_file(primary, change, role)
-        for role in ("conformance", "adversarial")
+        mflib.layout.findings_file(primary, change, role) for role in mflib.line.ROLES
     ]
     patch = mflib.layout.change_dir(primary, change) / "diff.patch"
     present: list[tuple[str, str]] = []

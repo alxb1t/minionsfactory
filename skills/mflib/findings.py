@@ -36,6 +36,7 @@ FRONT = re.compile(r"\A---\n(.*?\n)---\n", re.DOTALL)
 INTEGERS = ("round", "open_blocking", "files", "commits")
 LISTS = ("passes", "inconclusive")
 VERDICTS = ("clean", "changes-requested")
+CLEAN, CHANGES_REQUESTED = VERDICTS
 HALT_ID = re.compile(r"\b[RS]\d+\b")
 STUB_BODY = "Skipped by the plan: no worker judged this round."
 REFUTED = "## Refuted"

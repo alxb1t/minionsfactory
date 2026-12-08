@@ -43,7 +43,7 @@ DEPENDENCIES = "## Dependencies"
 NOT_IN_THIS = "## Not in this"
 FRONT_KEYS = ("after", "beside", "debt")
 PHASE_HEAD = re.compile(r"(\d+) {2,}(\S.*)")
-RATED = re.compile(r"(.*) · (hard|moderate)\b")
+RATED = re.compile(rf"(.*) · ({'|'.join(mflib.line.RATINGS)})\b")
 DECISION_ID = re.compile(r"[QC]\d+")
 FENCE_OPENERS = ("```", "~~~")
 # The headings of each artifact in order, per the cut's rule A1.

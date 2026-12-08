@@ -16,10 +16,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import mflib.findings
+import mflib.line
 import mflib.statefile
 
 TIMEOUT_SECONDS = 600
-ROLES = ("conformance", "adversarial")
+ROLES = mflib.line.ROLES
 
 
 class Stop(Exception):

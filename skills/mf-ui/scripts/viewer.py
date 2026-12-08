@@ -32,6 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import mflib.findings
 import mflib.kept
 import mflib.layout
+import mflib.line
 import mflib.platform
 import mflib.queue
 import mflib.runlog
@@ -67,12 +68,12 @@ USAGE = (
 )
 ACTIVE = 60
 QUIET = 300
-ROLES = ("conformance", "adversarial")
+ROLES = mflib.line.ROLES
 READ_EVENTS = frozenset(
     {"spawn", "finish", "halt", "limited", "rescue", "supervise", "rejoin"}
 )
-NEEDS_YOU = ("human", "integrating", "released")
-SUFFIX = re.compile(r" · (?:hard|moderate)$")
+NEEDS_YOU = mflib.line.NEEDS_YOU
+SUFFIX = re.compile(rf" · (?:{'|'.join(mflib.line.RATINGS)})$")
 SUBTASK = re.compile(r"^- \[([ x])\] (\d+)\.\d+ ", re.MULTILINE)
 SPAWNED = re.compile(r"(model|effort|executor) (\S+)")
 PHASE = re.compile(r"^\S+ · (phase \d+|close|repair)(?: · |$)")

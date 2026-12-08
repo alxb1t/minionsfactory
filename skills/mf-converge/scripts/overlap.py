@@ -17,7 +17,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import mflib.findings
 
 NEAR = 5
-ROLES = {"conformance": ("blocking",), "adversarial": ("critical", "high")}
 # The `What it affects` spans of `skills/mflib/debtfile.py`, copied.
 SPAN = re.compile(r"`([^`]+)`")
 LINES = re.compile(r":\d+(?:-\d+)?$")
@@ -148,7 +147,7 @@ def _read(path: Path) -> str:
 def line(folder: Path) -> str:
     """Return each role's counts, joined by `; `."""
     found: list[str] = []
-    for role, blocking in ROLES.items():
+    for role, blocking in mflib.findings.BLOCKS.items():
         held = _read(folder / f"{role}.md")
         shade = _read(folder / f"shadow-{role}.md")
         primary = [card for card in cards(held) if first_round(card)]

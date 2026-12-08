@@ -29,11 +29,11 @@ name `integrate.py`, `"run integrate.py"` names nothing. The `names` cell lists 
 | `scripts/metrics/reading_set.py` | reader | — |
 | `scripts/metrics/references.py` | reader | — |
 | `scripts/metrics/rule_ids.py` | reader | — |
-| `scripts/metrics/run.py` | reader | debtfile.py, eras.py, findings.py, layout.py, marks.py, prices.py, runlog.py, statefile.py, statuslog.py |
+| `scripts/metrics/run.py` | reader | debtfile.py, eras.py, findings.py, layout.py, line.py, marks.py, prices.py, runlog.py, statefile.py, statuslog.py |
 | `scripts/metrics/tests_collected.py` | reader | — |
 | `skills/mf-build/scripts/metrics.py` | station | layout.py |
 | `skills/mf-converge/scripts/bundle.py` | station | statefile.py |
-| `skills/mf-converge/scripts/converge.py` | station | bundle.py, debt_match.py, debtfile.py, evidence.py, findings.py, gate_check.py, gate_integrity.py, gate_run.py, integrate.py, judged.py, layout.py, marks.py, open_cards.py, overlap.py, plan_check.py, skip_stub.py, statefile.py, statuslog.py |
+| `skills/mf-converge/scripts/converge.py` | station | bundle.py, debt_match.py, debtfile.py, evidence.py, findings.py, gate_check.py, gate_integrity.py, gate_run.py, integrate.py, judged.py, layout.py, line.py, marks.py, open_cards.py, overlap.py, plan_check.py, skip_stub.py, statefile.py, statuslog.py |
 | `skills/mf-converge/scripts/debt_match.py` | station | debtfile.py, layout.py, statefile.py |
 | `skills/mf-converge/scripts/evidence.py` | station | — |
 | `skills/mf-converge/scripts/gate_check.py` | station | kept.py, layout.py, line.py |
@@ -42,7 +42,7 @@ name `integrate.py`, `"run integrate.py"` names nothing. The `names` cell lists 
 | `skills/mf-converge/scripts/open_cards.py` | station | findings.py, statefile.py |
 | `skills/mf-converge/scripts/overlap.py` | station | findings.py |
 | `skills/mf-converge/scripts/plan_check.py` | station | gate_run.py, statefile.py |
-| `skills/mf-converge/scripts/skip_stub.py` | station | findings.py, statefile.py |
+| `skills/mf-converge/scripts/skip_stub.py` | station | findings.py, line.py, statefile.py |
 | `skills/mf-converge/scripts/stamp.py` | station | statuslog.py |
 | `skills/mf-cut-change/scripts/awake.py` | station | layout.py, line.py, platform.py |
 | `skills/mf-cut-change/scripts/cut_check.py` | station | cut_pre.py, gate_check.py, layout.py, line.py, plan_check.py, verify_check.py |
@@ -54,12 +54,12 @@ name `integrate.py`, `"run integrate.py"` names nothing. The `names` cell lists 
 | `skills/mf-mutate/scripts/mutate.py` | reader | layout.py, operators.py, statefile.py |
 | `skills/mf-mutate/scripts/operators.py` | reader | — |
 | `skills/mf-plan/scripts/brief_check.py` | station | conduct.py, layout.py, line.py, modelsfile.py, verify_check.py |
-| `skills/mf-release/scripts/next_tag.py` | station | — |
+| `skills/mf-release/scripts/next_tag.py` | station | line.py |
 | `skills/mf-release/scripts/release.py` | station | debtfile.py, findings.py, gate_check.py, gate_run.py, judged.py, layout.py, line.py, marks.py, metrics.py, modelsfile.py, next_tag.py, statefile.py |
-| `skills/mf-review-metrics/scripts/review_metrics.py` | reader | conduct.py, eras.py, findings.py, kept.py, layout.py, metrics.py, overlap.py, prices.py, runlog.py, statuslog.py |
+| `skills/mf-review-metrics/scripts/review_metrics.py` | reader | conduct.py, eras.py, findings.py, kept.py, layout.py, line.py, metrics.py, overlap.py, prices.py, runlog.py, statuslog.py |
 | `skills/mf-ship/scripts/conduct.py` | conductor | brief_check.py, claim.py, converge.py, cut_check.py, debtfile.py, findings.py, gate_run.py, integrate.py, judged.py, kept.py, layout.py, line.py, marks.py, metrics.py, modelsfile.py, pin.py, plan_check.py, platform.py, queue.py, release.py, runlog.py, statefile.py, statuslog.py |
 | `skills/mf-ship/scripts/pin.py` | conductor | kept.py, layout.py, line.py |
-| `skills/mf-ui/scripts/viewer.py` | reader | conduct.py, converge.py, findings.py, kept.py, layout.py, platform.py, queue.py, runlog.py, statefile.py, statuslog.py |
+| `skills/mf-ui/scripts/viewer.py` | reader | conduct.py, converge.py, findings.py, kept.py, layout.py, line.py, platform.py, queue.py, runlog.py, statefile.py, statuslog.py |
 | `skills/mflib/__init__.py` | home | — |
 | `skills/mflib/claim.py` | home | layout.py, statefile.py |
 | `skills/mflib/debtfile.py` | home | findings.py, kept.py, layout.py, statefile.py |

@@ -75,27 +75,8 @@ FORMAT_SITES: frozenset[tuple[str, str]] = frozenset(
         ("cut_context.py", "- **"),
     }
 )
-_ROLES = ("conformance", "adversarial")
-_BUMPS = ("minor", "patch")
-_CHECKERS = (
-    "converge-conformance",
-    "converge-adversarial",
-    "converge-shadow-conformance",
-    "converge-shadow-adversarial",
-)
-_CONDUCTED = ("build", "converge", "integrate", "release")
-_METRIC = (*_CONDUCTED, "rescue", "supervise")
 LIST_SITES: frozenset[tuple[str, tuple[str, ...]]] = frozenset(
     {
-        ("brief_check.py", ("build", "converge", "release", "cut")),
-        ("brief_check.py", ("claude", "codex")),
-        ("brief_check.py", _ROLES),
-        ("brief_check.py", _BUMPS),
-        ("conduct.py", _CONDUCTED),
-        ("conduct.py", ("claude", "codex")),
-        ("conduct.py", _ROLES),
-        ("conduct.py", ("integrating", "released", "human", "converge-halted")),
-        ("conduct.py", _BUMPS),
         # a pick of stations or stages at one branch, which no table names
         ("conduct.py", ("converge", "integrate")),
         ("conduct.py", ("converge", "release")),
@@ -103,25 +84,6 @@ LIST_SITES: frozenset[tuple[str, tuple[str, ...]]] = frozenset(
         ("conduct.py", ("integrate", "release")),
         ("conduct.py", ("rescue", "build")),
         ("conduct.py", ("rescue", "supervise")),
-        ("converge.py", _ROLES),
-        ("cut_check.py", _BUMPS),
-        ("integrate.py", _ROLES),
-        ("next_tag.py", _BUMPS),
-        ("release.py", _ROLES),
-        ("release.py", _BUMPS),
-        (
-            "review_metrics.py",
-            ("build", "converge", "integrate", "release", "rescue", "cut", "supervise"),
-        ),
-        ("review_metrics.py", _ROLES),
-        ("review_metrics.py", _CHECKERS),
-        ("run.py", _CONDUCTED),
-        ("run.py", _METRIC),
-        ("run.py", _ROLES),
-        ("run.py", _CHECKERS),
-        ("skip_stub.py", _ROLES),
-        ("viewer.py", _ROLES),
-        ("viewer.py", ("human", "integrating", "released")),
     }
 )
 _TABLES = [value for value in vars(_line).values() if isinstance(value, tuple)]

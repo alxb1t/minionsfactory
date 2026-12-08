@@ -143,7 +143,7 @@ RELEASE_SUBJECT = re.compile(r"chore\(release\): (\S+)")
 EVENT = mflib.runlog.EVENT
 last_log = mflib.runlog.newest
 TAG = re.compile(r"v\d+\.\d+\.\d+")
-HALTS = ("integrating", "released", "human", "converge-halted")
+HALTS = mflib.line.HALTS
 AMENDED = "amended: HEAD past the halted head"
 # A halt before round 1 runs again once a run at its head.
 # Why: 0084-ship-fixes-2 design D1.
@@ -154,7 +154,7 @@ STUCK = (*HALTS, "waiting")
 # The lines of each phase's append to the build's notes the run keeps.
 # Why: 0102-build-per-phase design D3.
 NOTES = 40
-STATIONS = ("build", "converge", "integrate", "release")
+STATIONS = mflib.line.CONDUCTOR_STATIONS
 FIXER = "converge.fix"
 WORKERS = ("converge.conformance", "converge.adversarial", FIXER)
 # The stations a missing Codex does not halt. Why: 0132-cloud-run design D5.
@@ -201,10 +201,10 @@ AMENDS = ("tasks.md", "design.md")
 # A line the converge fixer appends to a decision's entry; the run reads it as no
 # decision change. Why: 0103-fewer-rounds design D3.
 FIX_NOTE = re.compile(r"Fix note \(\d{4}-\d{2}-\d{2}, [RS]\d+\): \S.*")
-ROLES = ("conformance", "adversarial")
+ROLES = mflib.line.ROLES
 # The Status words that leave a security card unheld. Why: 0138-findings design D5.
 CLOSED = ("fixed", "verified", "wontfix", "accepted")
-EXECUTORS = ("claude", "codex")
+EXECUTORS = mflib.line.EXECUTORS
 SKILLS_DIR = Path(__file__).resolve().parents[2]
 # The longest one script's environment takes to build. Why: 0112-uv-race design D2.
 SYNC_SECONDS = 600
@@ -727,7 +727,8 @@ def _rating(title: str) -> str:
     e.g. "Two · moderate" → "moderate"; "Three" → "hard"
     Why: 0102-build-per-phase design D5.
     """
-    return "moderate" if title.endswith(" · moderate") else "hard"
+    hard, moderate = mflib.line.RATINGS
+    return moderate if title.endswith(f" · {moderate}") else hard
 
 
 def _folder_fd(root: Path, *parts: str) -> int:
@@ -9846,25 +9847,25 @@ def main(argv_: list[str] | None = None) -> int:
     logging = commands.add_parser("log", help="exit 0 when a run log is complete")
     logging.add_argument("--verify", required=True, metavar="run-log")
     running = commands.add_parser("run", help="the loop")
-    running.add_argument("--executor", required=True, choices=("claude", "codex"))
+    running.add_argument("--executor", required=True, choices=EXECUTORS)
     running.add_argument("--detach", action="store_true")
     cutting = commands.add_parser("cut", help="queue a settled brief for a run to cut")
     cutting.add_argument("slug")
-    cutting.add_argument("bump", choices=("minor", "patch"))
+    cutting.add_argument("bump", choices=mflib.line.BUMPS)
     cutting.add_argument("brief", metavar="brief=<path>")
     cutting.add_argument("links", metavar="[after=<ids>] [beside=<ids>]", nargs="*")
-    cutting.add_argument("--executor", required=True, choices=("claude", "codex"))
+    cutting.add_argument("--executor", required=True, choices=EXECUTORS)
     cutting.add_argument("--model")
     cutting.add_argument("--effort")
     commands.add_parser("stop", help="end the live run")
     granting = commands.add_parser("grant", help="one more round past the cap")
     granting.add_argument("change_id", metavar="change-id")
-    granting.add_argument("--executor", required=True, choices=("claude", "codex"))
+    granting.add_argument("--executor", required=True, choices=EXECUTORS)
     rejoining = commands.add_parser("rejoin", help="the live run takes a version back")
     rejoining.add_argument("change_id", metavar="change-id", nargs="?")
     rejoining.add_argument("--yes", metavar="hash")
     agenting = commands.add_parser("agent", help="one worker in the cwd")
-    agenting.add_argument("--executor", required=True, choices=("claude", "codex"))
+    agenting.add_argument("--executor", required=True, choices=EXECUTORS)
     agenting.add_argument("prompt")
     converging = commands.add_parser(
         "converge", help="converge one version by hand, in the cwd's repo"

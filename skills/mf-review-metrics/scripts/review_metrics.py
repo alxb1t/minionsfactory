@@ -34,6 +34,7 @@ import mflib.eras
 import mflib.findings
 import mflib.kept
 import mflib.layout
+import mflib.line
 import mflib.prices
 import mflib.runlog
 import mflib.statuslog
@@ -42,24 +43,18 @@ TIMEOUT_SECONDS = 600
 DATA = "review-metrics.json"
 # The checkers an older converge's mailbox started are stations of their own here: a
 # cost cell.
-CHECKERS = (
-    "converge-conformance",
-    "converge-adversarial",
-    "converge-shadow-conformance",
-    "converge-shadow-adversarial",
-)
-STATIONS = (
-    *("build", "converge", "integrate", "release", "rescue", "cut", "supervise"),
-    *CHECKERS,
-)
-ROLES = ("conformance", "adversarial")
-# Each role's blocking grades, its old name and its cards' id letter.
-CHECKED = {
-    "conformance": (("blocking",), "review", "R"),
-    "adversarial": (("critical", "high"), "security", "S"),
-}
+CHECKERS = mflib.line.MAILBOX_CHECKERS
+STATIONS = (*mflib.line.STATIONS, *CHECKERS)
+ROLES = mflib.line.ROLES
 # The checkers' names before 0095-converge-roles, read as written.
 OLD_ROLES = mflib.eras.ROLES
+# Each role's blocking grades, its old name and its cards' id letter.
+CHECKED = {
+    role: (blocking, old, mflib.line.PREFIXES[role])
+    for (role, blocking), old in zip(
+        mflib.findings.BLOCKS.items(), OLD_ROLES, strict=True
+    )
+}
 TOKENS = (
     "inputTokens",
     "outputTokens",
@@ -1746,7 +1741,9 @@ def _shadows(repo: Path, change: str) -> list[Record]:
             continue
         tools = _overlap()
         first = [card for card in tools["cards"](held) if tools["first_round"](card)]
-        counts = tools["overlap"](first, tools["cards"](cast), tools["ROLES"][role])
+        counts = tools["overlap"](
+            first, tools["cards"](cast), mflib.findings.BLOCKS[role]
+        )
         executors = {
             "primary_executor": tools["executor"](held),
             "shadow_executor": tools["executor"](cast),
@@ -1859,7 +1856,7 @@ def escapes(records: list[Record]) -> list[Record]:
         for card, number, earlier in record["repeats"]:
             if int(number) >= own:
                 continue
-            role = "adversarial" if earlier.startswith("S") else "conformance"
+            role = mflib.line.ROLE_OF.get(earlier[:1], ROLES[0])
             names = (role, CHECKED[role][1])
             source = numbered.get((record["repo"], int(number)))
             held = source["roles"] if source else []

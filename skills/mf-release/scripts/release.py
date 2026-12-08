@@ -55,7 +55,7 @@ RUN_OPTIONS = (
     *("-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"),
     *("-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"),
 )
-ROLES = ("conformance", "adversarial")
+ROLES = mflib.line.ROLES
 SETTLED = ("verified", "accepted")
 PATCH = "diff.patch"
 VERSION_FILES = ("pyproject.toml", "uv.lock", "package.json", "package-lock.json")
@@ -476,7 +476,7 @@ def _proposal(git: Git, change: str) -> dict[str, str]:
 def _tag(git: Git, keys: dict[str, str], origin: Origin) -> str:
     """Return the tag the release takes from its `bump:`; one not its own halts."""
     bump = keys.get("bump", "")
-    if bump not in ("minor", "patch"):
+    if bump not in mflib.line.BUMPS:
         raise halt(f"proposal.md: bump is {bump or 'missing'}, not minor or patch")
     done = _exec([sys.executable, str(NEXT_TAG), bump], git.cwd, "next_tag.py")
     tag = done.stdout.strip()

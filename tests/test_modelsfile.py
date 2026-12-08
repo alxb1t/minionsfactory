@@ -1038,6 +1038,17 @@ def test_the_text_writes_a_build_close_table(tmp_path: Path) -> None:
         modelsfile.read(tmp_path, _CHANGE)
 
 
+def test_split_host_reads_a_host_and_a_model() -> None:
+    assert modelsfile.split_host("codex/gpt-m") == ("codex", "gpt-m")
+    assert modelsfile.split_host("a/b/m") == ("a/b", "m")
+    assert modelsfile.split_host("/m") == ("", "m")
+
+
+def test_split_host_reads_a_bare_model() -> None:
+    assert modelsfile.split_host("claude-sonnet-5-5") == ("", "claude-sonnet-5-5")
+    assert modelsfile.split_host("") == ("", "")
+
+
 def test_a_rescue_and_a_supervise_part_write_their_tables() -> None:
     named = {"rescue": ["claude-sonnet-5-5", "high"], "supervise": ["s", "low"]}
     written = modelsfile.text(False, named, False)
