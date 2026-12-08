@@ -427,7 +427,7 @@ def test_a_planned_change_that_removes_an_unquoted_line_halts(tmp_path: Path) ->
     assert "\n  removed: Makefile: SHELL := /bin/bash -o pipefail\n" in result.stdout
 
 
-def test_a_probe_change_passes_the_id_check_today(tmp_path: Path) -> None:
+def test_a_probe_change_is_refused(tmp_path: Path) -> None:
     base = _branch(tmp_path, {"Makefile": _GATE}, _UNPLANNED, {"README.md": "x\n"})
 
     done = subprocess.run(
@@ -437,11 +437,8 @@ def test_a_probe_change_passes_the_id_check_today(tmp_path: Path) -> None:
         text=True,
     )
 
-    assert (done.returncode, done.stderr) == (1, "")
-    assert done.stdout == (
-        "gate: halt — no single cut commit:"
-        " openspec/changes/probe/design.md is added by no commit\n"
-    )
+    assert (done.returncode, done.stdout) == (2, "")
+    assert done.stderr.endswith("--change: not a change id: probe\n")
 
 
 def test_a_planned_change_the_task_quotes_passes(tmp_path: Path) -> None:

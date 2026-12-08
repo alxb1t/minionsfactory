@@ -39,12 +39,11 @@ LOADS_OUTSIDE: frozenset[tuple[str, str]] = frozenset(
         ("viewer.py", "converge.py"),
     }
 )
-CYCLE_FILES: frozenset[str] = frozenset({"brief_check.py", "conduct.py", "pin.py"})
+CYCLE_FILES: frozenset[str] = frozenset({"brief_check.py", "conduct.py"})
 PRIVATE_REACH: frozenset[tuple[str, str]] = frozenset(
     {
         ("brief_check.py", "_plain_row"),
         ("brief_check.py", "_rows"),
-        ("pin.py", "_scratch"),
         ("review_metrics.py", "_STYLE"),
         ("viewer.py", "_build_halt"),
         ("viewer.py", "_claim"),

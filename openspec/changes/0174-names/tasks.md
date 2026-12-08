@@ -6,7 +6,7 @@ Pin each list and each survivor, make the home and its rule, break the cycle and
 
 - [x] 1 — Pin the lists and the survivors · moderate
 - [x] 2 — Make the home and its rule · moderate
-- [ ] 3 — Break the cycle and take the change id · hard
+- [x] 3 — Break the cycle and take the change id · hard
 - [ ] 4 — Move the readers to the home · moderate
 - [ ] 5 — Write the record · moderate
 
@@ -56,37 +56,37 @@ Pin each list and each survivor, make the home and its rule, break the cycle and
 
 ## 3 — Break the cycle and take the change id
 
-- [ ] 3.1 **HALT CHECK** `skills/mflib/line.py` holds the remote call's settings the phase reads.
+- [x] 3.1 **HALT CHECK** `skills/mflib/line.py` holds the remote call's settings the phase reads.
   Verify: `git grep -q -F 'GIT_TIMEOUT' -- skills/mflib/line.py` exits `0`.
-- [ ] 3.2 Add `def scratch() -> tempfile.TemporaryDirectory[str]` to `skills/mflib/layout.py`, the body of the conductor's `_scratch`, which reads `scratch_parent` and `SCRATCH_PREFIX`.
+- [x] 3.2 Add `def scratch() -> tempfile.TemporaryDirectory[str]` to `skills/mflib/layout.py`, the body of the conductor's `_scratch`, which reads `scratch_parent` and `SCRATCH_PREFIX`.
   Verify: `git grep -q -F 'def scratch(' -- skills/mflib/layout.py` exits `0`.
-- [ ] 3.3 Add `test_scratch_is_a_folder_in_the_home_folder` and `test_scratch_falls_back_to_the_temp_folder` to `tests/test_layout.py`.
+- [x] 3.3 Add `test_scratch_is_a_folder_in_the_home_folder` and `test_scratch_falls_back_to_the_temp_folder` to `tests/test_layout.py`.
   Verify: `uv run pytest tests/test_layout.py -k "scratch_is or scratch_falls" -q` exits `0`.
-- [ ] 3.4 In `skills/mf-ship/scripts/conduct.py` bind `GIT_TIMEOUT` and `SSH_COMMAND` to `mflib.line`, call `mflib.layout.scratch()` at each call of `_scratch`, and strip `_scratch` ([D4](design.md#d4)).
+- [x] 3.4 In `skills/mf-ship/scripts/conduct.py` bind `GIT_TIMEOUT` and `SSH_COMMAND` to `mflib.line`, call `mflib.layout.scratch()` at each call of `_scratch`, and strip `_scratch` ([D4](design.md#d4)).
   Verify: `git grep -n -w -F '_scratch' -- skills/mf-ship/scripts/conduct.py` prints nothing.
-- [ ] 3.5 In `tests/test_conduct.py` call `mflib.layout.scratch()` where the lines read `conduct["_scratch"]()`, and change no assert.
+- [x] 3.5 In `tests/test_conduct.py` call `mflib.layout.scratch()` where the lines read `conduct["_scratch"]()`, and change no assert.
   Verify: `git grep -n -F 'conduct["_scratch"]' -- tests/test_conduct.py` prints nothing.
-- [ ] 3.6 In `skills/mf-ship/scripts/pin.py` strip `CONDUCT`, `_conduct` and the imports they alone use; `_scratch` yields from `mflib.layout.scratch()` and `_remote` reads `mflib.line`.
+- [x] 3.6 In `skills/mf-ship/scripts/pin.py` strip `CONDUCT`, `_conduct` and the imports they alone use; `_scratch` yields from `mflib.layout.scratch()` and `_remote` reads `mflib.line`.
   Verify: `git grep -n -e "_conduct()" -- skills/mf-ship/scripts/pin.py` prints nothing.
-- [ ] 3.7 In `tests/test_structure.py` list `CYCLE_FILES` as `brief_check.py` and `conduct.py`, and strip `"pin.py"` and its pair from `PRIVATE_REACH`.
+- [x] 3.7 In `tests/test_structure.py` list `CYCLE_FILES` as `brief_check.py` and `conduct.py`, and strip `"pin.py"` and its pair from `PRIVATE_REACH`.
   Verify: `git grep -n -F '"pin.py"' -- tests/test_structure.py` prints nothing.
-- [ ] 3.8 In `skills/mf-plan/scripts/brief_check.py` bind `SLUG` and `CHANGE_ID` at module level and read `GIT_TIMEOUT`, each from `mflib.line`; the dependency table's names stay on the conductor's namespace.
+- [x] 3.8 In `skills/mf-plan/scripts/brief_check.py` bind `SLUG` and `CHANGE_ID` at module level and read `GIT_TIMEOUT`, each from `mflib.line`; the dependency table's names stay on the conductor's namespace.
   Verify: `git grep -n -E 'conduct\["(CHANGE_ID|SLUG|GIT_TIMEOUT)"\]' -- skills/mf-plan/scripts/brief_check.py` prints nothing.
-- [ ] 3.9 In `skills/mflib/queue.py` bind `CHANGE_ID` to `line.CHANGE_ID`, in place of the `CHANGE_ID = re.compile` line, with `line` among its imports and no import left unused; this pays the card `0156·S1`.
+- [x] 3.9 In `skills/mflib/queue.py` bind `CHANGE_ID` to `line.CHANGE_ID`, in place of the `CHANGE_ID = re.compile` line, with `line` among its imports and no import left unused; this pays the card `0156·S1`.
   Verify: `git grep -n -F 'CHANGE_ID = re.compile' -- skills/mflib/queue.py` prints nothing.
-- [ ] 3.10 In `skills/mf-cut-change/scripts/awake.py`, `skills/mf-cut-change/scripts/cut_check.py`, `skills/mf-cut-change/scripts/cut_context.py` and `skills/mf-cut-change/scripts/cut_pre.py` bind `CHANGE_ID` to `mflib.line.CHANGE_ID`, in place of the `CHANGE_ID = re.compile` line, and leave no import unused.
+- [x] 3.10 In `skills/mf-cut-change/scripts/awake.py`, `skills/mf-cut-change/scripts/cut_check.py`, `skills/mf-cut-change/scripts/cut_context.py` and `skills/mf-cut-change/scripts/cut_pre.py` bind `CHANGE_ID` to `mflib.line.CHANGE_ID`, in place of the `CHANGE_ID = re.compile` line, and leave no import unused.
   Verify: `git grep -n -F 'CHANGE_ID = re.compile' -- skills/mf-cut-change/scripts` prints nothing.
-- [ ] 3.11 In `skills/mf-integrate/scripts/integrate.py` and `skills/mf-release/scripts/release.py` bind `CHANGE_ID` to `mflib.line.CHANGE_ID`, in place of the `CHANGE_ID = re.compile` line, and leave no import unused.
+- [x] 3.11 In `skills/mf-integrate/scripts/integrate.py` and `skills/mf-release/scripts/release.py` bind `CHANGE_ID` to `mflib.line.CHANGE_ID`, in place of the `CHANGE_ID = re.compile` line, and leave no import unused.
   Verify: `git grep -n -F 'CHANGE_ID = re.compile' -- skills/mf-integrate skills/mf-release` prints nothing.
-- [ ] 3.12 In `skills/mf-ship/scripts/conduct.py` bind `SLUG` and `CHANGE_ID` to `mflib.line`, in place of the `CHANGE_ID = re.compile` line, and leave no import unused.
+- [x] 3.12 In `skills/mf-ship/scripts/conduct.py` bind `SLUG` and `CHANGE_ID` to `mflib.line`, in place of the `CHANGE_ID = re.compile` line, and leave no import unused.
   Verify: `git grep -n -F 'CHANGE_ID = re.compile' -- skills/mf-ship/scripts/conduct.py` prints nothing.
-- [ ] 3.13 In `skills/mf-converge/scripts/gate_check.py` bind `CHANGE_ID` to `mflib.line.CHANGE_ID`, in place of the `CHANGE_ID = re.compile` line, and leave no import unused: the fix of [D8](design.md#d8).
+- [x] 3.13 In `skills/mf-converge/scripts/gate_check.py` bind `CHANGE_ID` to `mflib.line.CHANGE_ID`, in place of the `CHANGE_ID = re.compile` line, and leave no import unused: the fix of [D8](design.md#d8).
   Verify: `git grep -n -F 'CHANGE_ID = re.compile' -- skills/mf-converge/scripts/gate_check.py` prints nothing.
-- [ ] 3.14 In `tests/test_gate_check.py` flip the case of 1.15 to `test_a_probe_change_is_refused`: exit 2 and `--change: not a change id: probe`.
+- [x] 3.14 In `tests/test_gate_check.py` flip the case of 1.15 to `test_a_probe_change_is_refused`: exit 2 and `--change: not a change id: probe`.
   Verify: `uv run pytest tests/test_gate_check.py -k probe_change_is_refused -q` exits `0`.
-- [ ] 3.15 Add `test_each_change_id_is_the_homes` to `tests/test_list_pins.py`: the `CHANGE_ID` that each script holds and that of `skills/mflib/queue.py` is `mflib.line.CHANGE_ID`, the same object.
+- [x] 3.15 Add `test_each_change_id_is_the_homes` to `tests/test_list_pins.py`: the `CHANGE_ID` that each script holds and that of `skills/mflib/queue.py` is `mflib.line.CHANGE_ID`, the same object.
   Verify: `uv run pytest tests/test_list_pins.py -k change_id_is_the_homes -q` exits `0`.
-- [ ] 3.16 In `docs/modules.md` add `line.py` to the names cell of each script this phase binds to the home, and strip `conduct.py` from the cell of `pin.py`.
+- [x] 3.16 In `docs/modules.md` add `line.py` to the names cell of each script this phase binds to the home, and strip `conduct.py` from the cell of `pin.py`.
   Verify: `uv run pytest tests/test_structure.py -k check_map -q` exits `0`.
 
 ## 4 — Move the readers to the home

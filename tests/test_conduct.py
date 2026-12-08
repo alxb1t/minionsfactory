@@ -10992,11 +10992,11 @@ def test_the_scratch_stands_outside_the_worktree(
     fake()
     root, _ = _with_origin(tmp_path)
     # The scratch stands where no worker writes, and a sandboxed `status` still runs.
-    with conduct["_scratch"]() as scratch:
+    with layout.scratch() as scratch:
         assert Path(scratch).parent == Path.home()
     with monkeypatch.context() as patch:
         patch.setenv("HOME", str(tmp_path / "absent"))
-        with conduct["_scratch"]() as scratch:
+        with layout.scratch() as scratch:
             assert Path(scratch).is_dir()
         # The kept folder is made with its parents. Why: 0159-kept design D8.
         assert conduct["_keep_origin"](root) is None
@@ -11004,8 +11004,7 @@ def test_the_scratch_stands_outside_the_worktree(
 
 
 def test_the_scratch_folder_is_named_by_its_prefix() -> None:
-    conduct = _conduct()
-    with conduct["_scratch"]() as scratch:
+    with layout.scratch() as scratch:
         folder = Path(scratch)
         assert folder.parent == Path.home()
         assert folder.name.startswith(".mf-ship-remote-")

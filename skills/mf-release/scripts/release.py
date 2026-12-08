@@ -25,13 +25,14 @@ import mflib.debtfile
 import mflib.findings
 import mflib.judged
 import mflib.layout
+import mflib.line
 import mflib.marks
 import mflib.modelsfile
 import mflib.statefile
 
 TIMEOUT_SECONDS = 60
 GATE_SECONDS = 3700
-CHANGE_ID = re.compile(r"\d+-[a-z0-9]+(?:-[a-z0-9]+)*")
+CHANGE_ID = mflib.line.CHANGE_ID
 TAG = re.compile(r"v\d+\.\d+\.\d+")
 RELEASE_SUBJECT = re.compile(r"chore\(release\): (v\d+\.\d+\.\d+)")
 GATE_TIME = re.compile(r"^gate: (?:green|reused) — .*? · (\d+)s", re.MULTILINE)

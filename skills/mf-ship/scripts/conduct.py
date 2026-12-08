@@ -49,6 +49,7 @@ import mflib.findings
 import mflib.judged
 import mflib.kept
 import mflib.layout
+import mflib.line
 import mflib.marks
 import mflib.modelsfile
 import mflib.platform
@@ -59,7 +60,7 @@ import mflib.statuslog
 
 TIMEOUT = 10800
 STAMP = "%Y%m%d-%H%M%S"
-GIT_TIMEOUT = 60
+GIT_TIMEOUT = mflib.line.GIT_TIMEOUT
 PUSH_TIMEOUT = 1800
 PYPI_INDEX = "https://pypi.org/simple"
 PREFETCH_SECONDS = 600
@@ -111,8 +112,8 @@ NOTE_BOUND = 60000
 DECISIONS = "docs/decisions.md"
 # A started build's gate and rules: changed since its base, they are merged in.
 GATE_FILES = ("Makefile", "*.mk", "AGENTS.md", "CODING_STANDARDS.md", "CONTRIBUTING.md")
-SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
-CHANGE_ID = re.compile(rf"(\d+)-({SLUG.pattern})")
+SLUG = mflib.line.SLUG
+CHANGE_ID = mflib.line.CHANGE_ID
 DEPENDENCIES = "## Dependencies"
 INLINE_HEADING = re.compile(r"<h[1-6](?:[\s/>]|$)", re.IGNORECASE)
 BLOCK_HEADING = re.compile(r"<h[12](?:[\s/>]|$)", re.IGNORECASE)
@@ -211,7 +212,7 @@ CONFIG_CHANGED = "the local git config changed during the run: {file} differs"
 GIT_FILES = (".git/config", ".git/info/attributes")
 SCANNER = "betterleaks"
 LEAKED = 3
-SSH_COMMAND = "ssh -o ConnectTimeout=15 -o BatchMode=yes"
+SSH_COMMAND = mflib.line.SSH_COMMAND
 TOOLS = ("Read", "Glob", "Grep", "Agent", "Skill")
 # The tools a Claude worker starts with, by `--tools`; any other station takes
 # `WORKER_TOOLS`. Why: 0100-worker-diet design D1.
@@ -2053,21 +2054,6 @@ def _read_url(primary: Path, first_read: bool) -> str | None:
     return fetch[0] if fetch and readable else None
 
 
-def _scratch() -> tempfile.TemporaryDirectory[str]:
-    """Return a scratch folder in the home folder, which no worker can write.
-
-    Where the home folder refuses it, this process is itself in a sandbox, and the
-    temp folder serves.
-    """
-    prefix = mflib.layout.SCRATCH_PREFIX
-    try:
-        return tempfile.TemporaryDirectory(
-            dir=mflib.layout.scratch_parent(), prefix=prefix
-        )
-    except OSError:
-        return tempfile.TemporaryDirectory(prefix=prefix)
-
-
 def _outside(
     primary: Path, *args: str, timeout: int = GIT_TIMEOUT, keep: bool = False
 ) -> subprocess.CompletedProcess[str]:
@@ -2076,7 +2062,7 @@ def _outside(
     `keep` stores what it downloads there. Why: 0052-security-hardening design D9;
     0062-offline-origin design D3; 0132-cloud-run design D3.
     """
-    with _scratch() as scratch:
+    with mflib.layout.scratch() as scratch:
         root = Path(scratch)
         _git(root, "init", "-q", "--bare", "--template=")
         objects = _git(
@@ -2101,7 +2087,7 @@ def _scan(primary: Path, base: str | None, sha: str) -> None:
     """
     commits = f"{base}..{sha}" if base else sha
     span = f"--remerge-diff {commits}"
-    with _scratch() as scratch:
+    with mflib.layout.scratch() as scratch:
         root = Path(scratch)
         _git(root, "init", "-q", "--bare", "--template=")
         objects = _git(
@@ -7691,7 +7677,7 @@ def _upgrade_commit(primary: Path) -> str | None:
     if not mflib.kept.moved_fits(sorted(written)):
         raise Skipped("the step's record would pass the bound it is read under")
     head = _git(primary, "rev-parse", "HEAD").strip()
-    with _scratch() as scratch:
+    with mflib.layout.scratch() as scratch:
         env = {**os.environ, "GIT_INDEX_FILE": str(Path(scratch) / "index")}
         index = functools.partial(_run, primary, env=env)
         steps = [index("read-tree", head)]

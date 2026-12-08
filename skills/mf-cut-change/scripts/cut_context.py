@@ -21,6 +21,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import mflib.debtfile
 import mflib.layout
+import mflib.line
 import mflib.statefile
 
 SCRIPTS = Path(__file__).resolve().parent
@@ -35,7 +36,7 @@ FOR_THE_CUT = "## For the cut"
 ITEM_HEAD = re.compile(r"\d+\. (\S.*)")
 REQUIREMENT = "### Requirement: "
 FENCE = "~~~~"
-CHANGE_ID = re.compile(r"\d+-[a-z0-9]+(?:-[a-z0-9]+)*")
+CHANGE_ID = mflib.line.CHANGE_ID
 PHASES = "## Phases"
 DECISIONS = "## Decisions"
 DEPENDENCIES = "## Dependencies"

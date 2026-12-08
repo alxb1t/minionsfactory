@@ -4,6 +4,7 @@ Why: 0134-run-layout design D2, D3 and D5; 0135-home-layout design D2.
 """
 
 import hashlib
+import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
@@ -493,3 +494,23 @@ def test_report_read_names_the_new_report_first_then_the_old(tmp_path: Path) -> 
         tmp_path / ".factory" / "local" / "test-report.xml",
         tmp_path / ".minions" / "test-report.xml",
     )
+
+
+def test_scratch_is_a_folder_in_the_home_folder() -> None:
+    with layout.scratch() as scratch:
+        folder = Path(scratch)
+        assert folder.is_dir()
+        assert folder.parent == Path.home()
+        assert folder.name.startswith(".mf-ship-remote-")
+    assert not folder.exists()
+
+
+def test_scratch_falls_back_to_the_temp_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path / "absent"))
+    with layout.scratch() as scratch:
+        folder = Path(scratch)
+        assert folder.is_dir()
+        assert folder.parent == Path(tempfile.gettempdir())
+        assert folder.name.startswith(".mf-ship-remote-")

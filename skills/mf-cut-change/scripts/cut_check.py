@@ -23,6 +23,7 @@ from typing import Any, NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import mflib.layout
+import mflib.line
 
 TIMEOUT_SECONDS = 600
 HERE = Path(__file__).resolve().parent
@@ -31,7 +32,7 @@ VERIFY_CHECK = HERE / "verify_check.py"
 CONVERGE = HERE.parents[1] / "mf-converge" / "scripts"
 GATE_CHECK = CONVERGE / "gate_check.py"
 PLAN_CHECK = CONVERGE / "plan_check.py"
-CHANGE_ID = re.compile(r"\d+-[a-z0-9]+(?:-[a-z0-9]+)*")
+CHANGE_ID = mflib.line.CHANGE_ID
 PROGRESS = re.compile(r"^- \[[ x]\] (\d+) — (.+)$")
 PHASE = re.compile(r"(\d+) — ")
 PERSON_PHASE = re.compile(r"\*\*HUMAN")

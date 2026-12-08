@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from mflib import queue
+from mflib import line, queue
 
 _REPO = Path(__file__).resolve().parent.parent
 _SKILLS = _REPO / "skills"
@@ -213,3 +213,13 @@ def test_each_change_id_pattern_holds(pattern: re.Pattern[str]) -> None:
     assert pattern.fullmatch("0001-a-b")
     for refused in ("a", "0001-", "0001-A", "0001--a", "0001-a\n", "0001-a x"):
         assert not pattern.fullmatch(refused), refused
+
+
+@pytest.mark.parametrize(
+    "script",
+    [*_CHANGE_ID_SCRIPTS, _CONVERGE / "gate_check.py", _BRIEF],
+    ids=lambda script: script.name,
+)
+def test_each_change_id_is_the_homes(script: Path) -> None:
+    assert _names(script)["CHANGE_ID"] is line.CHANGE_ID
+    assert queue.CHANGE_ID is line.CHANGE_ID

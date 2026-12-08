@@ -7,6 +7,7 @@ Why: 0134-run-layout design D1, D2 and D3; 0135-home-layout design D1 and D2.
 import hashlib
 import os
 import re
+import tempfile
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -498,6 +499,18 @@ def probe_mark(executor: str, pid: int) -> Path:
 def scratch_parent() -> Path:
     """Return the folder a scratch folder is made in, which no worker can write."""
     return Path.home()
+
+
+def scratch() -> tempfile.TemporaryDirectory[str]:
+    """Return a scratch folder in the home folder, which no worker can write.
+
+    Where the home folder refuses it, this process is itself in a sandbox, and the
+    temp folder serves.
+    """
+    try:
+        return tempfile.TemporaryDirectory(dir=scratch_parent(), prefix=SCRATCH_PREFIX)
+    except OSError:
+        return tempfile.TemporaryDirectory(prefix=SCRATCH_PREFIX)
 
 
 def pin_source() -> Path:

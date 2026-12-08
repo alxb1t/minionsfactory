@@ -22,6 +22,7 @@ from markdown_it import MarkdownIt
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import mflib.layout
+import mflib.line
 import mflib.modelsfile
 
 VERIFY_CHECK = (
@@ -40,6 +41,8 @@ CUT = re.compile(r"Cut \d{4}-\d{2}-\d{2} as \d+-[a-z0-9-]+ at [0-9a-f]{7,40}\.")
 LABEL = re.compile(r"\*\*Acceptance:\*\*|Verify:")
 TAG = re.compile(r"<[^>]*>")
 LONE = re.compile(r"\r(?!\n)")
+SLUG = mflib.line.SLUG
+CHANGE_ID = mflib.line.CHANGE_ID
 INLINE_HEADING = re.compile(r"<h[1-6](?:[\s/>]|$)", re.IGNORECASE)
 BLOCK_HEADING = re.compile(r"<h[12](?:[\s/>]|$)", re.IGNORECASE)
 # A path is components of `[A-Za-z0-9._-]`, none `.` or `..`, with a `/` or a leading
@@ -507,12 +510,12 @@ def carriage(brief: str) -> list[str]:
     ]
 
 
-def write(change: str, text: str, conduct: dict[str, Any]) -> int:
+def write(change: str, text: str) -> int:
     """Write `text` as the change's models file in this directory's repository.
 
     Return the exit code: 0 written, 2 not. Why: 0142-models design D9.
     """
-    if not conduct["CHANGE_ID"].fullmatch(change):
+    if not CHANGE_ID.fullmatch(change):
         print(f"brief: cannot write — not a change id: `{change}`")
         return 2
     shown = mflib.layout.models_file(Path(), change)
@@ -523,7 +526,7 @@ def write(change: str, text: str, conduct: dict[str, Any]) -> int:
             capture_output=True,
             text=True,
             check=True,
-            timeout=conduct["GIT_TIMEOUT"],
+            timeout=mflib.line.GIT_TIMEOUT,
         ).stdout.strip()
         mflib.modelsfile.write(mflib.layout.primary_of(common), change, text)
     except subprocess.CalledProcessError as error:
@@ -588,7 +591,6 @@ def main(argv: list[str] | None = None) -> int:
             return 2
     rules = runpy.run_path(str(VERIFY_CHECK))
     conduct = runpy.run_path(str(CONDUCT))
-    slug = conduct["SLUG"]
     parts = sections(brief)
     if args.models:
         if (item := chosen(parts.get("## For the cut", []), args.slug)) is None:
@@ -596,13 +598,13 @@ def main(argv: list[str] | None = None) -> int:
                 f"brief: cannot check — no item named `{args.slug}` in ## For the cut"
             )
             return 2
-        for line in (broken := fields(item[1], slug)):
+        for line in (broken := fields(item[1], SLUG)):
             print(f"brief: halt — {line}")
         if broken:
             return 1
         text = mflib.modelsfile.text(*models_of(*item))
         if args.write is not None:
-            return write(args.write, text, conduct)
+            return write(args.write, text)
         print(text, end="")
         return 0
     found: list[str] = []
@@ -625,7 +627,7 @@ def main(argv: list[str] | None = None) -> int:
     found += grammar(parts.get("## For the cut", []))
     for heading, lines in headed(brief):
         if heading == "## For the cut":
-            found += fields(lines, slug)
+            found += fields(lines, SLUG)
     for line in found:
         print(f"brief: halt — {line}")
     for heading in CHECKED:
