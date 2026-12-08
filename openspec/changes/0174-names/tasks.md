@@ -5,7 +5,7 @@ Pin each list and each survivor, make the home and its rule, break the cycle and
 ## Progress
 
 - [x] 1 — Pin the lists and the survivors · moderate
-- [ ] 2 — Make the home and its rule · moderate
+- [x] 2 — Make the home and its rule · moderate
 - [ ] 3 — Break the cycle and take the change id · hard
 - [ ] 4 — Move the readers to the home · moderate
 - [ ] 5 — Write the record · moderate
@@ -45,13 +45,13 @@ Pin each list and each survivor, make the home and its rule, break the cycle and
 
 ## 2 — Make the home and its rule
 
-- [ ] 2.1 Create `skills/mflib/line.py` with the tables, patterns and settings of [D1](design.md#d1), each frozen tuple or read-only map with a one-line attribute docstring, and `tests/test_line.py` pinning each by literal, each subset inside its parent and `ROLE_OF` as the inverse of `PREFIXES`.
+- [x] 2.1 Create `skills/mflib/line.py` with the tables, patterns and settings of [D1](design.md#d1), each frozen tuple or read-only map with a one-line attribute docstring, and `tests/test_line.py` pinning each by literal, each subset inside its parent and `ROLE_OF` as the inverse of `PREFIXES`.
   Verify: `uv run pytest tests/test_line.py -q` exits `0`.
-- [ ] 2.2 Add the row of `skills/mflib/line.py` to `docs/modules.md`: layer `home`, names `—`.
+- [x] 2.2 Add the row of `skills/mflib/line.py` to `docs/modules.md`: layer `home`, names `—`.
   Verify: `git grep -q -e 'skills/mflib/line.py' -- docs/modules.md` exits `0`.
-- [ ] 2.3 Add `check_lists`, `LIST_SITES` and `test_check_lists_holds_on_the_tree` to `tests/test_structure.py` per [D9](design.md#d9); `LIST_SITES` lists each site the rule finds at this phase.
+- [x] 2.3 Add `check_lists`, `LIST_SITES` and `test_check_lists_holds_on_the_tree` to `tests/test_structure.py` per [D9](design.md#d9); `LIST_SITES` lists each site the rule finds at this phase.
   Verify: `uv run pytest tests/test_structure.py -k check_lists_holds -q` exits `0`.
-- [ ] 2.4 Add to `tests/test_structure.py` the cases `test_check_lists_fails_on_a_planted_tuple`, `test_check_lists_fails_on_a_planted_set`, `test_check_lists_passes_a_listed_site`, `test_check_lists_fails_on_a_listed_site_that_is_gone` and `test_check_lists_passes_a_mixed_tuple_and_the_home`.
+- [x] 2.4 Add to `tests/test_structure.py` the cases `test_check_lists_fails_on_a_planted_tuple`, `test_check_lists_fails_on_a_planted_set`, `test_check_lists_passes_a_listed_site`, `test_check_lists_fails_on_a_listed_site_that_is_gone` and `test_check_lists_passes_a_mixed_tuple_and_the_home`.
   Verify: `uv run pytest tests/test_structure.py -k "check_lists_fails or check_lists_passes" -q` exits `0`.
 
 ## 3 — Break the cycle and take the change id
