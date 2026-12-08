@@ -9,7 +9,7 @@ The layers:
 - **`station`** — a station's own scripts.
 - **`reader`** — the operator's readers of run data, and the metric scripts.
 - **`gate`** — the scripts `make gate` and `make corpus` run, and the setup script a cloud environment runs.
-- **`home`** — the shared home, `skills/mflib/`: the port to the OS, the layout of the run directory and of the home folder, the formats of the state files, and the line's own words, in `line.py`.
+- **`home`** — the shared home, `skills/mflib/`: the port to the OS, the layout of the run directory and of the home folder, the formats of the state files, the line's own words, in `line.py`, and the commit subjects and trailers, in `commits.py`.
 
 A row gives a path once, and `check_map` fails on a `conductor` or `home` row outside its folder.
 
@@ -62,6 +62,7 @@ name `integrate.py`, `"run integrate.py"` names nothing. The `names` cell lists 
 | `skills/mf-ui/scripts/viewer.py` | reader | conduct.py, converge.py, findings.py, kept.py, layout.py, line.py, platform.py, queue.py, runlog.py, statefile.py, statuslog.py |
 | `skills/mflib/__init__.py` | home | — |
 | `skills/mflib/claim.py` | home | layout.py, statefile.py |
+| `skills/mflib/commits.py` | home | layout.py |
 | `skills/mflib/debtfile.py` | home | findings.py, kept.py, layout.py, statefile.py |
 | `skills/mflib/eras.py` | home | layout.py, statuslog.py |
 | `skills/mflib/findings.py` | home | layout.py, statefile.py |
@@ -69,7 +70,7 @@ name `integrate.py`, `"run integrate.py"` names nothing. The `names` cell lists 
 | `skills/mflib/kept.py` | home | layout.py, statefile.py |
 | `skills/mflib/layout.py` | home | — |
 | `skills/mflib/line.py` | home | — |
-| `skills/mflib/marks.py` | home | layout.py, statefile.py |
+| `skills/mflib/marks.py` | home | commits.py, layout.py, statefile.py |
 | `skills/mflib/modelsfile.py` | home | layout.py, statefile.py |
 | `skills/mflib/platform.py` | home | — |
 | `skills/mflib/prices.py` | home | statefile.py |

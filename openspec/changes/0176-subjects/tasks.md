@@ -5,7 +5,7 @@ Pin the subjects, build the home and its kind, move each reader, hold the prose,
 ## Progress
 
 - [x] 1 — Pins · moderate
-- [ ] 2 — The home · moderate
+- [x] 2 — The home · moderate
 - [ ] 3 — The readers · hard
 - [ ] 4 — The prose · moderate
 - [ ] 5 — The record · moderate
@@ -40,19 +40,19 @@ Each pin passes on today's code and spells the subject or trailer as a literal, 
 
 ## 2 — The home
 
-- [ ] 2.1 Create `skills/mflib/commits.py`: `def amend(` and the other names of [D1](design.md#d1) and [D3](design.md#d3), each typed and documented; it loads `layout.py` alone.
+- [x] 2.1 Create `skills/mflib/commits.py`: `def amend(` and the other names of [D1](design.md#d1) and [D3](design.md#d3), each typed and documented; it loads `layout.py` alone.
   Verify: `grep -n -F 'def amend(' skills/mflib/commits.py` prints the definition.
-- [ ] 2.2 Create `tests/test_commits.py`: each builder's literal at `0001-todo`, `RELEASE` taking `chore(release): v0.2.0` and refusing `chore(release): next` and `chore(release): v0.2.0 and more`, the trailer builders, `DECIDED_BY` and `MOVE`.
+- [x] 2.2 Create `tests/test_commits.py`: each builder's literal at `0001-todo`, `RELEASE` taking `chore(release): v0.2.0` and refusing `chore(release): next` and `chore(release): v0.2.0 and more`, the trailer builders, `DECIDED_BY` and `MOVE`.
   Verify: `uv run pytest tests/test_commits.py -q` exits `0`.
-- [ ] 2.3 In `skills/mflib/marks.py` build `diagnosis_text`'s amend subject with `commits.amend`, and add `note_text` per [D5](design.md#d5); test it in `tests/test_marks.py`.
+- [x] 2.3 In `skills/mflib/marks.py` build `diagnosis_text`'s amend subject with `commits.amend`, and add `note_text` per [D5](design.md#d5); test it in `tests/test_marks.py`.
   Verify: `uv run pytest tests/test_marks.py -q` exits `0`.
-- [ ] 2.4 In `skills/mf-ship/scripts/conduct.py` make `_note` build each section with `marks.note_text`, so the `- **The branch:**` bullets leave it; keep its git reads, `NOTE_BOUND` and pointer line.
+- [x] 2.4 In `skills/mf-ship/scripts/conduct.py` make `_note` build each section with `marks.note_text`, so the `- **The branch:**` bullets leave it; keep its git reads, `NOTE_BOUND` and pointer line.
   Verify: `git grep -c -F -e '- **The branch:**' -- skills/mf-ship/scripts/conduct.py` prints nothing.
-- [ ] 2.5 Create `skills/mf-ship/assets/probe-spec.md` holding the probe's seeded spec byte for byte, its `- **WHEN**` lines included, and make `checker_fixture` read it; add a test to `tests/test_conduct.py` that the fixture's spec equals the file.
+- [x] 2.5 Create `skills/mf-ship/assets/probe-spec.md` holding the probe's seeded spec byte for byte, its `- **WHEN**` lines included, and make `checker_fixture` read it; add a test to `tests/test_conduct.py` that the fixture's spec equals the file.
   Verify: `git grep -c -F -e '- **WHEN**' -- skills/mf-ship/scripts/conduct.py` prints nothing.
-- [ ] 2.6 In `docs/modules.md` add the row of `skills/mflib/commits.py`, layer `home`, naming `layout.py`, and add `commits.py` to the `marks.py` row.
+- [x] 2.6 In `docs/modules.md` add the row of `skills/mflib/commits.py`, layer `home`, naming `layout.py`, and add `commits.py` to the `marks.py` row.
   Verify: `git grep -n -F 'skills/mflib/commits.py' -- docs/modules.md` prints the row.
-- [ ] 2.7 In `tests/test_structure.py` add `SUBJECT_HEADS`, `SUBJECT_SITES` as the table of [D6](design.md#d6) and `check_subjects` with its tests; drop the conduct pair from the format kind's listed sites.
+- [x] 2.7 In `tests/test_structure.py` add `SUBJECT_HEADS`, `SUBJECT_SITES` as the table of [D6](design.md#d6) and `check_subjects` with its tests; drop the conduct pair from the format kind's listed sites.
   Verify: `uv run pytest tests/test_structure.py -q` exits `0`.
 
 ## 3 — The readers

@@ -109,6 +109,8 @@ PIN = Path(__file__).resolve().with_name("pin.py")
 MOVED = "delta: changed on the default branch: "
 # The integrate note stays under the bound `marks.read` holds a stop mark to.
 NOTE_BOUND = 60000
+# The probe's seeded spec. Why: 0176-subjects design D5.
+PROBE_SPEC = Path(__file__).resolve().parents[1] / "assets/probe-spec.md"
 DECISIONS = "docs/decisions.md"
 # A started build's gate and rules: changed since its base, they are merged in.
 GATE_FILES = ("Makefile", "*.mk", "AGENTS.md", "CODING_STANDARDS.md", "CONTRIBUTING.md")
@@ -1537,17 +1539,8 @@ def _note(tree: Path, change: str, moved: list[str], bound: int = NOTE_BOUND) ->
             *(f"{base}..MERGE_HEAD", "--"),
             f"openspec/specs/{heading.split(': ')[0]}/spec.md",
         )
-        designs = ", ".join(
-            f"`openspec/changes/archive/{name}/design.md`"
-            for name in dict.fromkeys(trailers.split())
-        )
-        section = (
-            f"## {heading}\n\n"
-            f"- **The branch:** `openspec/changes/{change}/design.md`\n"
-            f"- **The default branch:** {designs or 'no `Change:` trailer'}\n"
-            "- **Proposed:** rewrite the delta's requirement over the default"
-            " branch's text, keeping both edits.\n"
-        )
+        designs = list(dict.fromkeys(trailers.split()))
+        section = mflib.marks.note_text(change, heading, designs)
         if len("\n".join([*sections, section]).encode()) > bound:
             left = len(moved) - len(sections)
             sections.append(f"{left} more requirements moved: read the merge's diff.\n")
@@ -2669,10 +2662,7 @@ def checker_fixture(scratch: Path) -> tuple[str, str]:
         "## Dependencies\n\nNone.\n",
         f"{change}/tasks.md": "## Progress\n\n- [x] 1 — Round\n\n## 1 — Round\n\n"
         "- [x] 1.1 Round `total`'s sum to cents in `total.py`.\n",
-        f"{change}/specs/probe/spec.md": "## ADDED Requirements\n\n"
-        "### Requirement: The total rounds to cents\n\n"
-        "`total` SHALL round its sum to cents.\n\n#### Scenario: Two prices\n"
-        "- **WHEN** `total([0.1, 0.2])` runs\n- **THEN** it returns `0.3`\n",
+        f"{change}/specs/probe/spec.md": PROBE_SPEC.read_text(encoding="utf-8"),
         "total.py": f'{total}    """Return the sum of `prices`."""\n'
         "    return sum(prices)\n",
     }

@@ -16608,6 +16608,18 @@ def test_the_codex_probe_runs_a_checker(
     )
 
 
+def test_the_probe_fixture_seeds_the_spec_the_asset_holds(tmp_path: Path) -> None:
+    conduct = _conduct()
+    asset = _REPO / "skills" / "mf-ship" / "assets" / "probe-spec.md"
+    assert conduct["PROBE_SPEC"] == asset
+    conduct["checker_fixture"](tmp_path)
+    spec = tmp_path / "openspec/changes/0001-probe/specs/probe/spec.md"
+    seeded = spec.read_text(encoding="utf-8")
+    assert seeded == asset.read_text(encoding="utf-8")
+    assert seeded.startswith("## ADDED Requirements\n")
+    assert seeded.endswith("- **THEN** it returns `0.3`\n")
+
+
 @pytest.mark.slow
 def test_a_failed_checker_probe_leaves_the_checkers_on_claude(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fake_codex: Callable[..., Path]

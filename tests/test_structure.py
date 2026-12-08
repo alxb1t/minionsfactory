@@ -69,10 +69,38 @@ FORMAT_SITES: frozenset[tuple[str, str]] = frozenset(
     {
         # the Acceptance pattern, no card
         ("brief_check.py", "- **"),
-        # the integrate note, the probe's `- **WHEN**`
-        ("conduct.py", "- **"),
         # the spec template, no card
         ("cut_context.py", "- **"),
+    }
+)
+SUBJECT_HEADS: tuple[str, ...] = (
+    "amend the change directory",
+    "land the change directory",
+    "chore(release): ",
+    "chore(integrate): merge",
+    "chore(stack): merge",
+    "): simplify",
+    "file the debt cards",
+    "trailers:key=",
+)
+# Each reader's own spelling, which its task of 0176-subjects moves to the home.
+SUBJECT_SITES: frozenset[tuple[str, str]] = frozenset(
+    {
+        ("conduct.py", "amend the change directory"),
+        ("conduct.py", "land the change directory"),
+        ("conduct.py", "chore(release): "),
+        ("conduct.py", "chore(integrate): merge"),
+        ("conduct.py", "chore(stack): merge"),
+        ("conduct.py", "): simplify"),
+        ("conduct.py", "trailers:key="),
+        ("converge.py", "amend the change directory"),
+        ("converge.py", "file the debt cards"),
+        ("converge.py", "trailers:key="),
+        ("gate_check.py", "amend the change directory"),
+        ("release.py", "chore(release): "),
+        ("conformance.py", "amend the change directory"),
+        ("conformance.py", "trailers:key="),
+        ("run.py", "land the change directory"),
     }
 )
 LIST_SITES: frozenset[tuple[str, tuple[str, ...]]] = frozenset(
@@ -506,6 +534,28 @@ def check_formats(
     }
     shown = {f"{file} spells {name}" for file, name in listed}
     return _against(found, shown, "a format name outside skills/mflib/", "FORMAT_SITES")
+
+
+def check_subjects(
+    root: Path, listed: frozenset[tuple[str, str]] = SUBJECT_SITES
+) -> list[str]:
+    """Return a breach line for each commit subject head spelled outside the home.
+
+    e.g. `["x.py spells ): simplify: a commit subject outside skills/mflib/, …"]`
+    Why: 0176-subjects design D6.
+    """
+    found = {
+        f"{path.rpartition('/')[2]} spells {head}"
+        for path, tree in _parse(root).items()
+        if not path.startswith(_HOME)
+        for text in _strings(tree)
+        for head in SUBJECT_HEADS
+        if head in text
+    }
+    shown = {f"{file} spells {head}" for file, head in listed}
+    return _against(
+        found, shown, "a commit subject outside skills/mflib/", "SUBJECT_SITES"
+    )
 
 
 def _words(node: ast.AST) -> tuple[str, ...]:
@@ -1262,6 +1312,58 @@ def test_check_formats_card_head_passes_the_findings_module(tmp_path: Path) -> N
 def test_check_formats_passes_a_docstring(tmp_path: Path, source: str) -> None:
     root = _plant(tmp_path, {"scripts/x.py": source})
     assert check_formats(root, listed=frozenset()) == []
+
+
+_SUBJECT_NOTE = "a commit subject outside skills/mflib/, not listed in SUBJECT_SITES"
+
+
+def test_check_subjects_holds_on_the_tree() -> None:
+    assert check_subjects(_REPO) == []
+
+
+@pytest.mark.parametrize("head", SUBJECT_HEADS)
+def test_check_subjects_fails_on_a_planted_head(tmp_path: Path, head: str) -> None:
+    root = _plant(tmp_path, {"scripts/x.py": f'SAY = "docs(x): {head}"\n'})
+    assert check_subjects(root, listed=frozenset()) == [
+        f"x.py spells {head}: {_SUBJECT_NOTE}"
+    ]
+
+
+def test_check_subjects_fails_on_an_f_string_part(tmp_path: Path) -> None:
+    root = _plant(tmp_path, {"scripts/x.py": 'SAY = f"refactor({1}): simplify"\n'})
+    assert check_subjects(root, listed=frozenset()) == [
+        f"x.py spells ): simplify: {_SUBJECT_NOTE}"
+    ]
+
+
+def test_check_subjects_fails_on_a_listed_site_that_is_gone(tmp_path: Path) -> None:
+    root = _plant(tmp_path, {"scripts/x.py": ""})
+    stale = frozenset({("x.py", "): simplify")})
+    assert check_subjects(root, listed=stale) == [
+        "x.py spells ): simplify: listed in SUBJECT_SITES, not found"
+    ]
+
+
+def test_check_subjects_passes_a_listed_site(tmp_path: Path) -> None:
+    root = _plant(tmp_path, {"scripts/x.py": 'SAY = "): simplify"\n'})
+    assert check_subjects(root, listed=frozenset({("x.py", "): simplify")})) == []
+
+
+def test_check_subjects_passes_the_home(tmp_path: Path) -> None:
+    root = _plant(tmp_path, {"skills/mflib/commits.py": 'SAY = "): simplify"\n'})
+    assert check_subjects(root, listed=frozenset()) == []
+
+
+def test_check_subjects_passes_a_docstring_and_a_test(tmp_path: Path) -> None:
+    root = _plant(
+        tmp_path,
+        {
+            "scripts/x.py": '"""): simplify"""\n'
+            'def f() -> None:\n    """trailers:key="""\n',
+            "tests/test_x.py": 'SAY = "): simplify"\n',
+        },
+    )
+    assert check_subjects(root, listed=frozenset()) == []
 
 
 _PAIR = ("claude", "codex")
