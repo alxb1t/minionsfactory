@@ -7,7 +7,7 @@ Pin the subjects, build the home and its kind, move each reader, hold the prose,
 - [x] 1 — Pins · moderate
 - [x] 2 — The home · moderate
 - [x] 3 — The readers · hard
-- [ ] 4 — The prose · moderate
+- [x] 4 — The prose · moderate
 - [ ] 5 — The record · moderate
 
 ## 1 — Pins
@@ -91,9 +91,9 @@ Each task moves one script's sites to the home and drops its pairs from the `SUB
 
 ## 4 — The prose
 
-- [ ] 4.1 In `skills/mf-integrate/SKILL.md` write `Change: <change-id>` where its diagram says `Change: <id>`.
+- [x] 4.1 In `skills/mf-integrate/SKILL.md` write `Change: <change-id>` where its diagram says `Change: <id>`.
   Verify: `git grep -c -F 'Change: <id>' -- skills/mf-integrate/SKILL.md` prints nothing.
-- [ ] 4.2 Create `tests/test_contracts.py` with the table of [D7](design.md#d7): each skill file holds each builder text at its placeholders; a planted prose that differs fails naming the file and the text.
+- [x] 4.2 Create `tests/test_contracts.py` with the table of [D7](design.md#d7): each skill file holds each builder text at its placeholders; a planted prose that differs fails naming the file and the text.
   Verify: `uv run pytest tests/test_contracts.py -q` exits `0`.
 
 ## 5 — The record

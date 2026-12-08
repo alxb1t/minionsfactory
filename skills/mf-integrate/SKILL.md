@@ -21,7 +21,7 @@ naming it.
          │
   a semantic conflict? ─ yes ─▶ halt, merge open
          │ no
-  commit the merge, `Change: <id>` ─▶ gate_run.py --tree <worktree> ─ red ─▶ halt, merge committed, `integrate.red`
+  commit the merge, `Change: <change-id>` ─▶ gate_run.py --tree <worktree> ─ red ─▶ halt, merge committed, `integrate.red`
          │ green
   a phase unticked? ─ yes ─▶ Next: /mf-ship, in the primary.
          │ no
