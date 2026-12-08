@@ -4,7 +4,7 @@ The phases build the rule in the home, the script, the CI job and the record, in
 
 ## Progress
 
-- [ ] 1 — rule · moderate
+- [x] 1 — rule · moderate
 - [ ] 2 — script · moderate
 - [ ] 3 — job · moderate
 - [ ] 4 — record · moderate
@@ -13,17 +13,17 @@ The phases build the rule in the home, the script, the CI job and the record, in
 
 The release rule moves into the home and `conduct.py`'s start uses it, so the script of the next phase shares it ([D2](design.md#d2)).
 
-- [ ] 1.1 Add `skills/mflib/releases.py` with `held(git: judged.Git, base: str) -> dict[str, str]`: the body of `_release_commits` of `conduct.py`, reading through `git`. `releases.py` checks the runner's exit itself and raises `judged.GitFailed` on a non-zero one; it reaches no private name of `judged.py`. The docstring ends `Why: 0176-cloud-tag design D2.`
+- [x] 1.1 Add `skills/mflib/releases.py` with `held(git: judged.Git, base: str) -> dict[str, str]`: the body of `_release_commits` of `conduct.py`, reading through `git`. `releases.py` checks the runner's exit itself and raises `judged.GitFailed` on a non-zero one; it reaches no private name of `judged.py`. The docstring ends `Why: 0176-cloud-tag design D2.`
   Verify: `grep -n "^def held" skills/mflib/releases.py` prints the line.
-- [ ] 1.2 In `skills/mf-ship/scripts/conduct.py` import `mflib.releases` as the file imports its other `mflib` modules, and make `_make_tags` call `mflib.releases.held` with a runner returning `(0, _history(primary, *args))`, so the halt of `_history` stands.
+- [x] 1.2 In `skills/mf-ship/scripts/conduct.py` import `mflib.releases` as the file imports its other `mflib` modules, and make `_make_tags` call `mflib.releases.held` with a runner returning `(0, _history(primary, *args))`, so the halt of `_history` stands.
   Verify: `git grep -n "mflib.releases.held" -- skills/mf-ship/scripts/conduct.py` prints a line.
-- [ ] 1.3 In `skills/mf-ship/scripts/conduct.py` delete the function that starts `def _release_commits`, which nothing reads once 1.2 stands.
+- [x] 1.3 In `skills/mf-ship/scripts/conduct.py` delete the function that starts `def _release_commits`, which nothing reads once 1.2 stands.
   Verify: `git grep -c "def _release_commits" -- skills/mf-ship/scripts/conduct.py` prints nothing.
-- [ ] 1.4 Add `tests/test_release_tags.py` with a helper that builds a repo whose `main` holds release merges, and the tests of `held` listed in [Tests](design.md#tests). `test_the_tags_origin_holds_are_made_locally` of `tests/test_conduct.py` calls `_make_tags` and stays as it is.
+- [x] 1.4 Add `tests/test_release_tags.py` with a helper that builds a repo whose `main` holds release merges, and the tests of `held` listed in [Tests](design.md#tests). `test_the_tags_origin_holds_are_made_locally` of `tests/test_conduct.py` calls `_make_tags` and stays as it is.
   Verify: `uv run pytest -q tests/test_release_tags.py` exits `0`.
-- [ ] 1.5 In `docs/modules.md` add the row of `skills/mflib/releases.py`, layer `home`, and add `releases.py` to the `names` cell of the row of `skills/mf-ship/scripts/conduct.py` in its order, each cell as `check_map` of `tests/test_structure.py` reads it (card 0169·R3).
+- [x] 1.5 In `docs/modules.md` add the row of `skills/mflib/releases.py`, layer `home`, and add `releases.py` to the `names` cell of the row of `skills/mf-ship/scripts/conduct.py` in its order, each cell as `check_map` of `tests/test_structure.py` reads it (card 0169·R3).
   Verify: `uv run pytest -q tests/test_structure.py -k check_map_holds_on_the_tree` exits `0`.
-- [ ] 1.6 Hold the move to the run's own proof: the existing test of `_make_tags` passes over the home's rule.
+- [x] 1.6 Hold the move to the run's own proof: the existing test of `_make_tags` passes over the home's rule.
   Verify: `uv run pytest -q tests/test_conduct.py -k the_tags_origin_holds` exits `0`.
 
 ## 2 — script

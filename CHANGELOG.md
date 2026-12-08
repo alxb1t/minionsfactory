@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- `skills/mflib/releases.py` holds the rule that finds each release a head's first-parent merges hold, as `held`; `conduct.py`'s `_make_tags` reads through it, so the script of the next phase shares the rule (0176-cloud-tag, phase 1).
+
 ## [0.139.1] - 2026-12-08
 
 Gate: local 11m54s · CI not read under mf-ship · 0.139.0: local 9m16s · CI not read under mf-ship
