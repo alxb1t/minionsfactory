@@ -69,7 +69,10 @@ What a security review weighs MF's changes against. Read by the cut, build and c
   comment honoured; a hit halts the run, its secret redacted, as does an octopus merge, whose diff git does not show, and a
   run without Betterleaks does not start. A machine whose `ship.toml` sets `tags = false`
   pushes no tag; a run's start makes the tag of each release commit `origin`'s default branch holds, and pushes it only
-  where tags are pushed.
+  where tags are pushed. CI's `tag` job tags on `origin` each release commit the default branch holds that `origin` lists
+  no tag for ([D97](docs/decisions.md#d97--ci-tags-a-release-that-reaches-main-untagged)): a merge shaped like a release,
+  whoever made its branch, gets a tag, and a tag a person deletes while its merge stays comes back until a revert takes
+  the merge out of the first-parent history.
 - **The viewer runs outside the sandbox** ([D82](docs/decisions.md#d82--the-viewer-is-an-operator-tool)): it reads files a
   worker wrote, each project in a child it kills past its bound, binds `127.0.0.1`, refuses a foreign `Host` and sets every
   string as text. It reads the status log, the run log, a findings file, the queue and `repos` through `skills/mflib/`
@@ -197,7 +200,9 @@ hooks reshape the whole run, is on it.
 - `.gitignore` — what git can track, and so what the scan reads.
 - `pyproject.toml` — the dependencies and the tools' settings.
 - `uv.lock` — the pinned dependencies.
-- `.github/*` — CI and its tools.
+- `.github/*` — CI and its tools; the `tag` job holds the workflow's one write token, `contents: write`, and pushes the
+  one ref `refs/tags/vX.Y.Z`, after the gate, on the default branch alone
+  ([D97](docs/decisions.md#d97--ci-tags-a-release-that-reaches-main-untagged)).
 - `AGENTS.md` — `Ship tools:` and `Ship network:`, which reach every worker's sandbox, and `Cut checks:`, whose commands the conductor runs.
 - `THREAT_MODEL.md` — this file: what adversarial weighs, and this list.
 

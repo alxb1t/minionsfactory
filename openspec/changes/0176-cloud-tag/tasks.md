@@ -7,7 +7,7 @@ The phases build the rule in the home, the script, the CI job and the record, in
 - [x] 1 — rule · moderate
 - [x] 2 — script · moderate
 - [x] 3 — job · moderate
-- [ ] 4 — record · moderate
+- [x] 4 — record · moderate
 
 ## 1 — rule
 
@@ -60,11 +60,11 @@ The release rule moves into the home and `conduct.py`'s start uses it, so the sc
 
 The record says what the job changes, where a reader looks ([D7](design.md#d7)).
 
-- [ ] 4.1 In `docs/decisions.md` add D97, *CI tags a release that reaches main untagged*, after D95, in the form of D95: the statement, *Why*, *Accepts*, *Rejected* and **Amends:** D86. *Accepts* names the merge shaped like a release, which gets a tag, a tag deleted from `origin` that comes back until a revert takes its merge out of the first-parent history, and the one write grant.
+- [x] 4.1 In `docs/decisions.md` add D97, *CI tags a release that reaches main untagged*, after D95, in the form of D95: the statement, *Why*, *Accepts*, *Rejected* and **Amends:** D86. *Accepts* names the merge shaped like a release, which gets a tag, a tag deleted from `origin` that comes back until a revert takes its merge out of the first-parent history, and the one write grant.
   Verify: `git grep -n "D97" docs/decisions.md` prints a line.
-- [ ] 4.2 In `docs/decisions.md` rewrite the end of D86's *Why* line, "a cloud machine's tags never reach `origin`", to say a cloud machine pushes none and CI tags its release, with a link to D97, `decisions.md#d97--ci-tags-a-release-that-reaches-main-untagged`.
+- [x] 4.2 In `docs/decisions.md` rewrite the end of D86's *Why* line, "a cloud machine's tags never reach `origin`", to say a cloud machine pushes none and CI tags its release, with a link to D97, `decisions.md#d97--ci-tags-a-release-that-reaches-main-untagged`.
   Verify: `git grep -c -F "tags never" -- docs/decisions.md` prints nothing.
-- [ ] 4.3 In `README.md` rewrite the *The tag* bullet of the cloud section: the cloud pushes no tag, CI's `tag` job tags the release on `origin`, and `report` on the cloud still reads `default pushed, tag local`. Link `docs/decisions.md#d97--ci-tags-a-release-that-reaches-main-untagged`.
+- [x] 4.3 In `README.md` rewrite the *The tag* bullet of the cloud section: the cloud pushes no tag, CI's `tag` job tags the release on `origin`, and `report` on the cloud still reads `default pushed, tag local`. Link `docs/decisions.md#d97--ci-tags-a-release-that-reaches-main-untagged`.
   Verify: `grep -n -F "#d97--" README.md` prints a line.
-- [ ] 4.4 In `THREAT_MODEL.md` extend the `.github/*` line of the surfaces with the `tag` job's write token and the one ref it pushes, and the `tags = false` lines of the cloud section with the job's tag and the merge shaped like a release that gets one. Link `docs/decisions.md#d97--ci-tags-a-release-that-reaches-main-untagged`.
+- [x] 4.4 In `THREAT_MODEL.md` extend the `.github/*` line of the surfaces with the `tag` job's write token and the one ref it pushes, and the `tags = false` lines of the cloud section with the job's tag and the merge shaped like a release that gets one. Link `docs/decisions.md#d97--ci-tags-a-release-that-reaches-main-untagged`.
   Verify: `grep -n -F "#d97--" THREAT_MODEL.md` prints a line.

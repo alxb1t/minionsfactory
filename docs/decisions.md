@@ -1010,13 +1010,36 @@ the write for uid 0.**
 - **Rejected:** a check on `geteuid() == 0` · a listener folder under `TMPDIR` · a non-root user in the cloud
   environment · a change to the probe check.
 
+### D97 · CI tags a release that reaches main untagged
+
+**CI's `tag` job runs on a push to `main` alone, after the `gate`, `root` and `macos` jobs pass, and runs
+`scripts/release_tags.py`: for each release commit `main` holds, a first-parent merge's second parent that says
+`chore(release): vX.Y.Z` and has the merge's tree, where `origin` lists no tag of that name, it pushes the annotated tag
+and `refs/tags/<tag>` alone, never forced. The rule is `held` of `skills/mflib/releases.py`, which a run's start uses too.
+A tag `origin` lists is never moved. The job holds `contents: write` on itself alone, and its token reaches the push
+through git's environment config, never an argument or a file.**
+
+- **Why:** a cloud machine pushes no tag, so a version it ships reached `main` untagged and the pin, which takes the
+  newest tag `origin` lists, could not install it. The gate has passed on the merge, whose tree is the release commit's,
+  so the tag stands on a tree CI has run.
+- **Accepts:** a merge shaped like a release gets a tag, whoever made its branch; the merge needs write access and the
+  tag moves nothing · a tag deleted from `origin` while its merge stays on `main` comes back with the next push, until a
+  revert takes the merge out of the first-parent history · the one write grant of the workflow, on one job that runs
+  repository code after the gate, on `main`, never for a pull request · no CI run on the made tag, which a tag pushed with
+  the workflow's token starts none of.
+- **Rejected:** a personal access token · a dispatch · a scan of the pushed range alone · a grant on the workflow · the
+  token in `.git/config` or a URL.
+- **Amends:** [D86](#d86--one-line-of-mf-a-repository-at-a-time), whose *Why* pointed at a cloud machine's tags that never
+  reach `origin`.
+
 ### D86 · One line of MF a repository at a time
 
 **A repository runs one line of MF at a time, across machines: while one machine's run ships its versions, no other
 machine cuts, builds or releases one. The README states it; nothing enforces it.**
 
 - **Why:** change numbers and tags come from local state, and a run fetches `origin` at its start alone, so a second
-  machine cuts the same number, and a cloud machine's tags never reach `origin`.
+  machine cuts the same number, and a cloud machine pushes no tag and CI tags its release
+  ([D97](decisions.md#d97--ci-tags-a-release-that-reaches-main-untagged)).
 - **Rejected:** building the two-line case.
 
 ### D87 · The conductor runs the gate
