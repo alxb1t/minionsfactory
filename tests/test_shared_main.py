@@ -341,3 +341,262 @@ def test_unreserve_unreadable_origin_is_a_note(
     origin.rename(tmp_path / "origin.away")
     (note,) = conduct["_unreserve"](root, [], tip)
     assert note.startswith("conduct: cannot run — origin cannot be read: ")
+
+
+def _release_tree(root: Path, change: str = "0001-a", tag: str = "v0.1.0") -> Path:
+    """Return a worktree of branch `change` whose tip is the tagged release of `tag`."""
+    tree = root.parent / change
+    _git(root, "worktree", "add", "-q", "-b", change, str(tree))
+    _commit(tree, {"release.txt": ""}, f"chore(release): {tag}")
+    _git(tree, "tag", tag)
+    return tree
+
+
+def _another_release(other: Path, tag: str = "v0.1.0") -> str:
+    """Release `tag` on `other`'s main as a run does, push main; return the release."""
+    _git(other, "switch", "-q", "-c", "release")
+    _git(other, "commit", "-q", "--allow-empty", "-m", f"chore(release): {tag}")
+    commit = _git(other, "rev-parse", "HEAD")
+    _git(other, "switch", "-q", "main")
+    _git(other, "merge", "-q", "--no-ff", "-m", "Merge the release", "release")
+    _git(other, "push", "-q", "origin", "main")
+    return commit
+
+
+def _moved(other: Path) -> None:
+    """Move origin's main with a commit of `other`'s."""
+    name = f"moved-{_git(other, 'rev-parse', '--short', 'HEAD')}.txt"
+    _commit(other, {name: ""}, "another line")
+    _git(other, "push", "-q", "origin", "main")
+
+
+def _driven(
+    conduct: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+    root: Path,
+    tree: Path,
+    stages: list[tuple[str, str]],
+    stop_at: tuple[str, ...],
+    finish: Callable[..., bool | None] | None = None,
+    said: str = "",
+) -> tuple[Any, list[str], str | None]:
+    """Run `advance` over scripted `stages` with no worker.
+
+    Return the run, the `release.py` steps it ran, and `advance`'s answer. Each step
+    says `said`, so with none the release stops at `pre`.
+    """
+    run = conduct["Run"](root, "claude")
+    script = iter(stages)
+    steps: list[str] = []
+    module = conduct["Run"].advance.__globals__
+    monkeypatch.setitem(module, "check", lambda *_, **__: None)
+    run.stage = lambda version: next(script)
+    run.planned_models = lambda change, station: ("model", None, None)
+    run.workers = lambda change: {}
+    run.spawn = lambda *_, **__: []
+    run.released_by = lambda change, cwd, step, denied: steps.append(step) or said
+    if finish is not None:
+        run.finish_release = finish
+    answer = run.advance(conduct["Version"]("0001-a", tree), stop_at)
+    assert run.halts == [], run.halts
+    return run, steps, answer
+
+
+def test_reads_origin_holds_by_commit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    conduct, root, origin = _line(tmp_path, monkeypatch)
+    other = _another(tmp_path, origin)
+    tree = _release_tree(root)
+    holds = conduct["_origin_holds"]
+    assert holds(root, tree, "0001-a") is False
+    # Another line's tag of the same name stands on another commit.
+    # mutant: hold a listed tag by its name
+    _commit(other, {"other.txt": ""}, "chore(release): v0.1.0")
+    _git(other, "tag", "v0.1.0")
+    _git(other, "push", "-q", "origin", "v0.1.0")
+    assert holds(root, tree, "0001-a") is False
+    _git(other, "push", "-q", "origin", ":refs/tags/v0.1.0")
+    _git(tree, "push", "-q", "origin", "v0.1.0")
+    assert holds(root, tree, "0001-a") is True
+    _git(tree, "push", "-q", "origin", ":refs/tags/v0.1.0")
+    assert holds(root, tree, "0001-a") is False
+    _git(tree, "push", "-q", "origin", "HEAD:main")
+    assert holds(root, tree, "0001-a") is True
+    origin.rename(tmp_path / "origin.away")
+    assert holds(root, tree, "0001-a") is None
+
+
+def test_reads_origin_tip_names_the_branch_or_reads_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    conduct, root, origin = _line(tmp_path, monkeypatch)
+    tip = _git(origin, "rev-parse", "main")
+    url = str(origin)
+    assert conduct["_origin_tip"](root, url, "main") == tip
+    assert conduct["_origin_tip"](root, url, "absent") is None
+    origin.rename(tmp_path / "origin.away")
+    with pytest.raises(conduct["Unreachable"]):
+        conduct["_origin_tip"](root, url, "main")
+
+
+def test_reads_read_origin_moved(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    conduct, root, origin = _line(tmp_path, monkeypatch)
+    other = _another(tmp_path, origin)
+    tree = _release_tree(root)
+    run = conduct["Run"](root, "claude")
+    base = _git(root, "rev-parse", "main")
+    _moved(other)
+    # The tag is on another commit than the tree's HEAD, so it stays.
+    _git(tree, "tag", "-f", "v0.1.0", base)
+    assert run.read_origin("0001-a", tree) is True
+    assert _git(root, "rev-parse", "main") == _git(origin, "rev-parse", "main")
+    assert _git(root, "rev-parse", "v0.1.0^{commit}") == base
+    assert any(
+        line.startswith("run · sync — fast-forwarded main to ") for line in _events(run)
+    )
+    # The tip is no ancestor of the tree's HEAD and the tag is on it: the tag goes.
+    # mutant: leave the tag
+    _git(tree, "tag", "-f", "v0.1.0", "HEAD")
+    _moved(other)
+    assert run.read_origin("0001-a", tree) is True
+    assert _git(root, "tag", "--list", "v0.1.0") == ""
+    assert run.halts == []
+    assert run.offline is False
+
+
+def test_reads_read_origin_unmoved(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    conduct, root, _ = _line(tmp_path, monkeypatch)
+    tree = _release_tree(root)
+    run = conduct["Run"](root, "claude")
+    main = _git(root, "rev-parse", "main")
+    # The tip is an ancestor of the tree's HEAD: its tag stays.
+    # mutant: drop the tag whatever the tip
+    assert run.read_origin("0001-a", tree) is False
+    assert _git(root, "tag", "--list", "v0.1.0") == "v0.1.0"
+    assert _git(root, "rev-parse", "main") == main
+    assert run.offline is False
+
+
+def test_reads_read_origin_unreadable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    conduct, root, origin = _line(tmp_path, monkeypatch)
+    other = _another(tmp_path, origin)
+    tree = _release_tree(root)
+    run = conduct["Run"](root, "claude")
+    main = _git(root, "rev-parse", "main")
+    _moved(other)
+    origin.rename(tmp_path / "origin.away")
+    assert run.read_origin("0001-a", tree) is None
+    assert run.offline is True
+    assert _git(root, "rev-parse", "main") == main
+    assert _git(root, "tag", "--list", "v0.1.0") == "v0.1.0"
+    assert any(line.startswith("run · push — waiting: ") for line in _events(run))
+
+
+def test_reads_read_origin_no_origin(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    conduct = _conduct()
+    root = _primary(tmp_path)
+    run = conduct["Run"](root, "claude")
+    _no_remote(conduct, monkeypatch)
+    assert run.read_origin("0001-a") is False
+    assert run.offline is False
+
+
+def test_reads_one_sends_a_moved_main_to_integrate(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    conduct, root, origin = _line(tmp_path, monkeypatch)
+    other = _another(tmp_path, origin)
+    tree = _release_tree(root)
+    _moved(other)
+    stages = [("release", "clean"), ("integrate", "behind")]
+    _, steps, answer = _driven(conduct, monkeypatch, root, tree, stages, ("integrate",))
+    # mutant: leave the read out of `advance`
+    assert (steps, answer) == ([], "integrate")
+    assert _git(root, "rev-parse", "main") == _git(origin, "rev-parse", "main")
+    # Origin read and unmoved, the release runs on to `pre`.
+    _, steps, answer = _driven(conduct, monkeypatch, root, tree, [("release", "x")], ())
+    assert (steps, answer) == (["pre"], None)
+
+
+def test_reads_two_clears_the_tag_first(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    conduct, root, origin = _line(tmp_path, monkeypatch)
+    other = _another(tmp_path, origin)
+    tree = _release_tree(root)
+    run = conduct["Run"](root, "claude")
+    steps: list[str] = []
+    run.released_by = lambda change, cwd, step, denied: steps.append(step) or "said"
+    # Another line released v0.1.0 first: its tag is made at its commit, ours gone.
+    # mutant: read origin before the tag goes
+    release = _another_release(other)
+    assert run.finish_release("0001-a", tree, []) is None
+    assert _git(root, "rev-parse", "v0.1.0^{commit}") == release
+    assert steps == ["finish"]
+
+
+def test_reads_two_skips_merge_when_origin_moved(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    conduct, root, origin = _line(tmp_path, monkeypatch)
+    other = _another(tmp_path, origin)
+    tree = _release_tree(root)
+    run = conduct["Run"](root, "claude")
+    steps: list[str] = []
+    failing: set[str] = set()
+
+    def released_by(change: str, cwd: Path, step: str, denied: list[str]) -> str | None:
+        steps.append(step)
+        return None if step in failing else "said"
+
+    run.released_by = released_by
+    assert run.finish_release("0001-a", tree, []) is True
+    assert steps == ["finish", "merge"]
+    # A failed finish reads no origin: nothing moves.
+    steps.clear()
+    failing.add("finish")
+    _moved(other)
+    main = _git(root, "rev-parse", "main")
+    assert run.finish_release("0001-a", tree, []) is False
+    assert steps == ["finish"]
+    assert _git(root, "rev-parse", "main") == main
+    # Origin moved since the gate: no merge.
+    steps.clear()
+    failing.clear()
+    # mutant: merge whether or not the read moved main
+    assert run.finish_release("0001-a", tree, []) is None
+    assert steps == ["finish"]
+    # `advance` counts that as a lost race and reads its stage again.
+    stages = [("release", "clean"), ("integrate", "behind")]
+    lost, _, answer = _driven(
+        conduct,
+        monkeypatch,
+        root,
+        tree,
+        stages,
+        ("integrate",),
+        finish=lambda change, cwd, denied: None,
+        said="said",
+    )
+    assert (lost.races, answer) == ({"0001-a": 1}, "integrate")
+    # A failed step is no lost race: the version halts as before.
+    failed, _, answer = _driven(
+        conduct,
+        monkeypatch,
+        root,
+        tree,
+        [("release", "clean")],
+        (),
+        finish=lambda change, cwd, denied: False,
+        said="said",
+    )
+    assert (failed.races, answer) == ({}, None)

@@ -6,7 +6,7 @@ The phases: the reservation, its check, the reads of origin, the recovery, and t
 
 - [x] 1 — Reserve · moderate
 - [x] 2 — Check · moderate
-- [ ] 3 — Reads · moderate
+- [x] 3 — Reads · moderate
 - [ ] 4 — Recover · moderate
 - [ ] 5 — Race · moderate
 
@@ -36,13 +36,13 @@ The phases: the reservation, its check, the reads of origin, the recovery, and t
 
 ## 3 — Reads
 
-- [ ] 3.1 In `skills/mf-ship/scripts/conduct.py` make `_origin_holds` hold by commit: a listed tag line holds only when its sha is this release commit, the default-branch test staying as it is ([D6](design.md#d6)). Add `test_reads_origin_holds_by_commit` to `tests/test_shared_main.py`: another line's tag of the same name does not hold, this commit under a tag holds, this commit on origin's tip holds, an unreadable origin gives None.
+- [x] 3.1 In `skills/mf-ship/scripts/conduct.py` make `_origin_holds` hold by commit: a listed tag line holds only when its sha is this release commit, the default-branch test staying as it is ([D6](design.md#d6)). Add `test_reads_origin_holds_by_commit` to `tests/test_shared_main.py`: another line's tag of the same name does not hold, this commit under a tag holds, this commit on origin's tip holds, an unreadable origin gives None.
   Verify: `uv run pytest -q tests/test_shared_main.py -k test_reads_origin_holds` exits `0`.
-- [ ] 3.2 In the same file factor `_fetch_tip` out of `_fetch_default`, and add `Run.read_origin(change, tree=None)` ([D4](design.md#d4)): it fetches the tip with `_fetch_tip`, then clears the tag `_tag_of(primary, change)` names, when `tree` is given, the tip is no ancestor of its `HEAD` and that tag is on it, and calls `_unpushed` with `first_read=True` and `start=True`, logs the notes as `sync` events, and returns True when local main moved, False when not and None when origin cannot be read, which sets `self.offline`. Add `test_reads_read_origin_moved`, `test_reads_read_origin_unmoved`, `test_reads_read_origin_unreadable` and `test_reads_read_origin_no_origin`.
+- [x] 3.2 In the same file factor `_fetch_tip` out of `_fetch_default`, and add `Run.read_origin(change, tree=None)` ([D4](design.md#d4)): it fetches the tip with `_fetch_tip`, then clears the tag `_tag_of(primary, change)` names, when `tree` is given, the tip is no ancestor of its `HEAD` and that tag is on it, and calls `_unpushed` with `first_read=True` and `start=True`, logs the notes as `sync` events, and returns True when local main moved, False when not and None when origin cannot be read, which sets `self.offline`. Add `test_reads_read_origin_moved`, `test_reads_read_origin_unmoved`, `test_reads_read_origin_unreadable` and `test_reads_read_origin_no_origin`.
   Verify: `uv run pytest -q tests/test_shared_main.py -k test_reads_read_origin` exits `0`.
-- [ ] 3.3 In `Run.advance` call `Run.read_origin` at `stage == "release"`, before `released_by(…, "pre", …)`, and go back to `self.stage` when it returns True ([D4](design.md#d4)). Add `test_reads_one_sends_a_moved_main_to_integrate`, and fix each case of `tests/test_mark_pins.py`, `tests/test_local_pins_run.py` and `tests/test_conduct.py` this turns red.
+- [x] 3.3 In `Run.advance` call `Run.read_origin` at `stage == "release"`, before `released_by(…, "pre", …)`, and go back to `self.stage` when it returns True ([D4](design.md#d4)). Add `test_reads_one_sends_a_moved_main_to_integrate`, and fix each case of `tests/test_mark_pins.py`, `tests/test_local_pins_run.py` and `tests/test_conduct.py` this turns red.
   Verify: `uv run pytest -q tests/test_shared_main.py -k test_reads_one` exits `0`.
-- [ ] 3.4 In `Run.finish_release` run `finish`, then `Run.read_origin(change, tree)`, then `merge` ([D4](design.md#d4)). When that read moved local main, skip `merge` and return None; `Run.advance` reads False as a failed step and None as a lost race, counts it in `Run.races`, and goes back to `self.stage`. Add `test_reads_two_clears_the_tag_first` and `test_reads_two_skips_merge_when_origin_moved`.
+- [x] 3.4 In `Run.finish_release` run `finish`, then `Run.read_origin(change, tree)`, then `merge` ([D4](design.md#d4)). When that read moved local main, skip `merge` and return None; `Run.advance` reads False as a failed step and None as a lost race, counts it in `Run.races`, and goes back to `self.stage`. Add `test_reads_two_clears_the_tag_first` and `test_reads_two_skips_merge_when_origin_moved`.
   Verify: `uv run pytest -q tests/test_shared_main.py -k test_reads_two` exits `0`.
 
 ## 4 — Recover

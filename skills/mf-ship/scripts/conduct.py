@@ -2228,10 +2228,10 @@ def _on_default(primary: Path, merge: str | None) -> bool | None:
 
 
 def _origin_holds(primary: Path, tree: Path, change: str) -> bool | None:
-    """Return whether origin holds a tag the release may take, or `HEAD` on its default.
+    """Return whether origin holds `HEAD` under a tag or on its default branch.
 
     No `origin` holds nothing; one this may not or cannot read is None.
-    Why: 0152-release-script design D3, D9, D10.
+    Why: 0152-release-script design D3, D9, D10; 0179-shared-main design D6.
     """
     if not _has_origin(primary):
         return False
@@ -2252,16 +2252,17 @@ def _origin_holds(primary: Path, tree: Path, change: str) -> bool | None:
     done = _remote(primary, "ls-remote", "--", url, *refs)
     if done.returncode != 0:
         return None
+    head = _git(tree, "rev-parse", "HEAD").strip()
     tip = None
     for line in done.stdout.splitlines():
         sha, _, ref = line.partition("\t")
         if ref == f"refs/heads/{default}":
             tip = sha
-        elif ref.removeprefix("refs/tags/").removesuffix("^{}") in tags:
+        elif sha == head and ref.removeprefix("refs/tags/").removesuffix("^{}") in tags:
             return True
     if tip is None or _outside(primary, "cat-file", "-e", tip).returncode != 0:
         return False
-    return _history_ancestor(primary, _git(tree, "rev-parse", "HEAD").strip(), tip)
+    return _history_ancestor(primary, head, tip)
 
 
 def _history(primary: Path, *args: str) -> str:
@@ -2446,13 +2447,42 @@ def _local_releases(
     return [default, *(named if push_tags else [])] if commits else []
 
 
-def _fetch_default(
+def _origin_tip(primary: Path, url: str, default: str) -> str | None:
+    """Return the sha origin's `default` names, or None when it lists none.
+
+    A read that fails is `Unreachable`. Why: 0179-shared-main design D4.
+    """
+    ref = f"refs/heads/{default}"
+    done = _remote(primary, "ls-remote", "--", url, ref)
+    if done.returncode != 0:
+        raise Unreachable(1, _why(done))
+    for line in done.stdout.splitlines():
+        sha, _, name = line.partition("\t")
+        if name == ref:
+            return sha
+    return None
+
+
+def _drop_own_tag(primary: Path, tree: Path, change: str, tip: str) -> None:
+    """Delete the local tag of `change`'s release when `tip` is no ancestor of `tree`.
+
+    Only a tag on the tree's `HEAD` goes. Why: 0179-shared-main design D4.
+    """
+    tag = _tag_of(primary, change)
+    if tag is None or _ancestor(tree, tip, "HEAD"):
+        return
+    named = _maybe(tree, "rev-parse", "-q", "--verify", f"refs/tags/{tag}^{{commit}}")
+    if named is not None and named.strip() == _git(tree, "rev-parse", "HEAD").strip():
+        _git(primary, "tag", "-d", tag)
+
+
+def _fetch_tip(
     primary: Path, url: str, default: str, base: str, notes: list[str]
 ) -> None:
-    """Fetch `base`, origin's `default` tip, and fast-forward the local `default` to it.
+    """Fetch `base`, origin's `default` tip, and point its tracking ref at it.
 
-    A diverged or ahead branch stays; a failed fetch is `Unreachable`.
-    Why: 0132-cloud-run design D3.
+    No branch moves; a failed fetch is `Unreachable`.
+    Why: 0132-cloud-run design D3; 0179-shared-main design D4.
     """
     local = _git(primary, "rev-parse", f"refs/heads/{default}").strip()
     if _outside(primary, "cat-file", "-e", f"{base}^{{commit}}").returncode != 0:
@@ -2468,6 +2498,18 @@ def _fetch_default(
         notes.append(f"fetched {default} {base[:7]}")
     # Integration's guard reads the tracking ref; an ignored file stops the merge.
     _git(primary, "update-ref", f"refs/remotes/origin/{default}", base)
+
+
+def _fetch_default(
+    primary: Path, url: str, default: str, base: str, notes: list[str]
+) -> None:
+    """Fetch `base`, origin's `default` tip, and fast-forward the local `default` to it.
+
+    A diverged or ahead branch stays; a failed fetch is `Unreachable`.
+    Why: 0132-cloud-run design D3.
+    """
+    _fetch_tip(primary, url, default, base, notes)
+    local = _git(primary, "rev-parse", f"refs/heads/{default}").strip()
     if local != base and _history_ancestor(primary, local, base):
         _git(primary, "merge", "-q", "--ff-only", "--no-overwrite-ignore", base)
         notes.append(f"fast-forwarded {default} to {base[:7]}")
@@ -4612,6 +4654,8 @@ class Run:
         # The versions whose red gate after the last phase got its repair worker.
         # Why: 0144-gate-outside design D4.
         self.repaired: set[str] = set()
+        # Each version's lost races in a row. Why: 0179-shared-main design D5.
+        self.races: dict[str, int] = {}
         self.grants_auto: dict[str, bool] = {}
         self.outs: dict[tuple[str, str], Path] = {}
         self.lines = ShipLines([], [])
@@ -5177,18 +5221,53 @@ class Run:
         )
         return None
 
-    def finish_release(self, change: str, cwd: Path, denied: list[str]) -> bool:
-        """Halt on a key the worker planted, then run `finish` and `merge`.
+    def read_origin(self, change: str, tree: Path | None = None) -> bool | None:
+        """Read origin as a run's start does; return whether local main moved.
 
-        Return whether both ran to exit 0. Why: 0152-release-script design D12.
+        A `tree` that lacks the tip loses its tag first; None: origin cannot be read.
+        Why: 0179-shared-main design D4.
+        """
+        primary = self.primary
+        if (url := _read_url(primary, first_read=True)) is None:
+            return False
+        notes: list[str] = []
+        try:
+            default = _push_default(primary, url)
+            before = _git(primary, "rev-parse", f"refs/heads/{default}")
+            if tip := _origin_tip(primary, url, default):
+                _fetch_tip(primary, url, default, tip, notes)
+                if tree is not None:
+                    _drop_own_tag(primary, tree, change, tip)
+            _unpushed(
+                primary,
+                first_read=True,
+                push_tags=False,
+                start=True,
+                notes=notes,
+                on_bad=self.ledger_bad,
+            )
+        except Unreachable as down:
+            self.waited(str(down))
+            self.offline = True
+            return None
+        for note in notes:
+            self.log.event("run", "sync", note)
+        return _git(primary, "rev-parse", f"refs/heads/{default}") != before
+
+    def finish_release(self, change: str, cwd: Path, denied: list[str]) -> bool | None:
+        """Halt on a planted key, then run `finish`, read origin and run `merge`.
+
+        Return whether both ran to exit 0, or None when the read moved local main.
+        Why: 0152-release-script design D12; 0179-shared-main design D4.
         """
         if changed := _config_changed(self.primary, self.git_state):
             raise changed
         _refuse_config_commands(cwd)
-        return all(
-            self.released_by(change, cwd, step, denied) is not None
-            for step in ("finish", "merge")
-        )
+        if self.released_by(change, cwd, "finish", denied) is None:
+            return False
+        if self.read_origin(change, cwd):
+            return None
+        return self.released_by(change, cwd, "merge", denied) is not None
 
     def commit_guard(self, tree: Path) -> str | None:
         """Return the halt of a git config key a worker planted, else None.
@@ -5824,6 +5903,8 @@ class Run:
                 # Why: 0152-release-script design D12.
                 said = ""
                 if stage == "release":
+                    if self.read_origin(change):
+                        continue
                     said = self.released_by(change, cwd, "pre", []) or ""
                     if not said:
                         return None
@@ -5842,8 +5923,14 @@ class Run:
                     self.trim_notes(change, str(phase), notes)
                 if denied is None:
                     return None
-                if stage == "release" and not self.finish_release(change, cwd, denied):
-                    return None
+                if stage == "release":
+                    finished = self.finish_release(change, cwd, denied)
+                    if finished is None:
+                        with self.guard:
+                            self.races[change] = self.races.get(change, 0) + 1
+                        continue
+                    if not finished:
+                        return None
                 if stage == "release" and not self.push_left(PUSH_RETRIES):
                     return None
                 restamped: list[str] = []
