@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- `tests/test_cut_check.py`, `tests/test_cut_pre.py` and `tests/test_evidence.py` pin the rows of `cut_check.ROWS` and `cut_check.JUDGED`, the entries of `cut_pre.CHECKS`, and each case a mutation run found in the cut check's run, `cut_pre.main` and converge's evidence assembly, so the move to one table a checker is proved against today's output (0177-checks, phase 1).
+
 ## [0.140.0] - 2026-12-08
 
 Gate: local 8m6s · CI not read under mf-ship · 0.139.1: local 11m54s · CI not read under mf-ship

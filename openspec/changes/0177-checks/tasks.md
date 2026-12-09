@@ -4,34 +4,34 @@ Pin today's tables and the cases of a mutation run, move each checker to one tab
 
 ## Progress
 
-- [ ] 1 — Pin the tables and the cases of the mutation run · moderate
+- [x] 1 — Pin the tables and the cases of the mutation run · moderate
 - [ ] 2 — Move each checker to one table · hard
 - [ ] 3 — Hold the prose and the spec to the tables · moderate
 - [ ] 4 — Record the rule · moderate
 
 ## 1 — Pin the tables and the cases of the mutation run
 
-- [ ] 1.1 Add `test_the_rows_are_these_ids` and `test_the_judged_rows_are_these_texts` to `tests/test_cut_check.py`: the ids of `cut_check.ROWS`, and the ids and texts of `cut_check.JUDGED`, each as a literal ([D8](design.md#d8)).
+- [x] 1.1 Add `test_the_rows_are_these_ids` and `test_the_judged_rows_are_these_texts` to `tests/test_cut_check.py`: the ids of `cut_check.ROWS`, and the ids and texts of `cut_check.JUDGED`, each as a literal ([D8](design.md#d8)).
   Verify: `uv run pytest tests/test_cut_check.py -k "test_the_rows_are_these_ids or test_the_judged_rows_are_these_texts" -q` exits `0`.
-- [ ] 1.2 Add `test_the_checks_are_these_names_and_flags` to `tests/test_cut_pre.py`: `(name, unattended_too)` of each entry of `cut_pre.CHECKS`, `agents` to `id`, as a literal list ([D8](design.md#d8)).
+- [x] 1.2 Add `test_the_checks_are_these_names_and_flags` to `tests/test_cut_pre.py`: `(name, unattended_too)` of each entry of `cut_pre.CHECKS`, `agents` to `id`, as a literal list ([D8](design.md#d8)).
   Verify: `uv run pytest tests/test_cut_pre.py -k test_the_checks_are_these_names_and_flags -q` exits `0`.
-- [ ] 1.3 Add `test_a_v3_failure_is_the_whole_output` to `tests/test_cut_check.py`: a `Verify:` that greps a file its own phase adds halts `V3`, and the output is that halt line with its reason, then the closing halt line, with no detail line, no match line and no judge line (pin T1 of [the pins](design.md#the-pins)).
+- [x] 1.3 Add `test_a_v3_failure_is_the_whole_output` to `tests/test_cut_check.py`: a `Verify:` that greps a file its own phase adds halts `V3`, and the output is that halt line with its reason, then the closing halt line, with no detail line, no match line and no judge line (pin T1 of [the pins](design.md#the-pins)).
   Verify: `uv run pytest tests/test_cut_check.py -k test_a_v3_failure_is_the_whole_output -q` exits `0`.
-- [ ] 1.4 Add `test_failures_print_in_the_order_of_the_rows` to `tests/test_cut_check.py`: a change that fails `I2`, `I3` (a fake `openspec` that exits 1) and `A1` prints their halt lines in that order, though `I3` runs first (pin T3 of [the pins](design.md#the-pins)).
+- [x] 1.4 Add `test_failures_print_in_the_order_of_the_rows` to `tests/test_cut_check.py`: a change that fails `I2`, `I3` (a fake `openspec` that exits 1) and `A1` prints their halt lines in that order, though `I3` runs first (pin T3 of [the pins](design.md#the-pins)).
   Verify: `uv run pytest tests/test_cut_check.py -k test_failures_print_in_the_order_of_the_rows -q` exits `0`.
-- [ ] 1.5 Add `test_a_halt_line_comes_before_its_stripped_detail_lines` to `tests/test_cut_check.py`: a fake `openspec` that prints `  boom  ` and fails gives the `I3` halt line, then `  boom` right after it (pin T5 of [the pins](design.md#the-pins)).
+- [x] 1.5 Add `test_a_halt_line_comes_before_its_stripped_detail_lines` to `tests/test_cut_check.py`: a fake `openspec` that prints `  boom  ` and fails gives the `I3` halt line, then `  boom` right after it (pin T5 of [the pins](design.md#the-pins)).
   Verify: `uv run pytest tests/test_cut_check.py -k test_a_halt_line_comes_before_its_stripped_detail_lines -q` exits `0`.
-- [ ] 1.6 Add `test_matches_print_before_judge_lines_and_p12_before_p13` to `tests/test_cut_check.py`: a change with a search match, a counted line and a paragraph past the sentence limit prints the match, each judge text, the `P12` candidate, then the `P13` candidate (pin T6 of [the pins](design.md#the-pins)).
+- [x] 1.6 Add `test_matches_print_before_judge_lines_and_p12_before_p13` to `tests/test_cut_check.py`: a change with a search match, a counted line and a paragraph past the sentence limit prints the match, each judge text, the `P12` candidate, then the `P13` candidate (pin T6 of [the pins](design.md#the-pins)).
   Verify: `uv run pytest tests/test_cut_check.py -k test_matches_print_before_judge_lines_and_p12_before_p13 -q` exits `0`.
-- [ ] 1.7 Add `test_the_ready_line_counts_rows_and_judged_ids` to `tests/test_cut_check.py`: a clean change ends on `cut_check: ready — 31 rows met, 10 to judge` (pin T7 of [the pins](design.md#the-pins)).
+- [x] 1.7 Add `test_the_ready_line_counts_rows_and_judged_ids` to `tests/test_cut_check.py`: a clean change ends on `cut_check: ready — 31 rows met, 10 to judge` (pin T7 of [the pins](design.md#the-pins)).
   Verify: `uv run pytest tests/test_cut_check.py -k test_the_ready_line_counts_rows_and_judged_ids -q` exits `0`.
-- [ ] 1.8 Add `test_an_error_that_is_no_stop_propagates_from_cut_check` and `test_a_change_id_with_trailing_text_is_refused_by_cut_check` to `tests/test_cut_check.py`: a row function set to raise `RuntimeError` reaches the caller of `main`, and `main` given the id with `!` after it prints `cannot check` and returns `2` (pins T2 and T4 of [the pins](design.md#the-pins)).
+- [x] 1.8 Add `test_an_error_that_is_no_stop_propagates_from_cut_check` and `test_a_change_id_with_trailing_text_is_refused_by_cut_check` to `tests/test_cut_check.py`: a row function set to raise `RuntimeError` reaches the caller of `main`, and `main` given the id with `!` after it prints `cannot check` and returns `2` (pins T2 and T4 of [the pins](design.md#the-pins)).
   Verify: `uv run pytest tests/test_cut_check.py -k "test_an_error_that_is_no_stop_propagates_from_cut_check or test_a_change_id_with_trailing_text_is_refused_by_cut_check" -q` exits `0`.
-- [ ] 1.9 Add `test_an_error_that_is_no_stop_propagates_from_cut_pre` and `test_a_change_id_with_trailing_text_is_refused_by_cut_pre` to `tests/test_cut_pre.py`: `default_branch` set to raise `RuntimeError` reaches the caller of `main`, and `main` given the id with `!` after it prints `cannot check` and returns `2` (pins T2 and T4 of [the pins](design.md#the-pins)).
+- [x] 1.9 Add `test_an_error_that_is_no_stop_propagates_from_cut_pre` and `test_a_change_id_with_trailing_text_is_refused_by_cut_pre` to `tests/test_cut_pre.py`: `default_branch` set to raise `RuntimeError` reaches the caller of `main`, and `main` given the id with `!` after it prints `cannot check` and returns `2` (pins T2 and T4 of [the pins](design.md#the-pins)).
   Verify: `uv run pytest tests/test_cut_pre.py -k "test_an_error_that_is_no_stop_propagates_from_cut_pre or test_a_change_id_with_trailing_text_is_refused_by_cut_pre" -q` exits `0`.
-- [ ] 1.10 Add `test_the_plan_checks_lines_are_right_stripped_in_the_evidence` to `tests/test_evidence.py`: `_evidence` over a plan-check output with trailing blanks and an empty line writes a Plan check section with no trailing blank and no empty line (pin T8 of [the pins](design.md#the-pins)).
+- [x] 1.10 Add `test_the_plan_checks_lines_are_right_stripped_in_the_evidence` to `tests/test_evidence.py`: `_evidence` over a plan-check output with trailing blanks and an empty line writes a Plan check section with no trailing blank and no empty line (pin T8 of [the pins](design.md#the-pins)).
   Verify: `uv run pytest tests/test_evidence.py -k test_the_plan_checks_lines_are_right_stripped_in_the_evidence -q` exits `0`.
-- [ ] 1.11 Add `test_a_stale_claim_mention_inside_the_patch_is_left_out` to `tests/test_evidence.py`: `_evidence` over a patch that touches `docs/guide.md`, with `git grep` printing one line in that file and one in `src/a.py`, writes the `src/a.py` line alone under Stale-claim candidates (pin T9 of [the pins](design.md#the-pins)).
+- [x] 1.11 Add `test_a_stale_claim_mention_inside_the_patch_is_left_out` to `tests/test_evidence.py`: `_evidence` over a patch that touches `docs/guide.md`, with `git grep` printing one line in that file and one in `src/a.py`, writes the `src/a.py` line alone under Stale-claim candidates (pin T9 of [the pins](design.md#the-pins)).
   Verify: `uv run pytest tests/test_evidence.py -k test_a_stale_claim_mention_inside_the_patch_is_left_out -q` exits `0`.
 
 ## 2 — Move each checker to one table

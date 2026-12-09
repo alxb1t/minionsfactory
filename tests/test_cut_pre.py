@@ -505,6 +505,41 @@ def test_what_cannot_be_checked_exits_2(
     assert lines == ["cut_pre: cannot check — git rev-parse did not run"]
 
 
+def test_the_checks_are_these_names_and_flags() -> None:
+    assert [(name, flag) for name, _, flag in cut_pre.CHECKS] == [
+        ("agents", True),
+        ("tree", True),
+        ("openspec", True),
+        ("gate", True),
+        ("reserved", True),
+        ("id", False),
+    ]
+
+
+def test_an_error_that_is_no_stop_propagates_from_cut_pre(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def boom() -> str:
+        raise RuntimeError("boom")
+
+    root = _repo(tmp_path)
+    _tools(tmp_path, monkeypatch)
+    monkeypatch.setattr(cut_pre, "default_branch", boom)
+    with pytest.raises(RuntimeError, match="boom"):
+        _run(root, monkeypatch, capsys, _ID)
+
+
+def test_a_change_id_with_trailing_text_is_refused_by_cut_pre(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert cut_pre.main([f"{_ID}!"]) == 2
+    assert capsys.readouterr().out == (
+        f"cut_pre: cannot check — `{_ID}!` is not <digits>-<slug>\n"
+    )
+
+
 def test_the_script_runs_as_a_program(tmp_path: Path) -> None:
     done = subprocess.run(
         [sys.executable, str(_SCRIPT), "bad_id"],

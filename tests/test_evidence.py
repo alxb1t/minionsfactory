@@ -374,3 +374,34 @@ def test_report_read_converge_reads_the_new_name_first_then_the_old(
 
     text = (host.folder() / "evidence.md").read_text()
     assert f"added · tests/test_x.py:10 · test_x · {said}\n" in text
+
+
+def test_the_plan_checks_lines_are_right_stripped_in_the_evidence(
+    host: Host,  # noqa: F811
+) -> None:
+    converge = _converge()
+    host.printed["plan_check.py"] = "plan: a  \n\nplan: b\t\n   \n"
+    context = converge["Context"](host, _CHANGE, host.tree, {}, 1e12)
+    converge["open_run"](context)
+
+    converge["_evidence"](context, "base", "head", "")
+
+    text = (host.folder() / "evidence.md").read_text()
+    assert "## Plan check\nplan: a\nplan: b\n\n## Stale-claim candidates\n" in text
+
+
+def test_a_stale_claim_mention_inside_the_patch_is_left_out(
+    host: Host,  # noqa: F811
+) -> None:
+    converge = _converge()
+    host.printed["plan_check.py"] = "plan: clean\n"
+    host.printed["git"] = "docs/guide.md:3:call old_name\nsrc/a.py:7:old_name()\n"
+    context = converge["Context"](host, _CHANGE, host.tree, {}, 1e12)
+    converge["open_run"](context)
+    diff = _patch("skills/x/a.py", "-def old_name():")
+    diff += _patch("docs/guide.md", "-call old_name")
+
+    converge["_evidence"](context, "base", "head", diff)
+
+    text = (host.folder() / "evidence.md").read_text()
+    assert "## Stale-claim candidates\nold_name · src/a.py:7: old_name()\n\n" in text
