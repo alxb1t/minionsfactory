@@ -99,11 +99,6 @@ HALT_SITES: frozenset[tuple[str, str]] = frozenset(
     {
         *(("conduct.py", word) for word in HALT_WORDS),
         *(("converge.py", word) for word in HALT_WORDS[:4]),
-        ("gate_check.py", "verify: halt"),
-        ("verify_check.py", "verify: halt"),
-        ("release.py", "release: drop — "),
-        ("release.py", "release: resume — "),
-        ("cut_check.py", "cut_check: halt — "),
         ("viewer.py", "usage limit"),
     }
 )

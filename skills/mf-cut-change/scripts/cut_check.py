@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import mflib.halts
 import mflib.layout
 import mflib.line
 
@@ -1411,13 +1412,13 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     out: list[str] = []
     for failure in failures:
-        out.append(f"cut_check: halt — {failure.row} — {failure.why}")
+        out.append(mflib.halts.cut_halt(f"{failure.row} — {failure.why}"))
         out += [f"  {line.strip()}" for line in failure.detail]
     out += [f"cut_check: match — {line}" for line in matches]
     out += [f"cut_check: judge — {line}" for line in judge]
     failed = {failure.row for failure in failures}
     if failed:
-        out.append(f"cut_check: halt — {len(failed)} rows failed")
+        out.append(mflib.halts.cut_halt(f"{len(failed)} rows failed"))
     else:
         judged = len(_of_kind("judged"))
         met = len(ROWS) - judged

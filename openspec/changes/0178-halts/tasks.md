@@ -6,7 +6,7 @@ Pin the halts, build the home and its kind, move each producer and consumer, rec
 
 - [x] 1 — Pins · moderate
 - [x] 2 — The home · moderate
-- [ ] 3 — The producers · hard
+- [x] 3 — The producers · hard
 - [ ] 4 — The consumers · hard
 - [ ] 5 — The record · moderate
 
@@ -57,25 +57,25 @@ Each pin passes on today's code and spells the halt as a literal, per [D5](desig
 
 Each task moves one script's producers to the home. A pair of `HALT_SITES` goes with the task that leaves its file no string of the words: the scripts with no consumer here drop theirs in this phase, the converge script and the conductor in phase 4.
 
-- [ ] 3.1 In `skills/mf-converge/scripts/converge.py` replace the f-strings `f"cap reached` of `cap` and `fix` with `halts.cap_blockers` and `halts.cap_fix`.
+- [x] 3.1 In `skills/mf-converge/scripts/converge.py` replace the f-strings `f"cap reached` of `cap` and `fix` with `halts.cap_blockers` and `halts.cap_fix`.
   Verify: `git grep -c -F 'f"cap reached' -- skills/mf-converge/scripts/converge.py` prints nothing.
-- [ ] 3.2 In `converge.py` replace the f-strings `f"amend needed` of `fix`, `planned` and `amends` with `halts.amend_needed`, and `f"verify: halt` of `gated` with `halts.verify_halt`.
+- [x] 3.2 In `converge.py` replace the f-strings `f"amend needed` of `fix`, `planned` and `amends` with `halts.amend_needed`, and `f"verify: halt` of `gated` with `halts.verify_halt`.
   Verify: `git grep -c -F -e 'f"amend needed' -e 'f"verify: halt' -- skills/mf-converge/scripts/converge.py` prints nothing.
-- [ ] 3.3 In `skills/mf-converge/scripts/gate_check.py` build the stop text of `check_verify`, which opens `verify: halt`, with `halts.verify_halt` and add `import mflib.halts`.
+- [x] 3.3 In `skills/mf-converge/scripts/gate_check.py` build the stop text of `check_verify`, which opens `verify: halt`, with `halts.verify_halt` and add `import mflib.halts`.
   Drop its pair from `HALT_SITES` in `tests/test_structure.py` and add `halts.py` to its row of `docs/modules.md`.
   Verify: `git grep -c -F 'verify: halt' -- skills/mf-converge/scripts/gate_check.py` prints nothing.
-- [ ] 3.4 In `skills/mf-cut-change/scripts/verify_check.py` add the seed line of its folder and `import mflib.halts` after it, and print the line of `main`, which opens `verify: halt`, with `halts.verify_halt`.
+- [x] 3.4 In `skills/mf-cut-change/scripts/verify_check.py` add the seed line of its folder and `import mflib.halts` after it, and print the line of `main`, which opens `verify: halt`, with `halts.verify_halt`.
   Drop its pair from `HALT_SITES` in `tests/test_structure.py` and add `halts.py` to its row of `docs/modules.md`.
   Verify: `git grep -c -F 'verify: halt' -- skills/mf-cut-change/scripts/verify_check.py` prints nothing.
-- [ ] 3.5 In `skills/mf-release/scripts/release.py` write the lines of `_again`, `release: resume` and `release: drop`, with `halts.resume` and `halts.drop`, and add `import mflib.halts`.
+- [x] 3.5 In `skills/mf-release/scripts/release.py` write the lines of `_again`, `release: resume` and `release: drop`, with `halts.resume` and `halts.drop`, and add `import mflib.halts`.
   Drop its pairs from `HALT_SITES` in `tests/test_structure.py` and add `halts.py` to its row of `docs/modules.md`.
   Verify: `git grep -c -F -e 'release: resume' -e 'release: drop' -- skills/mf-release/scripts/release.py` prints nothing.
-- [ ] 3.6 In `skills/mf-cut-change/scripts/cut_check.py` print the lines of `main` that open `cut_check: halt` with `halts.cut_halt`, and add `import mflib.halts`.
+- [x] 3.6 In `skills/mf-cut-change/scripts/cut_check.py` print the lines of `main` that open `cut_check: halt` with `halts.cut_halt`, and add `import mflib.halts`.
   Drop its pair from `HALT_SITES` in `tests/test_structure.py` and add `halts.py` to its row of `docs/modules.md`.
   Verify: `git grep -c -F 'cut_check: halt' -- skills/mf-cut-change/scripts/cut_check.py` prints nothing.
-- [ ] 3.7 In `conduct.py` write the limit texts ` · stopped by a usage limit` and `codex usage limit — the fixer` with `halts.stopped` and `halts.fixer_limited`, in `usage_limit` and in `Run.fix`, and the cause `"a usage limit"` of the shadow stop in `Run.checker` as `halts.LIMITED`. Reword the docstring of `usage_limit` that quotes the text.
+- [x] 3.7 In `conduct.py` write the limit texts ` · stopped by a usage limit` and `codex usage limit — the fixer` with `halts.stopped` and `halts.fixer_limited`, in `usage_limit` and in `Run.fix`, and the cause `"a usage limit"` of the shadow stop in `Run.checker` as `halts.LIMITED`. Reword the docstring of `usage_limit` that quotes the text.
   Verify: `git grep -c -F -e ' · stopped by a usage limit' -e 'codex usage limit — the fixer' -e '"a usage limit"' -- skills/mf-ship/scripts/conduct.py` prints nothing.
-- [ ] 3.8 In `conduct.py` write the halts `f"re-plan: ` of `Run.advance` and `Run.ship` with `halts.replan`, the reason `f"semantic conflict` of `stage_of` with `halts.conflict`, and the reason `semantic conflict, see` of `_check_integrate` with `halts.conflict_held`.
+- [x] 3.8 In `conduct.py` write the halts `f"re-plan: ` of `Run.advance` and `Run.ship` with `halts.replan`, the reason `f"semantic conflict` of `stage_of` with `halts.conflict`, and the reason `semantic conflict, see` of `_check_integrate` with `halts.conflict_held`.
   Verify: `git grep -c -F -e 'f"re-plan: ' -e 'f"semantic conflict' -e 'semantic conflict, see' -- skills/mf-ship/scripts/conduct.py` prints nothing.
 
 ## 4 — The consumers

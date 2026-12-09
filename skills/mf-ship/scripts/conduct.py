@@ -1643,7 +1643,7 @@ def stage_of(
         if headless:
             return "integrating", f"red gate: {note}.red"
         if _standing(primary, change, mflib.marks.INTEGRATE_MD):
-            return "integrating", f"semantic conflict: {note}.md"
+            return "integrating", mflib.halts.conflict(note)
         if _conflicts(tree):
             return "integrate", "interrupted: a merge is open with no note"
         return (
@@ -1785,7 +1785,7 @@ def _check_integrate(primary: Path, version: Version, tree: Path) -> str | None:
         if headless:
             return f"integrate halted — red gate, see {note}.red"
         if _standing(primary, change, mflib.marks.INTEGRATE_MD):
-            return f"integrate halted — semantic conflict, see {note}.md"
+            return mflib.halts.conflict_held(note)
         return "a merge is still open"
     if red is not None or headless:
         return f"integrate halted — red gate, see {note}.red"
@@ -4027,7 +4027,7 @@ def _codex_limit(event: dict[str, object]) -> str | None:
 
 
 def usage_limit(log: Path) -> str:
-    """Return ` · stopped by a usage limit · resets <time>`, or "" for any other exit.
+    """Return the stop text of a usage limit and its reset, or "" for any other exit.
 
     e.g. a `result` event with `api_error_status: 429`, its text naming `resets 5:50pm`;
     a Codex `turn.failed` whose message says `Try again at 5:50 PM.` → `resets 5:50 PM`
@@ -4043,7 +4043,7 @@ def usage_limit(log: Path) -> str:
             if isinstance(event, dict) and (message := _codex_limit(event)):
                 resets = re.search(r"try again (?:at|in) ([^.]+)", message, re.I)
                 named = f" · resets {resets[1].strip()}" if resets else ""
-                return f" · stopped by a usage limit{named}"
+                return mflib.halts.stopped(mflib.halts.LIMITED, named)
             if (
                 isinstance(event, dict)
                 and event.get("type") == "result"
@@ -4052,7 +4052,7 @@ def usage_limit(log: Path) -> str:
             ):
                 resets = re.search(r"resets (.+)", str(event.get("result")))
                 named = f" · resets {resets[1]}" if resets else ""
-                return f" · stopped by a usage limit{named}"
+                return mflib.halts.stopped(mflib.halts.LIMITED, named)
     return ""
 
 
@@ -4924,9 +4924,9 @@ class Run:
             ):
                 failed = (codex_runs == 2 and not limited) or change in self.codex_off
                 if shadow and not _executor_missing("codex"):
-                    cause = "a codex failure" if failed else "a usage limit"
+                    cause = "a codex failure" if failed else mflib.halts.LIMITED
                     return Checked(
-                        1, False, models, f" · stopped by {cause}", False, None
+                        1, False, models, mflib.halts.stopped(cause), False, None
                     )
                 models = given(_shadow(converge, models))
                 fallback = CODEX_FAILED if failed else True
@@ -4968,7 +4968,7 @@ class Run:
             if reset is None and (held := _headroom(time.time())):
                 reset, window = held[0], f" · the {held[1]} window"
             when = "unknown" if reset is None else _until(reset)
-            text = f"codex usage limit — the fixer · resets {when}{window}"
+            text = mflib.halts.fixer_limited(when, window)
             return Checked(1, False, models, text, False, None)
 
         if not self.codex_ready(change, deadline):
@@ -5696,7 +5696,7 @@ class Run:
                     tried = self.supervised(change, stage, tree) if rescued else ""
                     self.halt(version.change, f"{stage} — {why}{spent}{tried}")
                     if refused:
-                        self.halt(version.change, f"re-plan: {refused}")
+                        self.halt(version.change, mflib.halts.replan(refused))
                     if rescued:
                         station = "converge" if stage == "converge-halted" else stage
                         amends = _rescue_amends(minions, change, station, decide)
@@ -5867,7 +5867,7 @@ class Run:
                     cap = held if stage == "converge" else stage
                     auto, refused = self.auto_grant(version, cap, reason or "")
                     if refused:
-                        self.halt(version.change, f"re-plan: {refused}")
+                        self.halt(version.change, mflib.halts.replan(refused))
                     if (
                         auto
                         or self.rescue(version, held, amends)
@@ -7320,7 +7320,7 @@ class Run:
                 else:
                     self.halt(change, f"{stage} — {why}")
                     if refused := takes[change][1]:
-                        self.halt(change, f"re-plan: {refused}")
+                        self.halt(change, mflib.halts.replan(refused))
         else:
             cutters = (str(cuts[change]["executor"]) for change in takeable)
             for executor in self.executors(*cutters):
