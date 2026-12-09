@@ -299,22 +299,103 @@ def done_text(head: str, simplify: str) -> str:
     return f"head: {head}\nsimplify: {simplify}\n"
 
 
+def _one_line(text: str) -> str:
+    r"""Return the text's words on one line.
+
+    e.g. "red\n  x" → "red x"
+    """
+    return " ".join(text.split())
+
+
 def halt_text(sub_task: str, stop: str, evidence: str, head: str) -> str:
     r"""Return `build.halt`'s text, the evidence on one line.
 
     e.g. evidence "red\n  x" → the line "evidence: red x"
     """
-    said = " ".join(evidence.split())[:EVIDENCE_WIDTH]
+    said = _one_line(evidence)[:EVIDENCE_WIDTH]
     return f"sub-task: {sub_task}\nstop: {stop}\nevidence: {said}\nhead: {head}\n"
+
+
+def red_text(day: str, head: str) -> str:
+    r"""Return `integrate.red`'s text: `gate red`, the day and the head.
+
+    e.g. ("2026-12-09", "abc") → "gate red\n2026-12-09\nhead: abc\n"
+    """
+    return f"gate red\n{day}\nhead: {head}\n"
+
+
+def settled_text(lines: Iterable[str]) -> str:
+    r"""Return `integrate.settled`'s text: each line of a note heading on one line.
+
+    e.g. ["sdd: First: keeps both"] → "sdd: First: keeps both\n"
+    """
+    return "".join(f"{_one_line(line)}\n" for line in lines)
+
+
+def held_text(reason: str) -> str:
+    r"""Return `release.held`'s text: the reason on one line.
+
+    e.g. "not  yet" → "not yet\n"
+    """
+    return f"{_one_line(reason)}\n"
+
+
+def flag_text(prose: str) -> str:
+    r"""Return `release.flag`'s text: the prose to hand-edit, on one line.
+
+    e.g. "fix\nthe README" → "fix the README\n"
+    """
+    return f"{_one_line(prose)}\n"
+
+
+def cut_doubt_text(change: str, doubt: str, at: str) -> str:
+    r"""Return `cut.halt`'s text for one doubt and the place it is at.
+
+    e.g. ("0001-a", "which file", "design.md:3") →
+    "0001-a waits on one doubt: which file · design.md:3\n"
+    """
+    return f"{change} waits on one doubt: {_one_line(doubt)} · {_one_line(at)}\n"
+
+
+def cut_failed_text(change: str, check: str) -> str:
+    r"""Return `cut.halt`'s text for a check the cut failed.
+
+    e.g. ("0001-a", "openspec validate") → "0001-a failed: openspec validate\n"
+    """
+    return f"{change} failed: {_one_line(check)}\n"
+
+
+def rescue_text(
+    change: str, halt: str, sub_task: str, cause: str, proposal: str
+) -> str:
+    r"""Return `rescue.md`'s text: its heading and the keys of the diagnosis.
+
+    e.g. ("0001-a", "h", "none", "c", "p") → the lines "halt: h" … "proposal: p"
+    """
+    return (
+        f"# {change} — rescue diagnosis\n\nhalt: {_one_line(halt)}\n"
+        f"sub-task: {_one_line(sub_task)}\ncause: {_one_line(cause)}\n"
+        f"proposal: {_one_line(proposal)}\n"
+    )
+
+
+def release_pre_text(tag: str, version: str, seconds: int, head: str) -> str:
+    r"""Return `release.pre`'s text: the tag, version, gate seconds and head.
+
+    e.g. ("v1.2.0", "v1.2", 9, "abc") → the lines "tag: v1.2.0" … "head: abc"
+    """
+    return f"tag: {tag}\nversion: {version}\ngate: {seconds}\nhead: {head}\n"
 
 
 def diagnosis_text(change: str, halt: str) -> str:
     """Return `rescue.md`'s text: the run's diagnosis of a verify halt."""
-    return (
-        f"# {change} — rescue diagnosis\n\nhalt: {halt}\nsub-task: none\n"
-        "cause: a Verify: changed since the cut\n"
-        f"proposal: commit {amend(change)}, then"
-        f" conduct.py rejoin {change}, or /mf-ship with no run live\n"
+    return rescue_text(
+        change,
+        halt,
+        "none",
+        "a Verify: changed since the cut",
+        f"commit {amend(change)}, then conduct.py rejoin {change},"
+        " or /mf-ship with no run live",
     )
 
 

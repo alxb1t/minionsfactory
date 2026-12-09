@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 - `tests/test_marks.py` and `tests/test_mark_pins.py` pin today's bytes of each mark an agent writes at its reader, with the cases W1–W8 of the mutation run, so the builders can move them without a change a reader would miss (0180-mark-writer, phase 1).
+- `skills/mflib/marks.py` builds each mark an agent writes (`red_text`, `settled_text`, `held_text`, `flag_text`, `cut_doubt_text`, `cut_failed_text`, `rescue_text`) and `release.pre` (`release_pre_text`); `release.py` writes `release.pre` through its builder and tests `release.flag` through `marks.present`, the bytes and the reads unchanged (0180-mark-writer, phase 2).
 
 ## [0.144.0] - 2026-12-09
 

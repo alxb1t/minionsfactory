@@ -5,7 +5,7 @@ Pin today's bytes, build them, write them through one command, point the prose a
 ## Progress
 
 - [x] 1 — Pins · moderate
-- [ ] 2 — Builders · moderate
+- [x] 2 — Builders · moderate
 - [ ] 3 — The command · hard
 - [ ] 4 — The prose · moderate
 - [ ] 5 — The record · moderate
@@ -27,13 +27,13 @@ Pin today's bytes, build them, write them through one command, point the prose a
 
 ## 2 — Builders
 
-- [ ] 2.1 In `skills/mflib/marks.py` add `_one_line` and the builders `red_text`, `settled_text`, `held_text`, `flag_text`, `cut_doubt_text`, `cut_failed_text`, `rescue_text` and `release_pre_text` as [D3](design.md#d3) tables them, each typed and documented with an `e.g.` line; `halt_text` calls `_one_line` and `diagnosis_text` calls `rescue_text` with `sub-task: none`.
+- [x] 2.1 In `skills/mflib/marks.py` add `_one_line` and the builders `red_text`, `settled_text`, `held_text`, `flag_text`, `cut_doubt_text`, `cut_failed_text`, `rescue_text` and `release_pre_text` as [D3](design.md#d3) tables them, each typed and documented with an `e.g.` line; `halt_text` calls `_one_line` and `diagnosis_text` calls `rescue_text` with `sub-task: none`.
   Verify: `git grep -q -F 'release_pre_text' -- skills/mflib/marks.py` exits `0`.
-- [ ] 2.2 Add to `tests/test_marks.py`, beside `test_text_writers_give_each_mark_its_form`, `test_the_agent_mark_builders_give_each_mark_its_literal`: each new builder's bytes at `0001-todo`, and `diagnosis_text` unchanged.
+- [x] 2.2 Add to `tests/test_marks.py`, beside `test_text_writers_give_each_mark_its_form`, `test_the_agent_mark_builders_give_each_mark_its_literal`: each new builder's bytes at `0001-todo`, and `diagnosis_text` unchanged.
   Verify: `uv run pytest tests/test_marks.py -k "agent_mark_builders" -q` exits `0`.
-- [ ] 2.3 In `skills/mf-release/scripts/release.py` write `release.pre` through `mflib.marks.release_pre_text` in `pre`, per [D7](design.md#d7); the f-string `{tag}\nversion` of its write leaves the file; the halts that start `tag: {tag}` stay.
+- [x] 2.3 In `skills/mf-release/scripts/release.py` write `release.pre` through `mflib.marks.release_pre_text` in `pre`, per [D7](design.md#d7); the f-string `{tag}\nversion` of its write leaves the file; the halts that start `tag: {tag}` stay.
   Verify: `git grep -c -F '{tag}\nversion' -- skills/mf-release/scripts/release.py` prints nothing.
-- [ ] 2.4 In `skills/mf-release/scripts/release.py` test `release.flag` through `mflib.marks.present` in `finish` and in `merge`, keeping `flag` for the halt's message; the call `os.path.lexists(flag)` leaves both.
+- [x] 2.4 In `skills/mf-release/scripts/release.py` test `release.flag` through `mflib.marks.present` in `finish` and in `merge`, keeping `flag` for the halt's message; the call `os.path.lexists(flag)` leaves both.
   Verify: `git grep -c -F 'os.path.lexists(flag)' -- skills/mf-release/scripts/release.py` prints nothing.
 
 ## 3 — The command

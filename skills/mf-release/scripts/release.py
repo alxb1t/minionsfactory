@@ -648,7 +648,7 @@ def pre(cwd: Path, change: str, run: bool, given: str | None = None) -> str:
     _planned(git, change, default)
     _shipped(git, change, keys, default)
     version = tag.removesuffix(".0")
-    mark = f"tag: {tag}\nversion: {version}\ngate: {seconds}\nhead: {head}\n"
+    mark = mflib.marks.release_pre_text(tag, version, seconds, head)
     try:
         mflib.marks.write(primary, change, mflib.marks.RELEASE_PRE, mark)
     except mflib.marks.Unwritten as error:
@@ -1117,7 +1117,7 @@ def finish(cwd: Path, change: str, run: bool, given: str | None = None) -> str:
         _cut(git, primary, change, keys, origin)
     tag = keys["tag"]
     flag = mflib.layout.change_dir(primary, change) / mflib.marks.RELEASE_FLAG
-    if os.path.lexists(flag):
+    if mflib.marks.present(primary, change, mflib.marks.RELEASE_FLAG):
         raise halt(
             f"{flag.relative_to(primary)} stands — read the prose it names, then merge"
         )
@@ -1172,7 +1172,7 @@ def merge(cwd: Path, change: str, run: bool, _given: str | None = None) -> str:
         raise halt(f"merge: {tag} is not on HEAD — run release.py finish {change}")
     _ok(f"tag · {tag} is on HEAD")
     flag = mflib.layout.change_dir(primary, change) / mflib.marks.RELEASE_FLAG
-    if os.path.lexists(flag):
+    if mflib.marks.present(primary, change, mflib.marks.RELEASE_FLAG):
         raise halt(
             f"{flag.relative_to(primary)} stands — read the prose it names, then merge"
         )

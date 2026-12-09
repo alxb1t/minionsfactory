@@ -424,6 +424,38 @@ def test_text_writers_give_each_mark_its_form() -> None:
     assert marks.plan_check_body("abc", "ok\n") == "base: abc\nok\n"
 
 
+def test_the_agent_mark_builders_give_each_mark_its_literal() -> None:
+    assert marks.red_text("2026-12-09", "abc1234") == (
+        "gate red\n2026-12-09\nhead: abc1234\n"
+    )
+    assert marks.settled_text(
+        ["sdd: First: keeps  both", "sdd: Second: keeps ours"]
+    ) == ("sdd: First: keeps both\nsdd: Second: keeps ours\n")
+    assert marks.held_text("not\n  yet") == "not yet\n"
+    assert marks.flag_text("fix\n the README") == "fix the README\n"
+    assert marks.cut_doubt_text(_CHANGE, "which\nfile", "design.md:12") == (
+        f"{_CHANGE} waits on one doubt: which file · design.md:12\n"
+    )
+    assert marks.cut_failed_text(_CHANGE, "openspec  validate") == (
+        f"{_CHANGE} failed: openspec validate\n"
+    )
+    assert marks.rescue_text(_CHANGE, "a halt", "1.2", "the\ncause", "amend it") == (
+        f"# {_CHANGE} — rescue diagnosis\n\nhalt: a halt\nsub-task: 1.2\n"
+        "cause: the cause\nproposal: amend it\n"
+    )
+    assert marks.release_pre_text("v1.2.0", "v1.2", 9, "abc1234") == (
+        "tag: v1.2.0\nversion: v1.2\ngate: 9\nhead: abc1234\n"
+    )
+    assert marks.diagnosis_text(_CHANGE, "verify: halt") == marks.rescue_text(
+        _CHANGE,
+        "verify: halt",
+        "none",
+        "a Verify: changed since the cut",
+        f"commit docs({_CHANGE}): amend the change directory, then"
+        f" conduct.py rejoin {_CHANGE}, or /mf-ship with no run live",
+    )
+
+
 def test_note_text_names_the_designs_or_the_missing_trailer() -> None:
     proposed = (
         "- **Proposed:** rewrite the delta's requirement over the default"
