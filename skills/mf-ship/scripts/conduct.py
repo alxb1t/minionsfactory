@@ -69,6 +69,10 @@ PYPI_INDEX = "https://pypi.org/simple"
 PREFETCH_SECONDS = 600
 RETRIES = (0, 10, 30)
 PUSH_RETRIES = (0, 10)
+# A change number's reservation on origin: the ref prefix, and the tries at a taken
+# number. Why: 0179-shared-main design D2.
+RESERVE = "refs/heads/mf/changes/"
+RESERVE_TRIES = 8
 REJOIN_POLL = 10
 # The most of a file a worker leaves that `_bounded` reads.
 READ_BYTES = 65536
@@ -7136,6 +7140,8 @@ class Run:
                 _git(self.primary, "update-ref", f"refs/remotes/origin/{name}", sha)
                 _keep_base(self.primary, sha)
                 _close_releases(self.primary, sha)
+                for note in _unreserve(self.primary, self.pushes, sha):
+                    self.log.event("run", "sync", note)
         return True
 
     def join(self, threads: dict[str, threading.Thread]) -> None:
@@ -8789,10 +8795,91 @@ def _queue_stops(
         ) from None
 
 
+def _origin_numbers(primary: Path) -> list[int]:
+    """Return the change numbers origin reserves; none without a kept `origin`.
+
+    A kept origin that cannot be read stops the cut, exit 2.
+    e.g. `refs/heads/mf/changes/0176` → [176]. Why: 0179-shared-main design D2.
+    """
+    if not _has_origin(primary):
+        return []
+    url = _read_url(primary, first_read=False)
+    if url is None:
+        return []
+    done = _remote(primary, "ls-remote", "--heads", "--", url, f"{RESERVE}*")
+    if done.returncode != 0:
+        raise Stop(2, f"conduct: cannot run — origin cannot be read: {_why(done)}")
+    refs = (line.partition("\t")[2] for line in done.stdout.splitlines())
+    names = [ref.removeprefix(RESERVE) for ref in refs]
+    return [int(name) for name in names if re.fullmatch(r"[0-9]+", name)]
+
+
+def _reserve(primary: Path, number: int) -> bool:
+    """Push the reservation of `number` to origin; return False when it is taken.
+
+    No kept `origin` reserves nothing and returns True. A branch at this commit reads
+    `=`, taken too. Why: 0179-shared-main design D2.
+    """
+    url = _read_url(primary, first_read=False) if _has_origin(primary) else None
+    if url is None:
+        return True
+    default = default_branch(primary)
+    tracking = f"refs/remotes/origin/{default}"
+    if (tip := _maybe(primary, "rev-parse", "-q", "--verify", tracking)) is None:
+        raise Stop(2, f"cut: cannot run — origin has no {default} this repo read")
+    ref = f"{RESERVE}{number:04d}"
+    push = (_kept_origin(primary) or _urls(primary))[1][0]
+    done = _remote(
+        primary,
+        *("push", "--no-verify", "--porcelain", f"--force-with-lease={ref}:"),
+        *("--", push, f"{tip.strip()}:{ref}"),
+        timeout=PUSH_TIMEOUT,
+    )
+    created = [line for line in done.stdout.splitlines() if f":{ref}\t" in line]
+    if done.returncode == 0 and any(line.startswith("*\t") for line in created):
+        return True
+    if number in _origin_numbers(primary):
+        return False
+    raise Stop(
+        2, f"cut: cannot run — origin refused the reservation {ref}: {_why(done)}"
+    )
+
+
+def _unreserve(primary: Path, urls: list[str], tip: str) -> list[str]:
+    """End each reservation origin lists whose number `tip` archives; return failures.
+
+    A change cut by hand has none listed, so none is pushed. Each failure is a note.
+    Why: 0179-shared-main design D2.
+    """
+    listed = _maybe(
+        primary, "ls-tree", "--name-only", f"{tip}:openspec/changes/archive"
+    )
+    archived = {
+        int(found[1])
+        for name in (listed or "").splitlines()
+        if (found := CHANGE_ID.fullmatch(name))
+    }
+    if not archived:
+        return []
+    try:
+        held = sorted(archived.intersection(_origin_numbers(primary)))
+    except Stop as stop:
+        return [str(stop)]
+    notes = []
+    for number in held:
+        ref = f"{RESERVE}{number:04d}"
+        for url in urls:
+            done = _remote(primary, "push", "--", url, f":{ref}", timeout=PUSH_TIMEOUT)
+            if done.returncode != 0:
+                notes.append(f"{ref} not ended: {_why(done)}")
+    return notes
+
+
 def _next_id(primary: Path) -> int:
     """Return one above every change number the repo, its branches or the queue hold.
 
-    Why: 0082-cut-station design D1.
+    Origin's reservations and the trees of its default branch count. Why:
+    0082-cut-station design D1; 0179-shared-main design D2.
     """
     default = default_branch(primary)
     branches = _git(primary, "branch", "--list", "[0-9]*", "--format=%(refname:short)")
@@ -8801,12 +8888,12 @@ def _next_id(primary: Path) -> int:
         *_entries(mflib.layout.cuts_dir(primary), empty=False),
     ]
     names += _cuts(primary)
-    for rev in [default, *branches.split()]:
+    for rev in [default, f"refs/remotes/origin/{default}", *branches.split()]:
         for folder in ("openspec/changes", "openspec/changes/archive"):
             listed = _maybe(primary, "ls-tree", "--name-only", f"{rev}:{folder}")
             names += (listed or "").splitlines()
     numbers = [int(found[1]) for name in names if (found := CHANGE_ID.fullmatch(name))]
-    return max(numbers, default=0) + 1
+    return max([*numbers, *_origin_numbers(primary)], default=0) + 1
 
 
 def cut(
@@ -8865,7 +8952,15 @@ def cut(
         live = _claim(mflib.layout.claim_file(primary)) == "live"
         if not live:
             preconditions(cwd, executor)
-        change = f"{_next_id(primary):04d}-{slug}"
+        for _ in range(RESERVE_TRIES):
+            number = _next_id(primary)
+            if _reserve(primary, number):
+                break
+        else:
+            raise Stop(
+                2, f"cut: cannot run — origin holds the next {RESERVE_TRIES} numbers"
+            )
+        change = f"{number:04d}-{slug}"
         try:
             mflib.modelsfile.write(primary, change, models)
         except mflib.statefile.WriteFailed as error:
