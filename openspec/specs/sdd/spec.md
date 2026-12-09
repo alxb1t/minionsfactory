@@ -5063,6 +5063,10 @@ decision a task cites, each cited Step and constant, two tasks on one line, and 
 `proposal.md`, that names a backticked identifier a task removes with no removal word. It SHALL print each row it leaves to
 judgment — `I5` to `I10`, `I15`, `I16`, `P12` and `P13`'s paragraphs — and a summary line, and exit 1 on a mechanical failure,
 which the cut SHALL fix and run again. The self-check SHALL write that summary line and the judgment rows only.
+`cut_check.py` SHALL hold its rows as one ordered table of an id, a kind and a call, and derive its run, its failure order and
+the counts of its summary line from that table; `cut_pre.py` SHALL hold its checks, `after` among them, as one table the same
+way. A test SHALL hold the ids this requirement names, with those of each requirement titled `Row V<n>`, equal to the ids of
+the table by kind, and the check names `SKILL.md` lists equal to the names of the other.
 `gate_check.py --tasks` SHALL be called the gate-edit check in the cut's prose. `facts.py readers` SHALL also take
 `--signature <name>`, printing the stand-ins and the monkeypatches of that name; `--file <path>`, printing the lines that name
 the file by its quoted basename and the imports of its module; and `--string <text>`, printing each line holding the text as
@@ -5148,6 +5152,14 @@ and re-read only the facts it leaves unplaced.
 #### Scenario: A continued brief
 - **WHEN** `mf-plan` continues a brief with `from=`
 - **THEN** it runs `facts.py` and re-reads only the unplaced facts
+
+#### Scenario: A row added to the table
+- **WHEN** a row is added to the table of `cut_check.py` and nothing else of the script is edited
+- **THEN** the row runs, its failure sorts by its place in the table, and the summary line counts it
+
+#### Scenario: A list that names an id the table lacks
+- **WHEN** `SKILL.md` or this requirement names a row id that the table does not hold, or the table holds one they do not name
+- **THEN** the test that holds the lists to the table fails and names the id
 
 ### Requirement: A queued cut's models file is written by the queue
 
@@ -5331,7 +5343,7 @@ over 3 non-blank lines, and each whose first line is not one sentence. The recip
 
 At every freeze — round 1, each re-freeze after a fix, a catch-up — after `debt-cards.md` and before any dispatch, converge
 SHALL write `.minions/changes/<change-id>/evidence.md` whole, from tools alone, and hand its path to every worker it starts
-through the placeholder `{evidence}` of each reference's `## Prompt`. The file SHALL hold four sections, each a list of lines
+through the placeholder `{evidence}` of each reference's `## Prompt`. The file SHALL hold four sections, in the order of the table `SECTIONS` of `evidence.py`, each a list of lines
 or `None.`: **Gate integrity** — one line for each suppression, skip, removed test, removed assertion, edit to the gate's
 configuration or swallowed error the frozen patch holds, by `skills/mf-converge/scripts/gate_integrity.py`; **Plan check** —
 the whole output of `plan_check.py` for the freeze, a command past its limit shown as timed out, never as failed, or, when `.minions/changes/<change-id>/build.done` names the frozen head and the `base:` line of `plan-check.txt` names the freeze's base, the lines of `plan-check.txt` the close kept, with no `plan_check.py` run;
@@ -5340,7 +5352,8 @@ its `git grep` mentions outside the patch; **Test cost** — each test the patch
 report, each `slow` marker and end-to-end `run` boot it adds, and each test it removes against the design's `## Tests`
 section. Each line SHALL name a file by its path as Git names it, unquoted, and SHALL time a test by its module, its class
 and its name. Converge SHALL judge nothing in it, and SHALL run each command under the sandbox runner. A line that says a command
-timed out SHALL raise no card by itself, from the fixer, a checker or Step 7.
+timed out SHALL raise no card by itself, from the fixer, a checker or Step 7. A test SHALL hold the section names the converge
+references give, and the names and the count this requirement gives, equal to the table.
 
 #### Scenario: Round 1 writes the evidence
 - **WHEN** converge freezes a range in round 1
@@ -5381,6 +5394,10 @@ timed out SHALL raise no card by itself, from the fixer, a checker or Step 7.
 - **THEN** the Plan check section holds the file's lines and converge runs no `plan_check.py`
 - **AND WHEN** `build.done` names another head
 - **THEN** converge runs the plan check as before
+
+#### Scenario: A section added to the table
+- **WHEN** a section is added to the table of `evidence.py` and nothing else of the script is edited
+- **THEN** `evidence.md` holds it after the sections before it, and the test that holds the names to the references fails until they name it
 
 ### Requirement: The checkers start from the evidence and judge the rest
 
