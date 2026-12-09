@@ -1,7 +1,7 @@
 """The fake agent `MF_SHIP_AGENT` names: it does on disk what a station would.
 
-The standard library alone: it starts once per worker, and the suite spawns many.
-Why: 0051-reliability-paydown design D9.
+The standard library and `mflib.marks` alone: it starts once per worker, and the suite
+spawns many. Why: 0051-reliability-paydown design D9, 0180-mark-writer design D8.
 """
 
 import contextlib
@@ -15,6 +15,9 @@ import tempfile
 import time
 from collections.abc import Iterator
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills"))
+import mflib.marks
 
 _IDENTITY = ["-c", "user.name=mf", "-c", "user.email=mf@example.invalid"]
 _IDENTITY += ["-c", "commit.gpgsign=false"]
@@ -190,9 +193,8 @@ def _phase(tree: Path, primary: Path, change: str, phase: str, modes: set[str]) 
         folder = _folder(primary, change)
         folder.mkdir(parents=True, exist_ok=True)
         head = _git(tree, "rev-parse", "HEAD")
-        (folder / "build.halt").write_text(
-            f"sub-task: {phase}.1\nstop: 3\nevidence: two readings\nhead: {head}\n"
-        )
+        halt = mflib.marks.halt_text(f"{phase}.1", "3", "two readings", head)
+        (folder / "build.halt").write_text(halt)
         return
     tasks = tree / "openspec" / "changes" / change / "tasks.md"
     text = tasks.read_text()
@@ -299,7 +301,8 @@ def _rescue(tree: Path, primary: Path, change: str, modes: set[str]) -> None:
     elif "rescue-diagnose" in modes:
         folder = _folder(primary, change)
         folder.mkdir(parents=True, exist_ok=True)
-        (folder / "rescue.md").write_text("# diagnosis\n")
+        diagnosis = mflib.marks.rescue_text(change, "halt", "none", "unclear", "rejoin")
+        (folder / "rescue.md").write_text(diagnosis)
     if "rescue-answers" in modes:
         # A rescue answering its halt on disk with a grant, then asking to rejoin; a
         # worker's request is unread, and the home one stands in for the person's.
@@ -327,7 +330,9 @@ def _supervise(tree: Path, primary: Path, change: str, modes: set[str]) -> None:
             (tree / "src.py").write_text("x = 1\n")
             _git(tree, "add", "src.py")
         mark = _folder(primary, change) / "integrate.settled"
-        mark.write_text("sdd: First: the branch's block kept\n")
+        mark.write_text(
+            mflib.marks.settled_text(["sdd: First: the branch's block kept"])
+        )
         return
     subject = f"docs({change}): amend the change directory\n\nfix\n\n"
     message = f"{subject}Supervisor: 1.1\nDecided-by: supervisor"
@@ -377,7 +382,7 @@ def _cut(tree: Path, primary: Path, change: str, prompt: str, modes: set[str]) -
     if "dies-cut" in modes:
         sys.exit(1)
     if "cut-halts" in modes:
-        halt = f"{change} waits on one doubt: two readings · tasks.md:3\n"
+        halt = mflib.marks.cut_doubt_text(change, "two readings", "tasks.md:3")
         (folder / "cut.halt").write_text(halt)
         return
     found = re.search(
@@ -866,9 +871,8 @@ def _fake(prompt: str) -> None:
         folder = _folder(primary, str(change))
         folder.mkdir(parents=True, exist_ok=True)
         head = _git(here, "rev-parse", "HEAD")
-        (folder / "build.halt").write_text(
-            f"sub-task: 1.1\nstop: 3\nevidence: two readings\nhead: {head}\n"
-        )
+        halt = mflib.marks.halt_text("1.1", "3", "two readings", head)
+        (folder / "build.halt").write_text(halt)
     elif station == "build":
         tasks = here / "openspec" / "changes" / str(change) / "tasks.md"
         # A build ticks each phase before the first unticked HUMAN one, and stops there.

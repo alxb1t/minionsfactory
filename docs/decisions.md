@@ -12,7 +12,7 @@ An id in force is never reused or renumbered. A new decision takes the next numb
     └─ Planning ─┘       └─ The check loop and the release ─┘
      D5…D10, D38, D58, D59, D62, D81, D65, D69, D77, D80  D11…D17, D40, D43, D49, D50, D82, D63, D64, D66, D68, D71, D73, D74, D75, D78, D79, D92
 
-  The shape D1…D4, D52, D83, D96, D98, D100 · The target repo D18, D46, D48 · Repo conventions D19…D23, D36, D37, D39, D41, D42, D44, D45, D47, D51, D53, D55, D56, D57, D94, D60, D61, D67, D70, D72, D76, D84, D85, D95, D86, D101, D87, D88, D89, D91, D93
+  The shape D1…D4, D52, D83, D96, D98, D100, D102 · The target repo D18, D46, D48 · Repo conventions D19…D23, D36, D37, D39, D41, D42, D44, D45, D47, D51, D53, D55, D56, D57, D94, D60, D61, D67, D70, D72, D76, D84, D85, D95, D86, D101, D87, D88, D89, D91, D93
 ```
 
 ## The shape
@@ -136,6 +136,24 @@ words.**
 - **Rejected:** a matcher function per kind · one match mode for all · a regex per kind · a cause table in the home ·
   extending `statuslog.py` · a phrase scan of the scripts.
 - **Amends:** D83, D88 and D90, each closed with a Fix note; D83 gains the halts kind.
+
+### D102 · The marks an agent writes are written by `conduct.py mark`, through the builders of `skills/mflib/marks.py`
+
+**An agent writes `build.closing`, `build.halt`, `cut.halt`, `integrate.red`, `integrate.settled`, `release.held`,
+`release.flag` and `rescue.md` with `conduct.py mark <change-id> <name>`, the names and forms one table,
+`MARK_FORMS`. The command builds the text through the builder of `skills/mflib/marks.py`, fills the head from
+`git rev-parse HEAD` of the cwd or of `--tree`, and writes it with `marks.write`. `release.pre` has a builder too,
+and `release.py` writes it through it. The readers are unchanged, and `tests/test_contracts.py` fails a station's
+`SKILL.md` that lacks the command for a mark of its row.**
+
+- **Why:** each mark has a reader that takes less than the prose asked for, and a head an agent types is a sha it may
+  get wrong. One builder gives the bytes one home, and the head comes from git.
+- **Accepts:** a mark written by hand still reads, as the readers take what they took · the files of free prose,
+  `build-notes.md`, `integrate.md`, `integrate.resolved` and `build.discarded.patch`, stay prose writes · a well-formed
+  change id that names no version makes an empty folder, as a hand-made folder does.
+- **Rejected:** a command line in `skills/mflib/marks.py` · a subcommand a mark · an agent-typed sha, checked by the
+  command · a reader changed to fit the prose · a phrase scan of the prose.
+- **Amends:** D57, closed with a Fix note.
 
 ## Planning
 
@@ -1459,6 +1477,9 @@ script on an old layout halts, naming `/mf-ship`, each reading the one old-layou
   stays where it is.
 - **Rejected:** keeping `<id>_` prefixes · reading both layouts in the stage machine · the probe's log in a change's
   folder.
+- **Fix note (D102):** the marks an agent writes, `build.closing`, `build.halt`, `cut.halt`, `integrate.red`,
+  `integrate.settled`, `release.held`, `release.flag` and `rescue.md`, are written by `conduct.py mark`, through the
+  builders of `skills/mflib/marks.py`; `release.pre` is built by `release_pre_text`. The readers are unchanged.
 
 ### D94 · The run state lives in `.factory/local/`, moved once by the conductor
 

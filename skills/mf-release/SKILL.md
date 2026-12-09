@@ -117,8 +117,9 @@ A scratch file for the fold is made with `mktemp`, inside a run's worker's sandb
 outside every repository.
 
 **Capability preamble prose is kept verbatim.** The fold cannot reach it, so read it by eye: where the change made
-it false, **flag it for a hand-edit**: write `.minions/changes/<change-id>/release.flag`, any text naming the prose.
-Never silently rewrite it, and never silently leave it wrong. `finish` and `merge` halt while the file stands: the
+it false, **flag it for a hand-edit**: run
+`uv run --script ../mf-ship/scripts/conduct.py mark <change-id> release.flag --prose=<the prose>`, `../mf-ship/`
+resolved from this skill's package, with the prose named, in single quotes and a single quote inside it as `'\''`. Never silently rewrite it, and never silently leave it wrong. `finish` and `merge` halt while the file stands: the
 person reads the prose, deletes the flag, then merges.
 
 **Prose that states the current version where it is read as current** — a README status line is the usual one —
@@ -155,8 +156,10 @@ person resets it by hand.
 The **primary** is the worktree `git worktree list --porcelain` shows on `branch refs/heads/<default-branch>`, or
 this checkout when none does.
 
-Ask once, and wait: `Merge <branch> into <default-branch> and push? (yes/no)`. Anything but yes → write
-`.minions/changes/<change-id>/release.held` holding the reason, then Step 5; a yes deletes it. Under `merge=yes`,
+Ask once, and wait: `Merge <branch> into <default-branch> and push? (yes/no)`. Anything but yes → run
+`uv run --script ../mf-ship/scripts/conduct.py mark <change-id> release.held --reason=<the reason>`, the reason in single
+quotes as above, then Step 5; a yes
+deletes `.minions/changes/<change-id>/release.held`. Under `merge=yes`,
 print the ask and take it as yes.
 
 When this checkout is a linked worktree other than the primary, the ask names it and what goes with it. List its

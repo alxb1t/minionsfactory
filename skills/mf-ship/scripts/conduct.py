@@ -513,9 +513,10 @@ def _common_dir(cwd: Path) -> Path | None:
     return Path(common.strip()).resolve() if common else None
 
 
-def primary_of(cwd: Path) -> Path:
+def primary_of(cwd: Path, *, kept: bool = True) -> Path:
     """Return the primary checkout of the repo holding `cwd`; outside one, exit 2.
 
+    `kept=False` skips the kept-origin check, for a caller that pushes nothing.
     Why: 0052-security-hardening design D9; 0086-ship-fixes-3 design D6.
     """
     done = _run(cwd, "rev-parse", "--path-format=absolute", "--git-common-dir")
@@ -530,8 +531,10 @@ def primary_of(cwd: Path) -> Path:
             f" run it as uv run --script {Path(__file__)}",
         )
     primary = mflib.layout.primary_of(Path(done.stdout.strip()).resolve())
-    if not cwd.resolve().is_relative_to(primary) and not mflib.kept.origin_stands(
-        primary
+    if (
+        kept
+        and not cwd.resolve().is_relative_to(primary)
+        and not mflib.kept.origin_stands(primary)
     ):
         raise Stop(
             1,
@@ -9896,6 +9899,119 @@ def close_command(cwd: Path, change: str) -> int:
     return 0
 
 
+# The marks an agent writes: each form is a builder and its arguments, in order. The
+# command fills `MARK_FILLED` and takes the rest as options. Why: 0180-mark-writer D2.
+MARK_FILLED = ("change", "day", "head")
+MARK_FORMS: dict[str, tuple[tuple[Callable[..., str], tuple[str, ...]], ...]] = {
+    mflib.marks.BUILD_HALT: (
+        (mflib.marks.halt_text, ("sub_task", "stop", "evidence", "head")),
+    ),
+    mflib.marks.BUILD_CLOSING: ((mflib.marks.head_text, ("head",)),),
+    mflib.marks.CUT_HALT: (
+        (mflib.marks.cut_doubt_text, ("change", "doubt", "at")),
+        (mflib.marks.cut_failed_text, ("change", "failed")),
+    ),
+    mflib.marks.INTEGRATE_RED: ((mflib.marks.red_text, ("day", "head")),),
+    mflib.marks.INTEGRATE_SETTLED: ((mflib.marks.settled_text, ("keeps",)),),
+    mflib.marks.RELEASE_HELD: ((mflib.marks.held_text, ("reason",)),),
+    mflib.marks.RELEASE_FLAG: ((mflib.marks.flag_text, ("prose",)),),
+    mflib.marks.RESCUE: (
+        (mflib.marks.rescue_text, ("change", "halt", "sub_task", "cause", "proposal")),
+    ),
+}
+MARK_OPTIONS = sorted(
+    {arg for forms in MARK_FORMS.values() for _, args in forms for arg in args}
+    - set(MARK_FILLED)
+)
+
+
+def _option(name: str) -> str:
+    """Return an option's flag.
+
+    e.g. "sub_task" → "--sub-task"
+    """
+    return "--" + name.replace("_", "-")
+
+
+def _utf8(text: str) -> str:
+    r"""Return the text with each byte that is no UTF-8 as `?`.
+
+    e.g. "a\udcffb" → "a?b"
+    """
+    return text.encode("utf-8", "replace").decode()
+
+
+def _mark_text(
+    cwd: Path, change: str, name: str, given: dict[str, Any], tree: str | None
+) -> tuple[Path, str]:
+    """Return the primary and the text of the mark; a refusal stops with exit 2.
+
+    Why: 0180-mark-writer design D2, D4, D5.
+    """
+    if not CHANGE_ID.fullmatch(change):
+        raise Stop(2, f"mark: cannot run — {change!r} is no <digits>-<slug> change id")
+    if (forms := MARK_FORMS.get(name)) is None:
+        raise Stop(2, f"mark: cannot run — {name!r} is no mark this command writes")
+    taken = [
+        (build, args)
+        for build, args in forms
+        if set(args) - set(MARK_FILLED) == given.keys()
+    ]
+    if not taken:
+        takes = " or ".join(
+            " and ".join(_option(arg) for arg in args if arg not in MARK_FILLED)
+            or "no option"
+            for _, args in forms
+        )
+        raise Stop(2, f"mark: cannot run — {name} takes {takes}")
+    # A byte that is no UTF-8 reaches argv as a surrogate no file takes: it becomes `?`.
+    given = {
+        option: (
+            _utf8(value) if isinstance(value, str) else [_utf8(text) for text in value]
+        )
+        for option, value in given.items()
+    }
+    for option, value in given.items():
+        texts = [value] if isinstance(value, str) else value
+        if any(not text.strip() for text in texts):
+            raise Stop(2, f"mark: cannot run — {_option(option)} is empty")
+    # Why: a mark is no push, so the primary needs no kept origin (0180 review S3).
+    primary = primary_of(cwd, kept=False)
+    if old := mflib.layout.old_layout(primary, change):
+        raise Stop(2, f"mark: cannot run — {old} is the old layout: /mf-ship moves it")
+    build, args = taken[0]
+    values = {"change": change, "day": time.strftime("%Y-%m-%d"), **given}
+    if "head" in args:
+        where = cwd if tree is None else Path(tree)
+        if not where.is_dir():
+            raise Stop(2, f"mark: cannot run — the tree {where} is no folder")
+        values["head"] = _git(where, "rev-parse", "HEAD").strip()
+    return primary, build(*(values[arg] for arg in args))
+
+
+def mark_command(
+    cwd: Path, change: str, name: str, given: dict[str, Any], tree: str | None
+) -> int:
+    """Write the change's mark `name` through its builder; print its line, return 0-2.
+
+    `given` holds each option set, by its name. Why: 0180-mark-writer design D1, D5.
+    """
+    try:
+        primary, text = _mark_text(cwd, change, name, given, tree)
+    except Stop as stop:
+        said = str(stop).partition(" — ")[2] or str(stop)
+        cannot = stop.code == 2
+        print(f"mark: {'cannot run' if cannot else 'fail'} — {said}")
+        return 2 if cannot else 1
+    try:
+        mflib.marks.write(primary, change, name, text)
+    except mflib.marks.Unwritten as error:
+        print(f"mark: fail — {error}")
+        return 1
+    print(f"mark: ok — {name} written")
+    return 0
+
+
 def status(cwd: Path) -> str:
     """Return the claim, unpushed and tags lines, then `<change-id> · <stage>` each.
 
@@ -10188,6 +10304,18 @@ def main(argv_: list[str] | None = None) -> int:
         "close", help="end a build: the gate, the metrics, the plan check, build.done"
     )
     closing.add_argument("change_id", metavar="change-id")
+    marking = commands.add_parser(
+        "mark", help="write a mark an agent writes, through its builder"
+    )
+    marking.add_argument("change_id", metavar="change-id")
+    marking.add_argument("name", metavar="name")
+    marking.add_argument("--tree")
+    for option in MARK_OPTIONS:
+        marking.add_argument(
+            _option(option),
+            dest=option,
+            action="append" if option == "keeps" else "store",
+        )
     commands.add_parser("report", help="the last run's close-out lines")
     waiting = commands.add_parser("wait", help="block until the live run ends")
     waiting.add_argument(
@@ -10208,9 +10336,15 @@ def main(argv_: list[str] | None = None) -> int:
         "sandboxed", help="run a command under the OS sandbox, over the version's trees"
     )
     boxing.add_argument("argv", metavar="cmd", nargs=argparse.REMAINDER)
-    args = parser.parse_args(argv_)
+    args, stray = parser.parse_known_args(argv_)
+    if stray and args.command != "mark":
+        parser.error(f"unrecognized arguments: {' '.join(stray)}")
     cwd = Path.cwd()
     try:
+        if stray:
+            raise Stop(
+                2, f"mark: cannot run — unrecognized arguments: {' '.join(stray)}"
+            )
         if args.command == "status":
             print(status(cwd))
         elif args.command == "check":
@@ -10246,6 +10380,13 @@ def main(argv_: list[str] | None = None) -> int:
             return converge_by_hand(cwd, args.change_id, args.given, args.executor)
         elif args.command == "close":
             return close_command(cwd, args.change_id)
+        elif args.command == "mark":
+            given = {
+                option: value
+                for option in MARK_OPTIONS
+                if (value := getattr(args, option)) is not None
+            }
+            return mark_command(cwd, args.change_id, args.name, given, args.tree)
         elif args.command == "wait":
             return wait_run(cwd, args.halt)
         elif args.command == "approve-gate":

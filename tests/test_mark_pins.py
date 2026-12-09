@@ -2219,3 +2219,54 @@ def test_pin_head_forms_of_release_pre(repo: Repo) -> None:
             assert str(stopped.value) == no_head, label
     mark.write_text(_WHOLE.replace("abc1234", sha))
     assert repo.ns._mark(repo.root, _CHANGE, sha)["head"] == sha
+
+
+def test_build_halt_literal_is_read_by_its_reader(tmp_path: Path) -> None:
+    marks = _conduct()["mflib"].marks
+    mark = _folder(tmp_path) / "build.halt"
+    evidence = "x" * 2500
+    mark.write_text(
+        f"sub-task: 1.2\nstop: 3\nevidence: {evidence} stop: 9\nhead: abc1234\n"
+    )
+    assert marks.build_halt(tmp_path, _CHANGE) == ("1.2", "3", "abc1234")
+    mark.write_text("sub-task: close\nstop: gate\nevidence: red x\nhead: abc1234\n")
+    assert marks.build_halt(tmp_path, _CHANGE) == ("close", "gate", "abc1234")
+
+
+def test_integrate_red_literal_is_read_by_its_head_reader(tmp_path: Path) -> None:
+    marks = _conduct()["mflib"].marks
+    sha = "a" * 40
+    (_folder(tmp_path) / "integrate.red").write_text(
+        f"gate red\n2026-12-09\nhead: {sha}\n"
+    )
+    assert marks.red_head(tmp_path, _CHANGE) == sha
+
+
+def test_cut_halt_literals_are_read_by_the_cutter_halt(tmp_path: Path) -> None:
+    marks = _conduct()["mflib"].marks
+    mark = _folder(tmp_path) / "cut.halt"
+    doubt = f"{_CHANGE} waits on one doubt: which file holds it · design.md:12"
+    mark.write_text(f"{doubt}\n")
+    assert marks.cutter_halt(tmp_path, _CHANGE) == doubt
+    failed = f"{_CHANGE} failed: openspec validate --strict"
+    mark.write_text(f"{failed}\n")
+    assert marks.cutter_halt(tmp_path, _CHANGE) == failed
+
+
+def test_the_presence_and_time_marks_are_read_from_a_one_line_literal(
+    tmp_path: Path,
+) -> None:
+    marks = _conduct()["mflib"].marks
+    folder = _folder(tmp_path)
+    for name in ("integrate.settled", "rescue.md"):
+        assert marks.mtime(tmp_path, _CHANGE, name) is None
+    assert not marks.standing(tmp_path, _CHANGE, "release.held")
+    assert not marks.present(tmp_path, _CHANGE, "release.flag")
+    (folder / "integrate.settled").write_text("sdd: First: keeps both edits\n")
+    (folder / "rescue.md").write_text(f"# {_CHANGE} — rescue diagnosis\n")
+    (folder / "release.held").write_text("not yet\n")
+    (folder / "release.flag").write_text("a flag\n")
+    for name in ("integrate.settled", "rescue.md"):
+        assert marks.mtime(tmp_path, _CHANGE, name) is not None, name
+    assert marks.standing(tmp_path, _CHANGE, "release.held")
+    assert marks.present(tmp_path, _CHANGE, "release.flag")

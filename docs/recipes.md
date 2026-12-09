@@ -1,6 +1,6 @@
 # MinionsFactory — the recipes
 
-What an extension edits today: a station, a state file, a new fact on the board, an OS, an executor, a converge role, a cut check, an evidence section, a commit subject or trailer, a halt kind. Each section names the files, the row it
+What an extension edits today: a station, a state file, a new fact on the board, an OS, an executor, a converge role, a cut check, an evidence section, a commit subject or trailer, a halt kind, a mark an agent writes. Each section names the files, the row it
 adds to [the module map](modules.md) and the structure rule of `tests/test_structure.py` that holds it, per
 [D83](decisions.md#d83--the-code-is-layered-with-named-seams-held-by-the-gate).
 
@@ -212,3 +212,23 @@ A new kind of halt text that a script routes on, per
 - **Row:** none, unless the extension adds a script; a script that imports `mflib.halts` gains `halts.py` in the `names` cell of its row.
 - **Rules:** `check_halts` fails a string constant, or the part of an f-string, outside `skills/mflib/` and outside a
   docstring that holds a word of `HALT_WORDS`, unless `HALT_SITES` lists the pair; the list is empty.
+
+## A mark an agent writes
+
+A new mark of fixed shape that a station's agent writes, per
+[D102](decisions.md#d102--the-marks-an-agent-writes-are-written-by-conductpy-mark-through-the-builders-of-skillsmflibmarkspy).
+
+| file | edit |
+|---|---|
+| `skills/mflib/marks.py` | the builder, typed and documented, taking each value as an argument, as `held_text` does; the name beside `BUILD_HALT`, and its reader when the run reads the mark |
+| `skills/mf-ship/scripts/conduct.py` | a row of `MARK_FORMS`: the name, and each form's builder with its argument names; `MARK_FILLED` names the arguments the command fills |
+| the station's `SKILL.md` | the call `conduct.py mark <change-id> <name>`, each option as `--name=<value>` |
+| `tests/test_contracts.py` | a row of `MARKED`: the skill file and the marks it commands |
+| `tests/test_mark_pins.py` | the mark's literal bytes, read by its reader |
+| `tests/test_marks.py` | the builder's literal at `0001-todo` |
+| `tests/test_mark_command.py` | a row of `_WRITES`: the name, the options and the text the builder gives |
+| `tests/fake_worker.py` | the call of the builder, where the fake writes the mark |
+
+- **Row:** none: the builder is in a module of the map, and the command is in `conduct.py`.
+- **Rules:** `check_marked` fails a skill file that lacks the call, or that tells the agent to write the mark's path by
+  hand. `test_the_command_writes_each_mark_as_its_builder_builds_it` runs each row of `_WRITES` through the command.

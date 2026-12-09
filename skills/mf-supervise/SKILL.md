@@ -128,8 +128,9 @@ At an `integrating` halt on a semantic conflict, decide before you edit; with no
 
 1. Resolve each conflict the note names in Markdown under `openspec/` or `docs/` alone, per both designs and the brief.
 2. `git add <path>` each by name.
-3. Write `.minions/changes/<change-id>/integrate.settled`, one line per note heading:
-   `<heading>: <what the resolution keeps>`.
+3. Run `uv run --script ../mf-ship/scripts/conduct.py mark <change-id> integrate.settled`, `../mf-ship/` resolved from
+   this skill's package, with one `--keeps=<heading>: <what the resolution keeps>` a note heading, each value in single
+   quotes and a single quote inside one as `'\''`.
 4. Leave the merge and the note open. Never commit, `git merge --abort`, or touch another path: the conductor runs
    `mf-integrate`, which commits it.
 

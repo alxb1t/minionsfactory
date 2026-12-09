@@ -1078,8 +1078,8 @@ items or sentences — and a merged test the union breaks when the fix keeps bot
 sides' intent and the union, then run `make gate` on the worktree through `skills/mf-converge/scripts/gate_run.py --tree
 <worktree>`, and end with `Next: /mf-converge, then /mf-release`, or with `Next: /mf-ship, in the primary.` for a version with an
 unticked phase. A red gate on a merged test the union broke SHALL be fixed once, when the fix keeps both sides' intent, by amending
-the merge commit when it is `HEAD`, or, past the person's fix, by a commit of its own naming the test fixed, and gated again. Any other red gate SHALL halt with the merge committed and write
-`.minions/changes/<change-id>/integrate.red` holding `head: <sha>`, the head the gate judged; with no merge open, `conduct.py` SHALL read
+the merge commit when it is `HEAD`, or, past the person's fix, by a commit of its own naming the test fixed, and gated again. Any other red gate SHALL halt with the merge committed and write, through `conduct.py mark <change-id> integrate.red`,
+`.minions/changes/<change-id>/integrate.red` holding `gate red`, the date and `head: <sha>`, the head the gate judged, which the command reads from the worktree; with no merge open, `conduct.py` SHALL read
 the version as halted while that sha is `HEAD`, and as to integrate again once it is not. Its integrate check SHALL fail while that
 `.red` stands, and read the newest first-parent merge, so the person's fix commit after it passes once a green gate deletes it. It SHALL NOT release, tag, push or rebase.
 
@@ -2900,12 +2900,12 @@ each phase's first `Verify:`, a HUMAN phase's included, and never amend a `Verif
 
 When a version halts on its build check, a converge halt — its cap the run does not grant, or `amend needed` among them — or integrate's red gate or note, `conduct.py` SHALL spawn the
 `mf-rescue` station in that version's thread, unless its models file's `[rescue]` table says `skip = true`; the station SHALL run on
-the `[rescue]` table's executor and model, the `[build]` table's when there is none. `skills/mf-build/SKILL.md` SHALL write
-`.minions/changes/<id>/build.halt` on every halt — the sub-task, the stop condition, one line of evidence. `skills/mf-rescue/SKILL.md` SHALL
+the `[rescue]` table's executor and model, the `[build]` table's when there is none. `skills/mf-build/SKILL.md` SHALL write, through `conduct.py mark <id> build.halt`,
+`.minions/changes/<id>/build.halt` on every halt — the sub-task, the stop condition, one line of evidence and the head the command reads. `skills/mf-rescue/SKILL.md` SHALL
 fix a build halt on a `Verify:` that cannot pass, a reader a deletion missed, a task two readings would build differently, or an
 `Verify:` that is not one plain command — a `$(…)`, a shell variable, a loop or a `cd` — and a converge `amend needed` halt with the
 amend its cards name — each `wontfix` card's, and each `open` `drift` card's **Fix** — with one `docs(<id>): amend the change directory` commit touching only `openspec/changes/<id>/tasks.md` and `design.md`,
-never `design.md`'s decisions table without the version's switch, carrying a `Rescue:` trailer; every other halt it SHALL diagnose in `.minions/changes/<id>/rescue.md`.
+never `design.md`'s decisions table without the version's switch, carrying a `Rescue:` trailer; every other halt it SHALL diagnose in `.minions/changes/<id>/rescue.md`, written through `conduct.py mark <id> rescue.md`.
 An `amend needed` halt naming a security card of `critical` or `high` severity SHALL get a diagnosis alone, whatever the
 switch. The rescue SHALL be offered its amend whether the version halted in this run or before it, at the run's start.
 `conduct.py` SHALL halt the version when the commit touches any other path, and otherwise clear its halt and go on in the same run, an
@@ -3569,7 +3569,7 @@ call a second review, by a new worker. A `## Dependencies` row the brief's
 `## Dependencies` does not list for the change, package and constraint as written, a
 self-check item the cut cannot meet, a doubt with no clear recommendation and a `debt:` id not found SHALL always halt, and
 without the switch every doubt SHALL halt; a row the brief lists SHALL be committed without a halt. A halt SHALL write one line
-to `.minions/changes/<id>/cut.halt` and commit nothing.
+to `.minions/changes/<id>/cut.halt` through `conduct.py mark <id> cut.halt` and commit nothing.
 The cut SHALL write no models file: `conduct.py cut` wrote `.minions/changes/<id>/models.toml` from the brief's models, with
 `decide = "recommended"` when the brief says so, when it queued the cut. After its commit, the cut SHALL add
 `Cut <YYYY-MM-DD> as <id> at <sha>.` after the brief's `## For the cut` list; it SHALL write nothing else outside the change
@@ -3866,7 +3866,7 @@ carrying `Supervisor: <sub-task or stage>` and `Decided-by: supervisor` trailers
 unticked phase after the last. It SHALL never edit code, a test or any other path, take a security card of `critical` or `high`
 severity, approve a gate makefile, accept a risk the threat model does not accept, untick a box, release, merge or push. At an
 `integrating` halt it SHALL instead resolve the note's conflicts in Markdown files under `openspec/` and `docs/` alone, stage
-each by name, write `.minions/changes/<id>/integrate.settled` naming what it settled, leave the merge and the note open, and
+each by name, write `.minions/changes/<id>/integrate.settled` through `conduct.py mark <id> integrate.settled`, naming what it settled, leave the merge and the note open, and
 commit nothing; or edit nothing.
 
 `conduct.py` SHALL take the commit only when it is the one commit past the station's start, with one parent, the amend's
@@ -6885,7 +6885,7 @@ The cut's check, `cut_check.py`, SHALL halt in its row `V9` each sub-task whose 
 
 ### Requirement: The release's fixed steps are a script's
 
-`skills/mf-release/scripts/release.py` SHALL run each fixed step of a release, as the subcommands `pre`, `finish` and `merge`, each printing `release: ok — <what>` and exiting 0, or `release: halt — <why>` and exiting 1, or `release: cannot run — <why>` and exiting 2. `pre` SHALL check the release's preconditions, print the tag `next_tag.py` gives and write `.minions/changes/<change-id>/release.pre`. `finish` SHALL take the paths the worker left, archive the change, cut the changelog with its `Gate:` line, bump the version file with its lock, collect the metrics, run the gate fresh, make one commit, tag it and clear the paid cards. `merge` SHALL merge the branch into the default branch. The release worker SHALL fold the spec delta, read the capability preamble and correct prose that states the version, and SHALL NOT commit, tag or merge. `skills/mf-release/SKILL.md` SHALL run the same subcommands by hand, and a requirement that names the skill for one of these steps SHALL be held by the script. `finish` SHALL commit only a path under `openspec/specs/` or a Markdown file the worker changed, besides its own writes, and SHALL halt naming any other changed path. It SHALL halt before the commit while any change is unstaged after the fresh gate, and SHALL tag only once `git status --porcelain` prints nothing. The release commit SHALL carry `Change:` alone as its trailer. A `HEAD` SHALL count as the release commit only when its parent is the `head:` of `release.pre` and every path it changed is one the worker or `finish` writes, and `merge` SHALL halt unless `HEAD` is the release commit with its tag on it. Under `--run` the script's git SHALL sign nothing and run no hook. `release.flag`, a file of the change's `.minions/changes/<change-id>/` folder the worker writes when the preamble needs a hand-edit, SHALL stop `finish` and `merge` before the merge, the commit and the tag standing.
+`skills/mf-release/scripts/release.py` SHALL run each fixed step of a release, as the subcommands `pre`, `finish` and `merge`, each printing `release: ok — <what>` and exiting 0, or `release: halt — <why>` and exiting 1, or `release: cannot run — <why>` and exiting 2. `pre` SHALL check the release's preconditions, print the tag `next_tag.py` gives and write `.minions/changes/<change-id>/release.pre` through `release_pre_text` of `skills/mflib/marks.py`. `finish` SHALL take the paths the worker left, archive the change, cut the changelog with its `Gate:` line, bump the version file with its lock, collect the metrics, run the gate fresh, make one commit, tag it and clear the paid cards. `merge` SHALL merge the branch into the default branch. The release worker SHALL fold the spec delta, read the capability preamble and correct prose that states the version, and SHALL NOT commit, tag or merge. `skills/mf-release/SKILL.md` SHALL run the same subcommands by hand, and a requirement that names the skill for one of these steps SHALL be held by the script. `finish` SHALL commit only a path under `openspec/specs/` or a Markdown file the worker changed, besides its own writes, and SHALL halt naming any other changed path. It SHALL halt before the commit while any change is unstaged after the fresh gate, and SHALL tag only once `git status --porcelain` prints nothing. The release commit SHALL carry `Change:` alone as its trailer. A `HEAD` SHALL count as the release commit only when its parent is the `head:` of `release.pre` and every path it changed is one the worker or `finish` writes, and `merge` SHALL halt unless `HEAD` is the release commit with its tag on it. Under `--run` the script's git SHALL sign nothing and run no hook. `release.flag`, a file of the change's `.minions/changes/<change-id>/` folder the worker writes through `conduct.py mark <change-id> release.flag` when the preamble needs a hand-edit, SHALL stop `finish` and `merge` before the merge, the commit and the tag standing.
 
 #### Scenario: A repository with a version file and its lock
 - **WHEN** a repository holds `pyproject.toml` and `uv.lock` and the release's tag is `v0.5.0`
@@ -6917,11 +6917,11 @@ The cut's check, `cut_check.py`, SHALL halt in its row `V9` each sub-task whose 
 
 ### Requirement: One module writes and parses the marks of a change folder
 
-`skills/mflib/marks.py` SHALL be the one home of the marks of `.minions/changes/<change-id>/`: `build.done`, `build.halt`, `build.closing`, `build.simplified`, `build-notes.md`, `stacked-on`, `cut.halt`, `cut.red`, `integrate.md`, `integrate.red`, `integrate.settled`, `integrate.resolved`, `release.held`, `release.flag`, `release.pre`, `release.discarded.<n>.patch`, `rescue.md`, `replan.mark`, `plan-check.txt` and `gate.red`. It SHALL name each once, write the text of each mark whose form a reader depends on, and parse or test each mark a script reads. `conduct.py`, `integrate.py`, `converge.py` and `release.py` SHALL go through it; `conduct.py` SHALL keep what a mark means to a run. The module SHALL find the folder through `skills/mflib/layout.py` and SHALL offer no command.
+`skills/mflib/marks.py` SHALL be the one home of the marks of `.minions/changes/<change-id>/`: `build.done`, `build.halt`, `build.closing`, `build.simplified`, `build-notes.md`, `stacked-on`, `cut.halt`, `cut.red`, `integrate.md`, `integrate.red`, `integrate.settled`, `integrate.resolved`, `release.held`, `release.flag`, `release.pre`, `release.discarded.<n>.patch`, `rescue.md`, `replan.mark`, `plan-check.txt` and `gate.red`. It SHALL name each once, write the text of each mark whose form a reader depends on, and parse or test each mark a script reads. `conduct.py`, `integrate.py`, `converge.py` and `release.py` SHALL go through it; `conduct.py` SHALL keep what a mark means to a run. The module SHALL find the folder through `skills/mflib/layout.py` and SHALL hold no command line of its own. It SHALL have one builder for the text of each mark an agent writes — `build.halt`, `build.closing`, `cut.halt` in its two forms, `integrate.red`, `integrate.settled`, `release.held`, `release.flag` and `rescue.md` — and one for `release.pre`: `conduct.py mark` SHALL write the first through them, and `release.py pre` the last.
 
 A mark has a head when its text holds exactly one `head:` line whose value, the text after `head:` less spaces, tabs and a carriage return, is 7 to 40 lower-case hexadecimal digits; else it has none. `HEAD`, a branch name, a value on the next line and two `head:` lines are no head. A `build.done` with no head SHALL be no done build, a `build.simplified` with none SHALL be absent, a `build.halt` with none SHALL be stale, a `release.pre` with none SHALL stop its caller, and an `integrate.red` with none SHALL, outside a merge, be a red gate on another head.
 
-The module's read SHALL open the change folder without making it, follow no link, not block, take a regular file alone, read at most `65,536` bytes — `1,048,576` for `plan-check.txt`, `gate.red` and `build-notes.md` — and decode them strictly. A mark that stops a version — `build.halt`, `cut.halt`, `integrate.red`, `integrate.md` and `release.held` — and stands as a link, a pipe, a folder, over the bound or with a byte that is not UTF-8 SHALL halt its version, naming the mark; `conduct.py status` SHALL name a stop mark that `stage_of` reads and go on, and the viewer SHALL show a version whose stop mark `stage_of` reads as `unread`, with the error, and raise nothing; `build.halt` and `cut.halt` SHALL stop through their own checks and show the version halted in the viewer by `build.halt`'s text alone. A mark that lets a run go on — `build.done`, `build.simplified`, `stacked-on`, `integrate.settled` and `plan-check.txt` — that cannot be read SHALL be absent, and the check it holds SHALL run again. A `gate.red` that cannot be read SHALL read as no output, a plain red gate. `rescue.md` and `integrate.settled` SHALL be read for their time alone, by `lstat` of a regular file. `replan.mark` and `release.flag` SHALL stand when anything stands at their name, no link followed, and their text SHALL be read by no script. A missing `release.pre` or one that cannot be read SHALL stop its caller, naming it, and the conductor's drop test SHALL take it only when it reads whole.
+The module's read SHALL open the change folder without making it, follow no link, not block, take a regular file alone, read at most `65,536` bytes — `1,048,576` for `plan-check.txt`, `gate.red` and `build-notes.md` — and decode them strictly. A mark that stops a version — `build.halt`, `cut.halt`, `integrate.red`, `integrate.md` and `release.held` — and stands as a link, a pipe, a folder, over the bound or with a byte that is not UTF-8 SHALL halt its version, naming the mark; `conduct.py status` SHALL name a stop mark that `stage_of` reads and go on, and the viewer SHALL show a version whose stop mark `stage_of` reads as `unread`, with the error, and raise nothing; `build.halt` and `cut.halt` SHALL stop through their own checks and show the version halted in the viewer by `build.halt`'s text alone. A mark that lets a run go on — `build.done`, `build.simplified`, `stacked-on`, `integrate.settled` and `plan-check.txt` — that cannot be read SHALL be absent, and the check it holds SHALL run again. A `gate.red` that cannot be read SHALL read as no output, a plain red gate. `rescue.md` and `integrate.settled` SHALL be read for their time alone, by `lstat` of a regular file. `replan.mark` and `release.flag` SHALL stand when anything stands at their name, no link followed, and their text SHALL be read by no script; `release.py` SHALL test `release.flag` through the module's `present`. A missing `release.pre` or one that cannot be read SHALL stop its caller, naming it, and the conductor's drop test SHALL take it only when it reads whole.
 
 The module's write SHALL stage `<name>.tmp` under the change folder's descriptor and refuse a link; a failure SHALL raise to the caller, which SHALL keep its own answer: the conductor's close, the plan check and the gate stop with exit 1, a diagnosis halts its version, an `integrate.md` stops it with exit 1, and a failed write of `stacked-on` halts its version and not the run. A hard link at the mark SHALL keep the other name's text. The module's removal SHALL unlink by name under the change folder's descriptor, say nothing of a missing name, and raise on a folder or a linked change folder; `release.py`'s removals of `release.pre` and `release.flag` SHALL go through it and halt the script naming the mark. A saved patch SHALL take the first `release.discarded.<n>.patch` at which nothing stands, no link followed.
 
@@ -8122,3 +8122,31 @@ A push of the default branch that origin refuses, origin being readable, SHALL r
 #### Scenario: The third lost race
 - **WHEN** one version loses a third race in a row
 - **THEN** that version halts naming the races, and the run's other versions go on
+
+### Requirement: One command writes the marks an agent writes
+
+`conduct.py mark <change-id> <name> [options]`, each option given as `--name=<value>`, SHALL write one mark of `.minions/changes/<change-id>/` through the builder of `skills/mflib/marks.py` that owns its text, for the names `build.halt`, `build.closing`, `cut.halt`, `integrate.red`, `integrate.settled`, `release.held`, `release.flag` and `rescue.md`, and for no other: `build-notes.md`, `integrate.md`, `integrate.resolved` and `build.discarded.patch` stay prose writes. Each name SHALL take one set of options and no other — `build.halt` `--sub-task`, `--stop` and `--evidence`; `cut.halt` `--doubt` with `--at`, or `--failed`; `integrate.settled` one `--keeps` or more; `release.held` `--reason`; `release.flag` `--prose`; `rescue.md` `--halt`, `--sub-task`, `--cause` and `--proposal`; `build.closing` and `integrate.red` none — and `--tree` besides. A mark with a head SHALL hold the full sha `git rev-parse HEAD` prints in the tree, the cwd unless `--tree` names one, and no agent SHALL type it. `integrate.red` SHALL hold `gate red`, the day's date and the head, one line each; `build.halt` SHALL hold its evidence on one line of at most 2,000 characters. The command SHALL print `mark: ok — <name> written` and exit 0; print `mark: fail — <why>` and exit 1 when the write fails, a link at the mark among its causes; and print `mark: cannot run — <why>` and exit 2, writing nothing, for a change id that is no `<digits>-<slug>`, an old layout, a name or options no form holds, a value empty after its spaces are trimmed, or a tree git cannot read. It SHALL change no reader of a mark.
+
+#### Scenario: A red gate at integrate
+- **WHEN** an integrate worker in the primary runs `conduct.py mark <id> integrate.red --tree=<worktree>`
+- **THEN** `integrate.red` holds `gate red`, the date and `head:` the worktree's `HEAD`, and `red_head` reads that head
+
+#### Scenario: A cut halt in either form
+- **WHEN** the cut runs the command with `--doubt` and `--at`, or with `--failed`
+- **THEN** `cut.halt` holds `<id> waits on one doubt: <doubt> · <at>`, or `<id> failed: <check>`, on one line
+
+#### Scenario: A build halt with a long evidence
+- **WHEN** the build runs the command with an evidence of more than 2,000 characters over several lines
+- **THEN** `build.halt` holds the evidence on one line of 2,000 characters, and `build_halt` reads its sub-task, stop and head
+
+#### Scenario: A value that starts with a dash
+- **WHEN** the build runs the command with `--evidence=- exit 1`
+- **THEN** `build.halt` holds `evidence: - exit 1`
+
+#### Scenario: A mark the command does not own
+- **WHEN** the command is run for `integrate.md`
+- **THEN** it prints `mark: cannot run — <why>`, exits 2 and writes nothing
+
+#### Scenario: A link at the mark
+- **WHEN** a link stands at `release.held` and the command is run for it
+- **THEN** it prints `mark: fail — <why>`, exits 1 and leaves the link

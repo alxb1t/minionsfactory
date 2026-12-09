@@ -52,9 +52,9 @@ plan to it, and name the conflict in Step 9. Missing root `AGENTS.md` → **halt
   found, and every halt of the steps.
 - **A package the brief lists** — commits without a halt. The brief stays evidence: the run compares the committed rows
   with the copy it queued, never with the brief (D62).
-- **An unattended halt** writes one line to `.minions/changes/<change-id>/cut.halt` —
-  `<change-id> waits on one doubt: <the doubt> · <path:line>`, or `<change-id> failed: <the check>` — commits nothing,
-  and ends its turn.
+- **An unattended halt** runs `uv run --script ../mf-ship/scripts/conduct.py mark <change-id> cut.halt`, `../mf-ship/`
+  resolved from this skill's package, with `--doubt=<the doubt> --at=<path:line>` or `--failed=<the check>`. It writes the
+  one line of `cut.halt`. Give each value in single quotes, and a single quote inside one as `'\''`. The halt commits nothing and ends its turn.
 
 Echo every parameter before anything else. A required one missing → **halt** and ask for it. Never infer one: not
 the id from the highest directory, not the bump from the id.
