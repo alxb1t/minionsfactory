@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- `tests/test_halt_pins.py` pins the text each producer writes for a cap, an amend, a verify halt, a usage limit, a re-plan, a semantic conflict, a release drop or resume and a cut halt, and the route each reader takes over a literal halt, with the cases A1–A6 of the mutation run, so a move of the halt words to a home shows (0178-halts, phase 1).
+
 ## [0.142.0] - 2026-12-09
 
 Gate: local 9m49s · CI not read under mf-ship · 0.141.0: local 12m23s · CI not read under mf-ship

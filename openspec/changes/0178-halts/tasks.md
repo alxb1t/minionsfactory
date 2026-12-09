@@ -4,7 +4,7 @@ Pin the halts, build the home and its kind, move each producer and consumer, rec
 
 ## Progress
 
-- [ ] 1 — Pins · moderate
+- [x] 1 — Pins · moderate
 - [ ] 2 — The home · moderate
 - [ ] 3 — The producers · hard
 - [ ] 4 — The consumers · hard
@@ -14,27 +14,27 @@ Pin the halts, build the home and its kind, move each producer and consumer, rec
 
 Each pin passes on today's code and spells the halt as a literal, per [D5](design.md#d5). A test name carries a stem, as its task spells it, so each `Verify:` selects its own tests with `-k`. A pin that starts the conductor's `Run` and passes 1 s carries the `slow` marker: its `Verify:` runs it, `make check` skips it and `make gate` runs it.
 
-- [ ] 1.1 Create `tests/test_halt_pins.py` with a docstring. Pin the cap texts of `converge.cap` (`cap reached, R1, R2 open · security R2 · pickup R3`) and `converge.fix` (`cap reached — the gate is red, exit 1 after one more fix pass`) in `test_cap_producers_hold_their_text`.
+- [x] 1.1 Create `tests/test_halt_pins.py` with a docstring. Pin the cap texts of `converge.cap` (`cap reached, R1, R2 open · security R2 · pickup R3`) and `converge.fix` (`cap reached — the gate is red, exit 1 after one more fix pass`) in `test_cap_producers_hold_their_text`.
   Verify: `uv run pytest tests/test_halt_pins.py -k cap_producers -q` exits `0`.
-- [ ] 1.2 Pin in `test_amend_producers_hold_their_text` the texts of `converge.fix` (`amend needed — R1`), `converge.planned` (`amend needed — plan check: 1.1`) and `converge.amends` (`amend needed — R2`).
+- [x] 1.2 Pin in `test_amend_producers_hold_their_text` the texts of `converge.fix` (`amend needed — R1`), `converge.planned` (`amend needed — plan check: 1.1`) and `converge.amends` (`amend needed — R2`).
   Verify: `uv run pytest tests/test_halt_pins.py -k amend_producers -q` exits `0`.
-- [ ] 1.3 Pin in `test_verify_producers_hold_their_text` the text of `converge.gated` (`verify: halt — 1.1, 1.2`), the text `gate_check.check_verify` stops with, which opens `verify: halt — a`, and the line `verify_check.main` prints (`verify: halt — I19: 1.1`).
+- [x] 1.3 Pin in `test_verify_producers_hold_their_text` the text of `converge.gated` (`verify: halt — 1.1, 1.2`), the text `gate_check.check_verify` stops with, which opens `verify: halt — a`, and the line `verify_check.main` prints (`verify: halt — I19: 1.1`).
   Verify: `uv run pytest tests/test_halt_pins.py -k verify_producers -q` exits `0`.
-- [ ] 1.4 Pin in `test_release_producers_hold_their_text` the lines `release._again` returns (`release: resume — v0.2.0`, `release: drop — v0.2.0 and its commit`), and in `test_cut_producers_hold_their_text` the lines `cut_check.main` prints (`cut_check: halt — <row> — <why>`, `cut_check: halt — 1 rows failed`).
+- [x] 1.4 Pin in `test_release_producers_hold_their_text` the lines `release._again` returns (`release: resume — v0.2.0`, `release: drop — v0.2.0 and its commit`), and in `test_cut_producers_hold_their_text` the lines `cut_check.main` prints (`cut_check: halt — <row> — <why>`, `cut_check: halt — 1 rows failed`).
   Verify: `uv run pytest tests/test_halt_pins.py -k "release_producers or cut_producers" -q` exits `0`.
-- [ ] 1.5 Pin in `test_limit_producers_hold_their_text` the conductor's limit texts: `usage_limit` on a Codex `turn.failed` and on a 429 `result` (` · stopped by a usage limit · resets <time>`), the shadow checker's stop in `Run.checker` (` · stopped by a usage limit`) and `Run.fix`'s `codex usage limit — the fixer · resets <when>`.
+- [x] 1.5 Pin in `test_limit_producers_hold_their_text` the conductor's limit texts: `usage_limit` on a Codex `turn.failed` and on a 429 `result` (` · stopped by a usage limit · resets <time>`), the shadow checker's stop in `Run.checker` (` · stopped by a usage limit`) and `Run.fix`'s `codex usage limit — the fixer · resets <when>`.
   Verify: `uv run pytest tests/test_halt_pins.py -k limit_producers -q` exits `0`.
-- [ ] 1.6 Pin in `test_conflict_producers_hold_their_text` the reasons of `stage_of` (`semantic conflict: <note>.md`) and `_check_integrate` (`integrate halted — semantic conflict, see <note>.md`), and in `test_replan_producer_holds_its_text` the line `Run.advance` logs after a refused grant (`re-plan: R1`).
+- [x] 1.6 Pin in `test_conflict_producers_hold_their_text` the reasons of `stage_of` (`semantic conflict: <note>.md`) and `_check_integrate` (`integrate halted — semantic conflict, see <note>.md`), and in `test_replan_producer_holds_its_text` the line `Run.advance` logs after a refused grant (`re-plan: R1`).
   Verify: `uv run pytest tests/test_halt_pins.py -k "conflict_producers or replan_producer" -q` exits `0`.
-- [ ] 1.7 Pin in `test_verify_limit_amend_readers_route_by_literal_halts` the routes of `_before_round`, `_amendable` and `_rescue_amends` over `verify: halt — 1.1`, `converge worker exit 1 · stopped by a usage limit` and `amend needed — R1`.
+- [x] 1.7 Pin in `test_verify_limit_amend_readers_route_by_literal_halts` the routes of `_before_round`, `_amendable` and `_rescue_amends` over `verify: halt — 1.1`, `converge worker exit 1 · stopped by a usage limit` and `amend needed — R1`.
   Verify: `uv run pytest tests/test_halt_pins.py -k route_by_literal_halts -q` exits `0`.
-- [ ] 1.8 Pin A1 in `test_a1_a_build_hold_over_a_verify_halt_is_not_diagnosed` and A2 in `test_a2_a_build_hold_over_a_usage_limit_is_rescued`, each through `Run.rescue` over a converge halt of those words.
+- [x] 1.8 Pin A1 in `test_a1_a_build_hold_over_a_verify_halt_is_not_diagnosed` and A2 in `test_a2_a_build_hold_over_a_usage_limit_is_rescued`, each through `Run.rescue` over a converge halt of those words.
   Verify: `uv run pytest tests/test_halt_pins.py -k "a1_ or a2_" -q` exits `0`.
-- [ ] 1.9 Pin A3 in `test_a3_design_cap_counts_this_changes_replans`, A4 in `test_a4_a_blocker_r1_does_not_match_r12` and A5 in `test_a5_design_cap_on_an_unread_card_file_is_false`, each through `Run.design_cap`. Pin in `test_cap_readers_route_by_literal_halts` the routes of `stage_of`, `_is_cap` and `grant` over `cap reached, R1 open · head a`.
+- [x] 1.9 Pin A3 in `test_a3_design_cap_counts_this_changes_replans`, A4 in `test_a4_a_blocker_r1_does_not_match_r12` and A5 in `test_a5_design_cap_on_an_unread_card_file_is_false`, each through `Run.design_cap`. Pin in `test_cap_readers_route_by_literal_halts` the routes of `stage_of`, `_is_cap` and `grant` over `cap reached, R1 open · head a`.
   Verify: `uv run pytest tests/test_halt_pins.py -k "a3_ or a4_ or a5_ or cap_readers" -q` exits `0`.
-- [ ] 1.10 Pin A6 in `test_a6_an_integrate_halt_that_is_no_conflict_is_not_supervised` through `Run.supervise`. Pin in `test_release_and_cut_readers_route_by_literal_lines` the routes of `Run.stage`'s settled note, `Run.advance`'s read of the release's last line and `_cut_checked`'s halt line.
+- [x] 1.10 Pin A6 in `test_a6_an_integrate_halt_that_is_no_conflict_is_not_supervised` through `Run.supervise`. Pin in `test_release_and_cut_readers_route_by_literal_lines` the routes of `Run.stage`'s settled note, `Run.advance`'s read of the release's last line and `_cut_checked`'s halt line.
   Verify: `uv run pytest tests/test_halt_pins.py -k "a6_ or release_and_cut_readers" -q` exits `0`.
-- [ ] 1.11 Pin in `test_converge_readers_route_by_literal_halts` the routes of `before_round`, `unanswered`, `answered_amends` and `gated`'s read of a `verify: halt` line, and `findings.halt_ids` over `halt — amend needed — R1, S2 · head a`.
+- [x] 1.11 Pin in `test_converge_readers_route_by_literal_halts` the routes of `before_round`, `unanswered`, `answered_amends` and `gated`'s read of a `verify: halt` line, and `findings.halt_ids` over `halt — amend needed — R1, S2 · head a`.
   Verify: `uv run pytest tests/test_halt_pins.py -k converge_readers -q` exits `0`.
 
 ## 2 — The home
