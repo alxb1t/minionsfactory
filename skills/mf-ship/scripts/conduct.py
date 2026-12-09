@@ -73,6 +73,8 @@ PUSH_RETRIES = (0, 10)
 # number. Why: 0179-shared-main design D2.
 RESERVE = "refs/heads/mf/changes/"
 RESERVE_TRIES = 8
+# The lost races in a row that halt a version. Why: 0179-shared-main design D5.
+RACES = 3
 REJOIN_POLL = 10
 # The most of a file a worker leaves that `_bounded` reads.
 READ_BYTES = 65536
@@ -405,6 +407,10 @@ class Stop(Exception):
 
 class Unreachable(Stop):
     """A read of `origin` that failed: the run waits on it, and halts on no other."""
+
+
+class Raced(Exception):
+    """A push lost to another line and the run reset to origin: read the stage again."""
 
 
 class Marked(Stop):
@@ -1598,11 +1604,13 @@ def _release_tip(
             f" /mf-release {change} merges it on their yes"
         )
     own = _maybe(tree, "rev-parse", "-q", "--verify", f"refs/tags/{tag}^{{commit}}")
-    if own is not None and own != _git(tree, "rev-parse", "HEAD"):
+    default = default_branch(primary)
+    moved = not _ancestor(tree, default, "HEAD")
+    elsewhere = own is not None and own != _git(tree, "rev-parse", "HEAD")
+    if elsewhere and not (moved and _ancestor(tree, str(own).strip(), default)):
         return "released", f"{tag} is tagged on another commit: a person reads this tip"
     stated = "is not tagged" if own is None else "is tagged"
-    default = default_branch(primary)
-    if not _ancestor(tree, default, "HEAD"):
+    if moved:
         if why := _undroppable(primary, tree, change, default):
             undo = "" if own is None else f"git tag -d {tag}, "
             return "released", (
@@ -4656,6 +4664,8 @@ class Run:
         self.repaired: set[str] = set()
         # Each version's lost races in a row. Why: 0179-shared-main design D5.
         self.races: dict[str, int] = {}
+        # The change whose release a push of `advance` is making, else None.
+        self.racing: str | None = None
         self.grants_auto: dict[str, bool] = {}
         self.outs: dict[tuple[str, str], Path] = {}
         self.lines = ShipLines([], [])
@@ -5926,13 +5936,20 @@ class Run:
                 if stage == "release":
                     finished = self.finish_release(change, cwd, denied)
                     if finished is None:
-                        with self.guard:
-                            self.races[change] = self.races.get(change, 0) + 1
+                        self.lose(change, _tag_of(self.primary, change) or change)
                         continue
                     if not finished:
                         return None
-                if stage == "release" and not self.push_left(PUSH_RETRIES):
-                    return None
+                if stage == "release":
+                    self.racing = change
+                    try:
+                        pushed = self.push_left(PUSH_RETRIES)
+                    except Raced:
+                        continue
+                    finally:
+                        self.racing = None
+                    if not pushed:
+                        return None
                 restamped: list[str] = []
                 ask = functools.partial(
                     check, self.primary, stage, version, phase=phase, notes=restamped
@@ -5989,6 +6006,8 @@ class Run:
                 close = numbered and _unticked(cwd, change) is None
                 close = close and not _closed(minions, cwd, change)
                 if stage == "release":
+                    with self.guard:
+                        self.races.pop(change, None)
                     if tag := _tag_of(self.primary, version.change):
                         self.released.append(tag)
                         if self.offline:
@@ -7145,6 +7164,51 @@ class Run:
         finally:
             shutil.rmtree(scratch, ignore_errors=True)
 
+    def lose(self, change: str, tag: str) -> None:
+        """Count a lost race of `change`; the one at `RACES` in a row stops its version.
+
+        Why: 0179-shared-main design D5.
+        """
+        with self.guard:
+            lost = self.races[change] = self.races.get(change, 0) + 1
+        if lost >= RACES:
+            raise Stop(1, mflib.halts.race_limit(tag, RACES))
+
+    def recover(self, change: str, url: str) -> bool:
+        """Reset a lost race to origin when this run's one release merge is all it lost.
+
+        Return whether it did. Any other divergence is left to halt the run.
+        Why: 0179-shared-main design D5.
+        """
+        primary = self.primary
+        tree = _worktrees(primary).get(change)
+        default = _push_default(primary, url)
+        tip = _origin_tip(primary, url, default)
+        if tree is None or tip is None:
+            return False
+        _fetch_tip(primary, url, default, tip, [])
+        local = _git(primary, "rev-parse", f"refs/heads/{default}").strip()
+        if _history_ancestor(primary, tip, local):
+            return False
+        commits = _history(primary, "rev-list", "--first-parent", f"{tip}..{local}")
+        head = _git(tree, "rev-parse", "HEAD").strip()
+        if (
+            _second_parents(primary, commits.split()) != {head}
+            or len(commits.split()) != 1
+            or not _merges_a_release(primary, commits, _release_tags(primary))
+            or _maybe(primary, "symbolic-ref", "--short", "HEAD") != f"{default}\n"
+            or _dirty(primary)
+            or _dirty(tree)
+        ):
+            return False
+        tag = _tag_of(primary, change) or change
+        _git(primary, "reset", "--hard", tip)
+        _git(primary, "tag", "-d", tag)
+        _make_tags(primary, tip)
+        self.log.event("run", "sync", mflib.halts.raced(tag))
+        self.lose(change, tag)
+        return True
+
     def push_left(self, tries: tuple[int, ...]) -> bool:
         """Push what a release merged and left; return False when that halted the run.
 
@@ -7160,6 +7224,10 @@ class Run:
                 ):
                     raise changed
                 notes: list[str] = []
+                if self.racing and (url := _read_url(self.primary, True)) is not None:
+                    default = _push_default(self.primary, url)
+                    if tip := _origin_tip(self.primary, url, default):
+                        _fetch_tip(self.primary, url, default, tip, notes)
                 unpushed = _unpushed(
                     self.primary,
                     first_read=True,
@@ -7218,6 +7286,13 @@ class Run:
                     if read.returncode != 0:
                         self.waited(_why(read))
                         return None
+                    if (
+                        self.racing
+                        and kind == "heads"
+                        and name == _push_default(self.primary, url)
+                        and self.recover(self.racing, url)
+                    ):
+                        raise Raced
                     self.halt(
                         "run", f"git push origin {name} failed, exit {done.returncode}"
                     )

@@ -7,7 +7,7 @@ The phases: the reservation, its check, the reads of origin, the recovery, and t
 - [x] 1 — Reserve · moderate
 - [x] 2 — Check · moderate
 - [x] 3 — Reads · moderate
-- [ ] 4 — Recover · moderate
+- [x] 4 — Recover · moderate
 - [ ] 5 — Race · moderate
 
 ## 1 — Reserve
@@ -47,13 +47,13 @@ The phases: the reservation, its check, the reads of origin, the recovery, and t
 
 ## 4 — Recover
 
-- [ ] 4.1 In `skills/mflib/halts.py` add `RACE`, `raced` and `race_limit` ([D7](design.md#d7)), following the recipe *A halt kind* of `docs/recipes.md`. Add `lost the race` to `HALT_WORDS` of `tests/test_structure.py`, and `test_lost_the_race_text_is_held` to `tests/test_halt_pins.py`.
+- [x] 4.1 In `skills/mflib/halts.py` add `RACE`, `raced` and `race_limit` ([D7](design.md#d7)), following the recipe *A halt kind* of `docs/recipes.md`. Add `lost the race` to `HALT_WORDS` of `tests/test_structure.py`, and `test_lost_the_race_text_is_held` to `tests/test_halt_pins.py`.
   Verify: `uv run pytest -q tests/test_halt_pins.py -k test_lost_the_race_text` exits `0`.
-- [ ] 4.2 In `skills/mf-release/scripts/release.py` make `_again` drop a tip whose tag names a commit the default branch holds, and leave that tag ([D6](design.md#d6)). In `_release_tip` of `conduct.py` read that tip as stage `release`. Add `test_anothers_tag_pre_leaves_it` and `test_anothers_tag_tip_reads_release` to `tests/test_shared_main.py`, and fix each case of `tests/test_release.py` and `tests/test_mark_pins.py` this turns red.
+- [x] 4.2 In `skills/mf-release/scripts/release.py` make `_again` drop a tip whose tag names a commit the default branch holds, and leave that tag ([D6](design.md#d6)). In `_release_tip` of `conduct.py` read that tip as stage `release`. Add `test_anothers_tag_pre_leaves_it` and `test_anothers_tag_tip_reads_release` to `tests/test_shared_main.py`, and fix each case of `tests/test_release.py` and `tests/test_mark_pins.py` this turns red.
   Verify: `uv run pytest -q tests/test_shared_main.py -k test_anothers_tag` exits `0`.
-- [ ] 4.3 In `conduct.py` add `Raced`, `RACES`, `Run.races`, `Run.racing` and `Run.recover` ([D5](design.md#d5)), and call `Run.recover` from `Run.push` only while `Run.racing` names a change, when a push of `refs/heads/<default>` is refused and origin reads. `Run.recover` fetches with `_fetch_tip` and needs origin's tip to be no ancestor of local main. `Run.push_left` fetches with `_fetch_tip` before `_unpushed` while `Run.racing` names a change, and the count of 3.4 halts the version at `RACES` with `halts.race_limit`. `Run.advance` sets `Run.racing` around `push_left`, catches `Raced` and goes back to `self.stage`, and clears `Run.races` for the change at its release.
+- [x] 4.3 In `conduct.py` add `Raced`, `RACES`, `Run.races`, `Run.racing` and `Run.recover` ([D5](design.md#d5)), and call `Run.recover` from `Run.push` only while `Run.racing` names a change, when a push of `refs/heads/<default>` is refused and origin reads. `Run.recover` fetches with `_fetch_tip` and needs origin's tip to be no ancestor of local main. `Run.push_left` fetches with `_fetch_tip` before `_unpushed` while `Run.racing` names a change, and the count of 3.4 halts the version at `RACES` with `halts.race_limit`. `Run.advance` sets `Run.racing` around `push_left`, catches `Raced` and goes back to `self.stage`, and clears `Run.races` for the change at its release.
   Verify: `git grep -n -F "Raced" -- skills/mf-ship/scripts/conduct.py` prints a line.
-- [ ] 4.4 Add `test_lost_race_resets_one_release`, `test_lost_race_leaves_a_longer_divergence_to_halt`, `test_lost_race_halts_the_version_at_the_limit` and `test_lost_race_at_the_second_read_counts` to `tests/test_shared_main.py`, and fix each case of `tests/test_local_pins_run.py`, `tests/test_local_pins_push.py` and `tests/test_conduct.py` that a refused push turns red, `push_left` stand-ins included.
+- [x] 4.4 Add `test_lost_race_resets_one_release`, `test_lost_race_leaves_a_longer_divergence_to_halt`, `test_lost_race_halts_the_version_at_the_limit` and `test_lost_race_at_the_second_read_counts` to `tests/test_shared_main.py`, and fix each case of `tests/test_local_pins_run.py`, `tests/test_local_pins_push.py` and `tests/test_conduct.py` that a refused push turns red, `push_left` stand-ins included.
   Verify: `uv run pytest -q tests/test_shared_main.py -k test_lost_race` exits `0`.
 
 ## 5 — Race

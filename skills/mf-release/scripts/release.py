@@ -589,8 +589,8 @@ def _again(
 ) -> str:
     """Return the line for `HEAD` at the release commit: drop it, or resume.
 
-    Dropped when the default branch moved past and no one else holds it.
-    Why: 0152-release-script design D8 and D10.
+    Dropped when the default branch moved past and none holds it; a held tag stays.
+    Why: 0152-release-script design D8, D10; 0179-shared-main design D6.
     """
     tag, default = keys["tag"], origin.default
     if git.ok("merge-base", "--is-ancestor", default, "HEAD"):
@@ -603,13 +603,16 @@ def _again(
     head = git.out("rev-parse", "HEAD").strip()
     if git.ok("merge-base", "--is-ancestor", head, default):
         raise halt(f"drop: HEAD is on {default} — nothing is dropped")
-    if (at := _tag_commit(git, tag)) not in (None, head):
+    at = _tag_commit(git, tag)
+    elsewhere = at not in (None, head)
+    held = elsewhere and git.ok("merge-base", "--is-ancestor", str(at), default)
+    if elsewhere and not held:
         raise halt(f"drop: {tag} is not on HEAD — nothing is dropped")
     if origin.holds(tag, head):
         raise halt(f"drop: origin holds {tag} or HEAD — nothing is dropped")
     if dirty := _dirty(git):
         raise halt(f"tree: dirty at {dirty[0]}")
-    if at:
+    if at and not held:
         git.out("tag", "-d", tag)
     git.out("reset", "-q", "--hard", "HEAD~1")
     _unmark(primary, change)

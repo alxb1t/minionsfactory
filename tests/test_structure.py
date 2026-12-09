@@ -94,6 +94,7 @@ HALT_WORDS: tuple[str, ...] = (
     "release: drop — ",
     "release: resume — ",
     "cut_check: halt — ",
+    "lost the race",
 )
 HALT_SITES: frozenset[tuple[str, str]] = frozenset()
 LIST_SITES: frozenset[tuple[str, tuple[str, ...]]] = frozenset(

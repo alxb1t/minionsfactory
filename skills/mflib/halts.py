@@ -18,6 +18,7 @@ CONFLICT = "semantic conflict"
 DROP = "release: drop — "
 RESUME = "release: resume — "
 CUT = "cut_check: halt — "
+RACE = "lost the race"
 FINAL = "final — "
 DEBT_STEP = ("debt step —", "debt step · unreadable —")
 WORKER = re.compile(r" worker exit -?\d+| timed out after ")
@@ -139,3 +140,19 @@ def cut_halt(text: str) -> str:
     e.g. "I4 — why" → "cut_check: halt — I4 — why"
     """
     return f"{CUT}{text}"
+
+
+def raced(tag: str) -> str:
+    """Return the line that says a release lost the race and goes back to integrate.
+
+    e.g. "v0.2.0" → "lost the race — v0.2.0 dropped, back to integrate"
+    """
+    return f"{RACE} — {tag} dropped, back to integrate"
+
+
+def race_limit(tag: str, limit: int) -> str:
+    """Return the text of a version halted after `limit` lost races in a row.
+
+    e.g. "v0.2.0", 3 → "lost the race 3 times in a row — v0.2.0: a person reads …"
+    """
+    return f"{RACE} {limit} times in a row — {tag}: a person reads the version"

@@ -18,11 +18,20 @@ from test_conduct import (
     _items,
     _no_codex_sessions,  # noqa: F401  (a fixture)
     _primary,
+    _releasable,
+    _release_commit,
     _released,
     _swap_runner,
     _with_origin,
     ps,  # noqa: F401  (a fixture)
 )
+from test_release import (
+    FREE,
+    Repo,
+    _cut_release,
+    repo,  # noqa: F401  (the fixture)
+)
+from test_release import _moved as _release_moved
 
 _QUEUED = "cut: queued {} · the live run takes it"
 
@@ -343,10 +352,17 @@ def test_unreserve_unreadable_origin_is_a_note(
     assert note.startswith("conduct: cannot run — origin cannot be read: ")
 
 
-def _release_tree(root: Path, change: str = "0001-a", tag: str = "v0.1.0") -> Path:
-    """Return a worktree of branch `change` whose tip is the tagged release of `tag`."""
+def _release_tree(
+    root: Path, change: str = "0001-a", tag: str = "v0.1.0", *, built: bool = False
+) -> Path:
+    """Return a worktree of branch `change` whose tip is the tagged release of `tag`.
+
+    A `built` tree holds a build commit under the release.
+    """
     tree = root.parent / change
     _git(root, "worktree", "add", "-q", "-b", change, str(tree))
+    if built:
+        _commit(tree, {"build.txt": ""}, "build")
     _commit(tree, {"release.txt": ""}, f"chore(release): {tag}")
     _git(tree, "tag", tag)
     return tree
@@ -379,13 +395,19 @@ def _driven(
     stop_at: tuple[str, ...],
     finish: Callable[..., bool | None] | None = None,
     said: str = "",
+    push: Callable[..., bool] | None = None,
+    races: int = 0,
+    halted: bool = False,
 ) -> tuple[Any, list[str], str | None]:
-    """Run `advance` over scripted `stages` with no worker.
+    """Run `advance` over scripted `stages`; return the run, its steps and its answer.
 
-    Return the run, the `release.py` steps it ran, and `advance`'s answer. Each step
-    says `said`, so with none the release stops at `pre`.
+    Each step says `said`, so with none the release stops at `pre`.
+    `push` stands in for `push_left`; `races` preloads the count; `halted` allows one.
     """
     run = conduct["Run"](root, "claude")
+    run.races = {"0001-a": races} if races else {}
+    if push is not None:
+        run.push_left = push
     script = iter(stages)
     steps: list[str] = []
     module = conduct["Run"].advance.__globals__
@@ -398,7 +420,7 @@ def _driven(
     if finish is not None:
         run.finish_release = finish
     answer = run.advance(conduct["Version"]("0001-a", tree), stop_at)
-    assert run.halts == [], run.halts
+    assert halted or run.halts == [], run.halts
     return run, steps, answer
 
 
@@ -600,3 +622,183 @@ def test_reads_two_skips_merge_when_origin_moved(
         said="said",
     )
     assert (failed.races, answer) == ({}, None)
+
+
+@pytest.mark.slow
+def test_anothers_tag_pre_leaves_it(repo: Repo) -> None:  # noqa: F811
+    head = _cut_release(repo)
+    _release_moved(repo)
+    # The tag names a commit main holds: another line's release.
+    repo.git("tag", "-f", "v0.2.0", "main")
+    main = repo.git("rev-parse", "main").strip()
+    code, lines = repo.pre(*FREE)
+    assert (code, lines[-1]) == (0, "release: drop — v0.2.0 and its commit")
+    assert repo.head == head
+    # mutant: delete the tag with the tip
+    assert repo.git("rev-parse", "v0.2.0^{commit}").strip() == main
+    assert not (repo.run_folder / "release.pre").exists()
+
+
+def test_anothers_tag_tip_reads_release(tmp_path: Path) -> None:
+    conduct = _conduct()
+    root, tree = _releasable(tmp_path)
+    _release_commit(root, tree)
+    tip = conduct["_release_tip"]
+    _commit(root, {"moved.txt": "x\n"}, "main moves")
+    # A tag on a commit main holds, main moved past the tip: pre drops it.
+    # mutant: read it as tagged on another commit
+    _git(tree, "tag", "v0.1.0", "main")
+    assert tip(root, tree, "0001-todo", "v0.1.0") == (
+        "release",
+        "v0.1.0 is tagged; main moved: release.py pre drops it",
+    )
+    # A tag on a commit main does not hold is a person's.
+    _git(tree, "tag", "-f", "v0.1.0", "HEAD~1")
+    assert tip(root, tree, "0001-todo", "v0.1.0") == (
+        "released",
+        "v0.1.0 is tagged on another commit: a person reads this tip",
+    )
+
+
+_LOST = "run · sync — lost the race — v0.1.0 dropped, back to integrate"
+
+
+def _lost(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, moved: bool = True
+) -> tuple[dict[str, Any], Path, Path, Path, str, Any]:
+    """Return a run that merged `0001-a`'s release and, when `moved`, lost the push.
+
+    Another line released `v0.1.0` on origin first. The run's `racing` names the change.
+    """
+    conduct, root, origin = _line(tmp_path, monkeypatch)
+    other = _another(tmp_path, origin)
+    tree = _release_tree(root, built=True)
+    head = _git(tree, "rev-parse", "HEAD~1").strip()
+    conduct["_record_release"](root, "0001-a", head)
+    _git(root, "merge", "-q", "--no-ff", "-m", "Merge the release", "0001-a")
+    release = _another_release(other) if moved else ""
+    run = conduct["Run"](root, "claude")
+    run.racing = "0001-a"
+    return conduct, root, origin, tree, release, run
+
+
+def test_lost_race_resets_one_release(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    conduct, root, origin, tree, release, run = _lost(tmp_path, monkeypatch)
+    with pytest.raises(conduct["Raced"]):
+        run.push_left((0,))
+    # mutant: leave main where the run merged it
+    assert _git(root, "rev-parse", "main") == _git(origin, "rev-parse", "main")
+    assert _git(root, "rev-parse", "v0.1.0^{commit}").strip() == release
+    assert _LOST in _events(run)
+    assert run.races == {"0001-a": 1}
+    assert run.halts == []
+    # `advance` goes back to the stage it reads, and `racing` ends with the push.
+    seen: list[str | None] = []
+
+    def raced(tries: tuple[int, ...]) -> bool:
+        seen.append(run.racing)
+        raise conduct["Raced"]
+
+    stages = [("release", "clean"), ("integrate", "behind")]
+    again, _, answer = _driven(
+        conduct,
+        monkeypatch,
+        root,
+        tree,
+        stages,
+        ("integrate",),
+        finish=lambda change, cwd, denied: True,
+        said="said",
+        push=raced,
+    )
+    assert (answer, seen, again.racing) == ("integrate", ["0001-a"], None)
+    # A release that lands clears its lost races.
+    # mutant: leave the count when the release lands
+    released, _, answer = _driven(
+        conduct,
+        monkeypatch,
+        root,
+        tree,
+        [("release", "clean")],
+        (),
+        finish=lambda change, cwd, denied: True,
+        said="said",
+        push=lambda tries: True,
+        races=2,
+    )
+    assert (answer, released.races, released.released) == (None, {}, ["v0.1.0"])
+
+
+@pytest.mark.parametrize(
+    "case",
+    ["unmoved", "second-commit", "dirty-primary", "dirty-tree", "other-branch"]
+    + ["tree-moved"],
+)
+def test_lost_race_leaves_a_longer_divergence_to_halt(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, case: str
+) -> None:
+    _, root, origin, tree, _, run = _lost(
+        tmp_path, monkeypatch, moved=case != "unmoved"
+    )
+    if case == "second-commit":
+        _commit(root, {"after.txt": ""}, "after the release")
+    if case == "dirty-primary":
+        (root / "stray.txt").write_text("x\n")
+    if case == "dirty-tree":
+        (tree / "stray.txt").write_text("x\n")
+    if case == "other-branch":
+        _git(root, "switch", "-q", "-c", "side")
+    if case == "tree-moved":
+        _commit(tree, {"later.txt": ""}, "after the merge")
+    main = _git(root, "rev-parse", "main")
+    # mutant: reset whatever the guards say
+    assert run.recover("0001-a", str(origin)) is False
+    assert _git(root, "rev-parse", "main") == main
+    assert _git(root, "tag", "--list", "v0.1.0").strip() == "v0.1.0"
+    assert run.races == {}
+    if case == "second-commit":
+        # The refused push halts the run, as before.
+        assert run.push_left((0,)) is False
+        assert run.halts[-1][0] == "run"
+
+
+def test_lost_race_halts_the_version_at_the_limit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    conduct, _, _, _, _, run = _lost(tmp_path, monkeypatch)
+    run.races = {"0001-a": conduct["RACES"] - 1}
+    # mutant: count a race and never stop
+    with pytest.raises(conduct["Stop"]) as stopped:
+        run.push_left((0,))
+    assert str(stopped.value) == (
+        "lost the race 3 times in a row — v0.1.0: a person reads the version"
+    )
+    assert run.races == {"0001-a": 3}
+
+
+def test_lost_race_at_the_second_read_counts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    conduct, root, _, tree, _, _ = _lost(tmp_path, monkeypatch, moved=False)
+    stages = [("release", "clean")] * 3
+    run, _, answer = _driven(
+        conduct,
+        monkeypatch,
+        root,
+        tree,
+        stages,
+        (),
+        finish=lambda change, cwd, denied: None,
+        said="said",
+        halted=True,
+    )
+    # mutant: leave the second read's loss out of the limit
+    assert answer is None
+    assert run.halts == [
+        (
+            "0001-a",
+            "lost the race 3 times in a row — v0.1.0: a person reads the version",
+        )
+    ]

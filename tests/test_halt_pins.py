@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import mflib.findings
+import mflib.halts
 import mflib.statuslog
 import pytest
 import test_conduct
@@ -339,6 +340,18 @@ def test_cut_producers_hold_their_text(
     assert code == 1
     assert halts[0].startswith("cut_check: halt — P13 — ")
     assert halts[-1] == "cut_check: halt — 1 rows failed"
+
+
+def test_lost_the_race_text_is_held() -> None:
+    raced = mflib.halts.raced("v0.2.0")
+    limit = mflib.halts.race_limit("v0.2.0", 3)
+
+    assert raced == "lost the race — v0.2.0 dropped, back to integrate"
+    assert limit == (
+        "lost the race 3 times in a row — v0.2.0: a person reads the version"
+    )
+    assert mflib.halts.leads("lost the race", raced)
+    assert mflib.halts.holds("lost the race", limit)
 
 
 # --- the conductor's readers of a halt --------------------------------------------
