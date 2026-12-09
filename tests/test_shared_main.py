@@ -117,6 +117,7 @@ def test_reserve_next_id_counts_origins_branches(
     assert conduct["_next_id"](root) == 21
 
 
+@pytest.mark.slow
 def test_reserve_cut_pushes_a_branch_to_origin(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -129,6 +130,39 @@ def test_reserve_cut_pushes_a_branch_to_origin(
     )
     assert cut("b") == _QUEUED.format("0002-b")
     assert _reserved(origin) == ["0001", "0002"]
+
+
+def test_reserve_cut_reads_origins_tip_before_it_numbers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    conduct, root, origin = _line(tmp_path, monkeypatch)
+    other = _another(tmp_path, origin)
+    cut = _cutter(conduct, root, tmp_path)
+    # Another line shipped 0003 and ended its branch since this machine read origin.
+    # mutant: number the cut from the tracking ref as it stands
+    _commit(other, {"openspec/changes/archive/0003-z/proposal.md": ""}, "ship 0003-z")
+    _git(other, "push", "-q", "origin", "main")
+    assert cut("a") == _QUEUED.format("0004-a")
+    assert _reserved(origin) == ["0004"]
+
+
+def test_reserve_pushes_only_the_tip_origin_lists(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    conduct, root, origin = _line(tmp_path, monkeypatch)
+    # A ref a worker moved names a commit origin does not hold.
+    # mutant: push the tracking ref's commit whatever origin lists
+    _commit(root, {"secret.txt": ""}, "not on origin")
+    _git(
+        root, "update-ref", "refs/remotes/origin/main", _git(root, "rev-parse", "main")
+    )
+    with pytest.raises(conduct["Stop"]) as stop:
+        conduct["_reserve"](root, 1)
+    assert stop.value.code == 2
+    assert str(stop.value) == (
+        "cut: cannot run — refs/remotes/origin/main is not the main origin lists"
+    )
+    assert _reserved(origin) == []
 
 
 def test_reserve_refused_takes_the_next_number(
@@ -162,6 +196,7 @@ def test_reserve_same_commit_takes_the_next_number(
     assert set(conduct["_cuts"](root)) == {"0002-a"}
 
 
+@pytest.mark.slow
 def test_reserve_refused_every_try_stops_cut_with_exit_2(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -283,6 +318,7 @@ def test_unreserve_release_push_ends_the_branch(
     assert run.halts == []
 
 
+@pytest.mark.slow
 def test_unreserve_start_push_ends_the_branch(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -567,6 +603,27 @@ def test_reads_two_clears_the_tag_first(
     assert steps == ["finish"]
 
 
+def test_reads_two_unreadable_after_the_tag_goes_is_a_lost_race(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    conduct, root, origin = _line(tmp_path, monkeypatch)
+    other = _another(tmp_path, origin)
+    tree = _release_tree(root)
+    run = conduct["Run"](root, "claude")
+    steps: list[str] = []
+    run.released_by = lambda change, cwd, step, denied: steps.append(step) or "said"
+    _another_release(other)
+
+    def down(*args: object, **kwargs: object) -> None:
+        raise conduct["Unreachable"](1, "origin down")
+
+    monkeypatch.setitem(conduct["main"].__globals__, "_unpushed", down)
+    # mutant: take a failed second read as no move
+    assert run.finish_release("0001-a", tree, []) is None
+    assert steps == ["finish"]
+
+
+@pytest.mark.slow
 def test_reads_two_skips_merge_when_origin_moved(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -653,6 +710,15 @@ def test_anothers_tag_tip_reads_release(tmp_path: Path) -> None:
         "release",
         "v0.1.0 is tagged; main moved: release.py pre drops it",
     )
+    # Pre may not drop it without its mark; the hand recovery leaves main's tag be.
+    # mutant: tell the person to delete a tag main holds
+    mark = root / ".minions" / "changes" / "0001-todo" / "release.pre"
+    kept = mark.read_text()
+    mark.unlink()
+    stage, said = tip(root, tree, "0001-todo", "v0.1.0")
+    assert stage == "released"
+    assert "git tag -d" not in said
+    mark.write_text(kept)
     # A tag on a commit main does not hold is a person's.
     _git(tree, "tag", "-f", "v0.1.0", "HEAD~1")
     assert tip(root, tree, "0001-todo", "v0.1.0") == (
@@ -683,6 +749,7 @@ def _lost(
     return conduct, root, origin, tree, release, run
 
 
+@pytest.mark.slow
 def test_lost_race_resets_one_release(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -765,6 +832,40 @@ def test_lost_race_leaves_a_longer_divergence_to_halt(
         assert run.halts[-1][0] == "run"
 
 
+def test_lost_race_leaves_an_ignored_file_origin_tracks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, root, origin, _, _, run = _lost(tmp_path, monkeypatch)
+    other = tmp_path / "other"
+    _commit(other, {"local.env": "theirs\n"}, "track the template")
+    _git(other, "push", "-q", "origin", "main")
+    (root / ".git" / "info" / "exclude").write_text("local.env\n")
+    (root / "local.env").write_text("mine\n")
+    main = _git(root, "rev-parse", "main")
+    # mutant: reset over an ignored file origin's commits track
+    assert run.recover("0001-a", str(origin)) is False
+    assert (root / "local.env").read_text() == "mine\n"
+    assert _git(root, "rev-parse", "main") == main
+    assert run.races == {}
+
+
+def test_lost_race_unreadable_origin_at_recover_waits(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    conduct, root, _, _, _, run = _lost(tmp_path, monkeypatch)
+    main = _git(root, "rev-parse", "main")
+
+    def down(*args: object, **kwargs: object) -> None:
+        raise conduct["Unreachable"](1, "origin down")
+
+    monkeypatch.setitem(type(run).recover.__globals__, "_origin_tip", down)
+    # mutant: let the failed read halt the version
+    assert run.push([("refs/heads/main", main)]) is None
+    assert run.halts == []
+    assert _git(root, "rev-parse", "main") == main
+
+
+@pytest.mark.slow
 def test_lost_race_halts_the_version_at_the_limit(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -779,6 +880,7 @@ def test_lost_race_halts_the_version_at_the_limit(
     assert run.races == {"0001-a": 3}
 
 
+@pytest.mark.slow
 def test_lost_race_at_the_second_read_counts(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -805,6 +907,7 @@ def test_lost_race_at_the_second_read_counts(
     ]
 
 
+@pytest.mark.slow
 def test_lost_race_refused_release_push_halts_the_run(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

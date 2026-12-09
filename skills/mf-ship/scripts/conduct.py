@@ -1612,7 +1612,9 @@ def _release_tip(
     stated = "is not tagged" if own is None else "is tagged"
     if moved:
         if why := _undroppable(primary, tree, change, default):
-            undo = "" if own is None else f"git tag -d {tag}, "
+            # A tag main holds is another line's release: it stays.
+            theirs = elsewhere and _ancestor(tree, str(own).strip(), default)
+            undo = "" if own is None or theirs else f"git tag -d {tag}, "
             return "released", (
                 f"{tag} {stated}; {default} moved and {why}, so recover by hand:"
                 f" {undo}git reset --hard HEAD~1, then /mf-integrate {change},"
@@ -2471,17 +2473,20 @@ def _origin_tip(primary: Path, url: str, default: str) -> str | None:
     return None
 
 
-def _drop_own_tag(primary: Path, tree: Path, change: str, tip: str) -> None:
+def _drop_own_tag(primary: Path, tree: Path, change: str, tip: str) -> bool:
     """Delete the local tag of `change`'s release when `tip` is no ancestor of `tree`.
 
-    Only a tag on the tree's `HEAD` goes. Why: 0179-shared-main design D4.
+    Only a tag on the tree's `HEAD` goes; return whether one did.
+    Why: 0179-shared-main design D4.
     """
     tag = _tag_of(primary, change)
     if tag is None or _ancestor(tree, tip, "HEAD"):
-        return
+        return False
     named = _maybe(tree, "rev-parse", "-q", "--verify", f"refs/tags/{tag}^{{commit}}")
     if named is not None and named.strip() == _git(tree, "rev-parse", "HEAD").strip():
         _git(primary, "tag", "-d", tag)
+        return True
+    return False
 
 
 def _fetch_tip(
@@ -5241,13 +5246,14 @@ class Run:
         if (url := _read_url(primary, first_read=True)) is None:
             return False
         notes: list[str] = []
+        dropped = False
         try:
             default = _push_default(primary, url)
             before = _git(primary, "rev-parse", f"refs/heads/{default}")
             if tip := _origin_tip(primary, url, default):
                 _fetch_tip(primary, url, default, tip, notes)
                 if tree is not None:
-                    _drop_own_tag(primary, tree, change, tip)
+                    dropped = _drop_own_tag(primary, tree, change, tip)
             _unpushed(
                 primary,
                 first_read=True,
@@ -5259,7 +5265,8 @@ class Run:
         except Unreachable as down:
             self.waited(str(down))
             self.offline = True
-            return None
+            # A dropped tag says origin moved: no merge may run without it.
+            return True if dropped else None
         for note in notes:
             self.log.event("run", "sync", note)
         return _git(primary, "rev-parse", f"refs/heads/{default}") != before
@@ -7201,6 +7208,13 @@ class Run:
             or _dirty(tree)
         ):
             return False
+        # `reset --hard` deletes an ignored file in the way of a tracked one.
+        ignored = _git(
+            primary, "ls-files", "-z", "--others", "--ignored", "--exclude-standard"
+        )
+        changed = _git(primary, "diff", "-z", "--name-only", local, tip)
+        if set(ignored.split("\0")) & set(changed.split("\0")) - {""}:
+            return False
         tag = _tag_of(primary, change) or change
         _git(primary, "reset", "--hard", tip)
         _git(primary, "tag", "-d", tag)
@@ -7290,9 +7304,14 @@ class Run:
                         self.racing
                         and kind == "heads"
                         and name == _push_default(self.primary, url)
-                        and self.recover(self.racing, url)
                     ):
-                        raise Raced
+                        try:
+                            recovered = self.recover(self.racing, url)
+                        except Unreachable as down:
+                            self.waited(str(down))
+                            return None
+                        if recovered:
+                            raise Raced
                     self.halt(
                         "run", f"git push origin {name} failed, exit {done.returncode}"
                     )
@@ -8976,6 +8995,37 @@ def _origin_numbers(primary: Path) -> list[int]:
     return [int(name) for name in names if re.fullmatch(r"[0-9]+", name)]
 
 
+def _listed_tip(primary: Path, url: str, default: str) -> str | None:
+    """Return the sha origin's `default` names; a read that fails stops the cut.
+
+    Why: 0179-shared-main design D2.
+    """
+    try:
+        return _origin_tip(primary, url, default)
+    except Unreachable as down:
+        raise Stop(2, f"conduct: cannot run — origin cannot be read: {down}") from None
+
+
+def _read_tip(primary: Path) -> None:
+    """Point the tracking ref at origin's `default` tip before a number is read.
+
+    A repo that read no origin, or keeps none, is left to `_reserve`.
+    Why: 0179-shared-main design D2.
+    """
+    url = _read_url(primary, first_read=False) if _has_origin(primary) else None
+    default = default_branch(primary)
+    if url is None or not _maybe(
+        primary, "rev-parse", "-q", "--verify", f"refs/remotes/origin/{default}"
+    ):
+        return
+    if (tip := _listed_tip(primary, url, default)) is None:
+        return
+    try:
+        _fetch_tip(primary, url, default, tip, [])
+    except Unreachable as down:
+        raise Stop(2, f"conduct: cannot run — origin cannot be read: {down}") from None
+
+
 def _reserve(primary: Path, number: int) -> bool:
     """Push the reservation of `number` to origin; return False when it is taken.
 
@@ -8989,6 +9039,9 @@ def _reserve(primary: Path, number: int) -> bool:
     tracking = f"refs/remotes/origin/{default}"
     if (tip := _maybe(primary, "rev-parse", "-q", "--verify", tracking)) is None:
         raise Stop(2, f"cut: cannot run — origin has no {default} this repo read")
+    # Origin holds what it lists: a ref a worker moved is not pushed.
+    if _listed_tip(primary, url, default) != tip.strip():
+        raise Stop(2, f"cut: cannot run — {tracking} is not the {default} origin lists")
     ref = f"{RESERVE}{number:04d}"
     push = (_kept_origin(primary) or _urls(primary))[1][0]
     done = _remote(
@@ -9115,6 +9168,7 @@ def cut(
         if not live:
             preconditions(cwd, executor)
         for _ in range(RESERVE_TRIES):
+            _read_tip(primary)
             number = _next_id(primary)
             if _reserve(primary, number):
                 break
