@@ -54,7 +54,7 @@ plan to it, and name the conflict in Step 9. Missing root `AGENTS.md` → **halt
   with the copy it queued, never with the brief (D62).
 - **An unattended halt** runs `uv run --script ../mf-ship/scripts/conduct.py mark <change-id> cut.halt`, `../mf-ship/`
   resolved from this skill's package, with `--doubt=<the doubt> --at=<path:line>` or `--failed=<the check>`. It writes the
-  one line of `cut.halt`. The halt commits nothing and ends its turn.
+  one line of `cut.halt`. Give each value in single quotes, and a single quote inside one as `'\''`. The halt commits nothing and ends its turn.
 
 Echo every parameter before anything else. A required one missing → **halt** and ask for it. Never infer one: not
 the id from the highest directory, not the bump from the id.

@@ -513,9 +513,10 @@ def _common_dir(cwd: Path) -> Path | None:
     return Path(common.strip()).resolve() if common else None
 
 
-def primary_of(cwd: Path) -> Path:
+def primary_of(cwd: Path, *, kept: bool = True) -> Path:
     """Return the primary checkout of the repo holding `cwd`; outside one, exit 2.
 
+    `kept=False` skips the kept-origin check, for a caller that pushes nothing.
     Why: 0052-security-hardening design D9; 0086-ship-fixes-3 design D6.
     """
     done = _run(cwd, "rev-parse", "--path-format=absolute", "--git-common-dir")
@@ -530,8 +531,10 @@ def primary_of(cwd: Path) -> Path:
             f" run it as uv run --script {Path(__file__)}",
         )
     primary = mflib.layout.primary_of(Path(done.stdout.strip()).resolve())
-    if not cwd.resolve().is_relative_to(primary) and not mflib.kept.origin_stands(
-        primary
+    if (
+        kept
+        and not cwd.resolve().is_relative_to(primary)
+        and not mflib.kept.origin_stands(primary)
     ):
         raise Stop(
             1,
@@ -9930,6 +9933,14 @@ def _option(name: str) -> str:
     return "--" + name.replace("_", "-")
 
 
+def _utf8(text: str) -> str:
+    r"""Return the text with each byte that is no UTF-8 as `?`.
+
+    e.g. "a\udcffb" → "a?b"
+    """
+    return text.encode("utf-8", "replace").decode()
+
+
 def _mark_text(
     cwd: Path, change: str, name: str, given: dict[str, Any], tree: str | None
 ) -> tuple[Path, str]:
@@ -9953,11 +9964,19 @@ def _mark_text(
             for _, args in forms
         )
         raise Stop(2, f"mark: cannot run — {name} takes {takes}")
+    # A byte that is no UTF-8 reaches argv as a surrogate no file takes: it becomes `?`.
+    given = {
+        option: (
+            _utf8(value) if isinstance(value, str) else [_utf8(text) for text in value]
+        )
+        for option, value in given.items()
+    }
     for option, value in given.items():
         texts = [value] if isinstance(value, str) else value
         if any(not text.strip() for text in texts):
             raise Stop(2, f"mark: cannot run — {_option(option)} is empty")
-    primary = primary_of(cwd)
+    # Why: a mark is no push, so the primary needs no kept origin (0180 review S3).
+    primary = primary_of(cwd, kept=False)
     if old := mflib.layout.old_layout(primary, change):
         raise Stop(2, f"mark: cannot run — {old} is the old layout: /mf-ship moves it")
     build, args = taken[0]
@@ -10317,9 +10336,15 @@ def main(argv_: list[str] | None = None) -> int:
         "sandboxed", help="run a command under the OS sandbox, over the version's trees"
     )
     boxing.add_argument("argv", metavar="cmd", nargs=argparse.REMAINDER)
-    args = parser.parse_args(argv_)
+    args, stray = parser.parse_known_args(argv_)
+    if stray and args.command != "mark":
+        parser.error(f"unrecognized arguments: {' '.join(stray)}")
     cwd = Path.cwd()
     try:
+        if stray:
+            raise Stop(
+                2, f"mark: cannot run — unrecognized arguments: {' '.join(stray)}"
+            )
         if args.command == "status":
             print(status(cwd))
         elif args.command == "check":

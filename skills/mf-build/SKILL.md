@@ -314,7 +314,8 @@ uv run --script ../mf-ship/scripts/conduct.py mark <change-id> build.halt \
   --evidence=<one line: the command and what it printed, or the two readings>
 ```
 
-`../mf-ship/` is resolved as for `close` in Step 3.
+`../mf-ship/` is resolved as for `close` in Step 3. Give each value in single quotes, and a single quote inside one as
+`'\''`: the evidence is tool output, and a `$` or a backtick in it runs in your shell inside double quotes.
 
 **An old layout writes no `build.halt`.** Step 1 checks for one before anything
 else, and halts naming it and `/mf-ship`, whose run moves it.

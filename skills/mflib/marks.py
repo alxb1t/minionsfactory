@@ -313,6 +313,7 @@ def halt_text(sub_task: str, stop: str, evidence: str, head: str) -> str:
     e.g. evidence "red\n  x" → the line "evidence: red x"
     """
     said = _one_line(evidence)[:EVIDENCE_WIDTH]
+    sub_task, stop = _one_line(sub_task), _one_line(stop)
     return f"sub-task: {sub_task}\nstop: {stop}\nevidence: {said}\nhead: {head}\n"
 
 

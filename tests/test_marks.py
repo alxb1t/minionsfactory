@@ -409,6 +409,10 @@ def test_text_writers_give_each_mark_its_form() -> None:
     assert marks.halt_text("close", "gate", "red\n  x", "abc") == (
         "sub-task: close\nstop: gate\nevidence: red x\nhead: abc\n"
     )
+    # A newline in the sub-task or the stop forges no line of the mark.
+    assert marks.halt_text("1.1\nhead: aaa", "3\nsub-task: 9.9", "x", "abc") == (
+        "sub-task: 1.1 head: aaa\nstop: 3 sub-task: 9.9\nevidence: x\nhead: abc\n"
+    )
     # A line past the width is cut, so the reader's bound is never reached.
     long = marks.halt_text("close", "gate", "x" * (marks.BOUND + 1), "abc")
     assert long.splitlines()[2] == "evidence: " + "x" * marks.EVIDENCE_WIDTH

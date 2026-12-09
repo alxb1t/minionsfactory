@@ -165,6 +165,8 @@ def test_the_head_comes_from_the_tree_given_or_the_cwd(
         ["todo", "release.held", "--reason=x"],
         ["0001-Todo", "release.held", "--reason=x"],
         [f"../{_CHANGE}", "release.held", "--reason=x"],
+        [_CHANGE, "release.held", "--foo=x"],
+        [_CHANGE, "release.held", "--reason=not", "yet"],
     ],
     ids=[
         "unknown name",
@@ -179,6 +181,8 @@ def test_the_head_comes_from_the_tree_given_or_the_cwd(
         "no digits",
         "a capital",
         "a path",
+        "an unknown option",
+        "a stray word",
     ],
 )
 def test_the_command_refuses_what_the_table_does_not_name(
@@ -194,6 +198,35 @@ def test_the_command_refuses_what_the_table_does_not_name(
     assert code == 2
     assert capsys.readouterr().out.startswith("mark: cannot run — ")
     assert not (root / ".minions").exists()
+
+
+def test_a_value_that_is_no_utf8_is_written_with_a_replacement(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    conduct, root, _ = _setup(tmp_path, monkeypatch)
+
+    code = conduct["main"](
+        ["mark", _CHANGE, "release.held", "--reason=gate said \udcff\udce2 and stopped"]
+    )
+
+    assert (code, capsys.readouterr().out) == (0, "mark: ok — release.held written\n")
+    assert _mark(root, "release.held").read_text() == (
+        conduct["mflib"].marks.held_text("gate said ?? and stopped")
+    )
+    assert not _mark(root, "release.held.tmp").exists()
+
+
+def test_the_command_writes_in_a_linked_worktree_no_run_kept_the_origin_of(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _primary(tmp_path)
+    tree = _version(root, _CHANGE, "- [ ] 1 — One · moderate\n")
+    monkeypatch.chdir(tree)
+
+    code = _conduct()["main"](["mark", _CHANGE, "release.held", "--reason=not yet"])
+
+    assert (code, capsys.readouterr().out) == (0, "mark: ok — release.held written\n")
+    assert _mark(root, "release.held").is_file()
 
 
 def test_the_command_fails_a_write_at_a_link(

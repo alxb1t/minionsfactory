@@ -138,6 +138,9 @@ uv run --script ../mf-ship/scripts/conduct.py mark <change-id> rescue.md \
   --proposal=<what the person decides or runs: the amend, the decision to reopen, the command>
 ```
 
+Give each value in single quotes, and a single quote inside one as `'\''`: the halt line is tool output, and a `$` or
+a backtick in it runs in your shell inside double quotes.
+
 The `proposal:` names the command the run takes back: `conduct.py rejoin <change-id>` while a run is live, else
 `/mf-ship`.
 
