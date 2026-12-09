@@ -8,7 +8,7 @@ Pin today's bytes, build them, write them through one command, point the prose a
 - [x] 2 — Builders · moderate
 - [x] 3 — The command · hard
 - [x] 4 — The prose · moderate
-- [ ] 5 — The record · moderate
+- [x] 5 — The record · moderate
 
 ## 1 — Pins
 
@@ -70,9 +70,9 @@ Pin today's bytes, build them, write them through one command, point the prose a
 
 ## 5 — The record
 
-- [ ] 5.1 In `docs/decisions.md` add the entry `### D102 · ` at the end of the group *The shape*, after D100, and its id to that group's list in the map at the top: the agent-written marks are written by `conduct.py mark` through the builders of `skills/mflib/marks.py`, the readers unchanged; with Why, Accepts, Rejected and Amends as the entry of D100 has them.
+- [x] 5.1 In `docs/decisions.md` add the entry `### D102 · ` at the end of the group *The shape*, after D100, and its id to that group's list in the map at the top: the agent-written marks are written by `conduct.py mark` through the builders of `skills/mflib/marks.py`, the readers unchanged; with Why, Accepts, Rejected and Amends as the entry of D100 has them.
   Verify: `git grep -q -F '### D102 · ' -- docs/decisions.md` exits `0`.
-- [ ] 5.2 In `docs/decisions.md` close D57 with a `Fix note (D102)` naming the command and the builders.
+- [x] 5.2 In `docs/decisions.md` close D57 with a `Fix note (D102)` naming the command and the builders.
   Verify: `git grep -q -F 'Fix note (D102)' -- docs/decisions.md` exits `0`.
-- [ ] 5.3 In `docs/recipes.md` add the section `## A mark an agent writes`, after *A halt kind*, in the table form of its neighbours: the builder, the `MARK_FORMS` row, the `SKILL.md` call, the `MARKED` row, the pin and the fake.
+- [x] 5.3 In `docs/recipes.md` add the section `## A mark an agent writes`, after *A halt kind*, in the table form of its neighbours: the builder, the `MARK_FORMS` row, the `SKILL.md` call, the `MARKED` row, the pin and the fake.
   Verify: `git grep -q -F '## A mark an agent writes' -- docs/recipes.md` exits `0`.

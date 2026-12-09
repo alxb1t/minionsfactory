@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `skills/mflib/marks.py` builds each mark an agent writes (`red_text`, `settled_text`, `held_text`, `flag_text`, `cut_doubt_text`, `cut_failed_text`, `rescue_text`) and `release.pre` (`release_pre_text`); `release.py` writes `release.pre` through its builder and tests `release.flag` through `marks.present`, the bytes and the reads unchanged (0180-mark-writer, phase 2).
 - `conduct.py mark <change-id> <name>` writes each mark an agent writes through its builder, the forms one table, `MARK_FORMS`, and the head from `git rev-parse HEAD` of the cwd or `--tree`, so no agent types a mark's bytes or a sha; it refuses what the table does not name with exit 2 and fails a write at a link with exit 1 (0180-mark-writer, phase 3).
 - The `SKILL.md` of the build, cut, integrate, release, rescue and supervise stations call `conduct.py mark` for their marks in place of a hand write, `tests/fake_worker.py` builds its marks through `mflib.marks`, and `tests/test_contracts.py` holds each skill file to the command with `MARKED` and `check_marked` (0180-mark-writer, phase 4).
+- `docs/decisions.md` records the command as D102 and closes D57 with a fix note, and `docs/recipes.md` gains the recipe *A mark an agent writes*: the builder, the `MARK_FORMS` row, the `SKILL.md` call, the `MARKED` row, the pins and the fake (0180-mark-writer, phase 5).
 
 ## [0.144.0] - 2026-12-09
 
