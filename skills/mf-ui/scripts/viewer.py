@@ -30,6 +30,7 @@ from typing import Any, NamedTuple, NoReturn, Protocol
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import mflib.findings
+import mflib.halts
 import mflib.kept
 import mflib.layout
 import mflib.line
@@ -534,7 +535,7 @@ class Reader:
             why = "a run clears it, or stops naming why"
             rows.append({"kind": "stale run", "id": None, "why": why})
         if limit := self.limit():
-            rows.append({"kind": "usage limit", "id": None, "why": limit})
+            rows.append({"kind": mflib.halts.LIMIT, "id": None, "why": limit})
         if self.unpushed():
             default = self.conduct["default_branch"](self.primary)
             rows.append(

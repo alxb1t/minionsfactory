@@ -95,13 +95,7 @@ HALT_WORDS: tuple[str, ...] = (
     "release: resume — ",
     "cut_check: halt — ",
 )
-HALT_SITES: frozenset[tuple[str, str]] = frozenset(
-    {
-        *(("conduct.py", word) for word in HALT_WORDS),
-        *(("converge.py", word) for word in HALT_WORDS[:4]),
-        ("viewer.py", "usage limit"),
-    }
-)
+HALT_SITES: frozenset[tuple[str, str]] = frozenset()
 LIST_SITES: frozenset[tuple[str, tuple[str, ...]]] = frozenset(
     {
         # a pick of stations or stages at one branch, which no table names

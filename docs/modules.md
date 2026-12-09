@@ -60,13 +60,13 @@ name `integrate.py`, `"run integrate.py"` names nothing. The `names` cell lists 
 | `skills/mf-review-metrics/scripts/review_metrics.py` | reader | conduct.py, eras.py, findings.py, kept.py, layout.py, line.py, metrics.py, overlap.py, prices.py, runlog.py, statuslog.py |
 | `skills/mf-ship/scripts/conduct.py` | conductor | brief_check.py, claim.py, commits.py, converge.py, cut_check.py, debtfile.py, findings.py, gate_run.py, halts.py, integrate.py, judged.py, kept.py, layout.py, line.py, marks.py, metrics.py, modelsfile.py, pin.py, plan_check.py, platform.py, queue.py, release.py, releases.py, runlog.py, statefile.py, statuslog.py |
 | `skills/mf-ship/scripts/pin.py` | conductor | kept.py, layout.py, line.py |
-| `skills/mf-ui/scripts/viewer.py` | reader | conduct.py, converge.py, findings.py, kept.py, layout.py, line.py, platform.py, queue.py, runlog.py, statefile.py, statuslog.py |
+| `skills/mf-ui/scripts/viewer.py` | reader | conduct.py, converge.py, findings.py, halts.py, kept.py, layout.py, line.py, platform.py, queue.py, runlog.py, statefile.py, statuslog.py |
 | `skills/mflib/__init__.py` | home | — |
 | `skills/mflib/claim.py` | home | layout.py, statefile.py |
 | `skills/mflib/commits.py` | home | layout.py |
 | `skills/mflib/debtfile.py` | home | findings.py, kept.py, layout.py, statefile.py |
 | `skills/mflib/eras.py` | home | layout.py, statuslog.py |
-| `skills/mflib/findings.py` | home | layout.py, statefile.py |
+| `skills/mflib/findings.py` | home | halts.py, layout.py, statefile.py |
 | `skills/mflib/halts.py` | home | — |
 | `skills/mflib/judged.py` | home | layout.py, marks.py |
 | `skills/mflib/kept.py` | home | layout.py, statefile.py |

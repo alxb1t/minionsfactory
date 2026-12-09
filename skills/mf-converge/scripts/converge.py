@@ -415,7 +415,7 @@ def gated(context: Context, when: str) -> None:
     argv = script("gate_check.py", "--change", context.change, "--base", context.base)
     code, printed = _captured(context, argv)
     said = printed.splitlines()
-    if code == 1 and any(line.startswith("verify: halt") for line in said):
+    if code == 1 and any(mflib.halts.leads(mflib.halts.VERIFY, line) for line in said):
         raise Halt(mflib.halts.verify_halt(", ".join(SUBTASK.findall(printed))))
     if code != 0:
         lines = (line.strip() for line in printed.splitlines())
@@ -1591,8 +1591,8 @@ def answered_amends(context: Context) -> set[str]:
             round_, name, detail = found
             if (name, round_, mark) == ("start", 1, None):
                 break
-            if name == "halt" and detail.startswith("amend needed — "):
-                named = HALTED.sub("", detail).removeprefix("amend needed — ")
+            if name == "halt" and mflib.halts.leads(mflib.halts.AMEND_LEAD, detail):
+                named = HALTED.sub("", detail).removeprefix(mflib.halts.AMEND_LEAD)
                 ids.update(each.strip() for each in named.split(","))
     return ids
 
@@ -2070,12 +2070,12 @@ def before_round(run: mflib.statuslog.Run) -> bool:
     unjudged = (
         "verdicts" not in names
         and mflib.statuslog.names_worker(detail)
-        and "usage limit" not in detail
+        and not mflib.halts.holds(mflib.halts.LIMIT, detail)
     )
     return (
         run.mark != "grant"
         and ("start" not in names or unjudged)
-        and "verify: halt" not in detail
+        and not mflib.halts.holds(mflib.halts.VERIFY, detail)
     )
 
 
@@ -2110,7 +2110,7 @@ def unanswered(context: Context, run: mflib.statuslog.Run) -> bool:
     """
     files = _files(context)
     heads = {verdict.head for verdict in files}
-    cap = run.events[0].detail.startswith("cap reached")
+    cap = mflib.halts.leads(mflib.halts.CAP, run.events[0].detail)
     return (
         cap and not before_round(run) and len(files) == len(ROLES) and len(heads) == 1
     )

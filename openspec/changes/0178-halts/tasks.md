@@ -7,7 +7,7 @@ Pin the halts, build the home and its kind, move each producer and consumer, rec
 - [x] 1 — Pins · moderate
 - [x] 2 — The home · moderate
 - [x] 3 — The producers · hard
-- [ ] 4 — The consumers · hard
+- [x] 4 — The consumers · hard
 - [ ] 5 — The record · moderate
 
 ## 1 — Pins
@@ -82,29 +82,29 @@ Each task moves one script's producers to the home. A pair of `HALT_SITES` goes 
 
 Each task moves one function's tests of a halt to `halts.holds` or `halts.leads` over the home's word, in the predicate [D2](design.md#d2) names for it. The pairs of the converge script go with 4.1, those of the conductor with 4.8.
 
-- [ ] 4.1 In `skills/mf-converge/scripts/converge.py` read `gated`, `before_round`, `unanswered` and `answered_amends` through the home as [D2](design.md#d2) says: the literals `"verify: halt"`, `"usage limit"`, `"cap reached"` and `"amend needed — "` go.
+- [x] 4.1 In `skills/mf-converge/scripts/converge.py` read `gated`, `before_round`, `unanswered` and `answered_amends` through the home as [D2](design.md#d2) says: the literals `"verify: halt"`, `"usage limit"`, `"cap reached"` and `"amend needed — "` go.
   Drop the pairs of `converge.py` from `HALT_SITES` in `tests/test_structure.py`.
   Verify: `git grep -c -F -e '"verify: halt"' -e '"usage limit"' -e '"cap reached"' -e '"amend needed — "' -- skills/mf-converge/scripts/converge.py` prints nothing.
-- [ ] 4.2 In `skills/mflib/findings.py` partition `halt_ids` at `halts.AMEND_LEAD` and load `halts`; add `halts.py` to its row of `docs/modules.md`.
+- [x] 4.2 In `skills/mflib/findings.py` partition `halt_ids` at `halts.AMEND_LEAD` and load `halts`; add `halts.py` to its row of `docs/modules.md`.
   Verify: `grep -c -F 'halts.AMEND_LEAD' skills/mflib/findings.py` prints `1`.
-- [ ] 4.3 In `conduct.py` read `_before_round`, `_amendable` and `_rescue_amends` through the home: the tests `"usage limit" not in halt`, `"verify: halt" not in halt`, `"verify: halt" in halt or` and `"amend needed" in halt:` go.
+- [x] 4.3 In `conduct.py` read `_before_round`, `_amendable` and `_rescue_amends` through the home: the tests `"usage limit" not in halt`, `"verify: halt" not in halt`, `"verify: halt" in halt or` and `"amend needed" in halt:` go.
   Verify: `git grep -c -F -e '"usage limit" not in halt' -e '"verify: halt" not in halt' -e '"verify: halt" in halt or' -e '"amend needed" in halt:' -- skills/mf-ship/scripts/conduct.py` prints nothing.
-- [ ] 4.4 In `conduct.py` read `Run.rescue` through the home: the tests `halt and "verify: halt" in halt` and `halt and "usage limit" in halt` go.
+- [x] 4.4 In `conduct.py` read `Run.rescue` through the home: the tests `halt and "verify: halt" in halt` and `halt and "usage limit" in halt` go.
   Verify: `git grep -c -F -e 'halt and "verify: halt" in halt' -e 'halt and "usage limit" in halt' -- skills/mf-ship/scripts/conduct.py` prints nothing.
-- [ ] 4.5 In `conduct.py` read the cap through the home in `stage_of`, `_is_cap`, `grant` and `Run.design_cap`, and the lead of `Run.design_cap`: the tests `"cap reached" in halt`, `"cap reached" not in` and `"re-plan: "` go.
+- [x] 4.5 In `conduct.py` read the cap through the home in `stage_of`, `_is_cap`, `grant` and `Run.design_cap`, and the lead of `Run.design_cap`: the tests `"cap reached" in halt`, `"cap reached" not in` and `"re-plan: "` go.
   Verify: `git grep -c -F -e '"cap reached" in halt' -e '"cap reached" not in' -e '"re-plan: "' -- skills/mf-ship/scripts/conduct.py` prints nothing.
-- [ ] 4.6 In `skills/mf-ship/scripts/conduct.py` read `Run.supervise`, `Run.stage` and `Run.advance` through the home: the tests `"usage limit" in halt or`, `startswith("semantic conflict")` and `startswith("release: ` go.
+- [x] 4.6 In `skills/mf-ship/scripts/conduct.py` read `Run.supervise`, `Run.stage` and `Run.advance` through the home: the tests `"usage limit" in halt or`, `startswith("semantic conflict")` and `startswith("release: ` go.
   Bind `CUT_HALT` to `mflib.halts.CUT`; its line `CUT_HALT = "cut_check` goes.
   Verify: `git grep -c -F -e '"usage limit" in halt or' -e 'startswith("semantic conflict")' -e 'startswith("release: ' -e 'CUT_HALT = "cut_check' -- skills/mf-ship/scripts/conduct.py` prints nothing.
-- [ ] 4.7 In `conduct.py` read the Codex message in `_codex_limit` and `usage_limit` through `halts.holds` over `halts.LIMIT`, on the lowercased text: the tests `"usage limit" in message.lower()` and `"usage limit" not in line.lower()` go.
+- [x] 4.7 In `conduct.py` read the Codex message in `_codex_limit` and `usage_limit` through `halts.holds` over `halts.LIMIT`, on the lowercased text: the tests `"usage limit" in message.lower()` and `"usage limit" not in line.lower()` go.
   Verify: `git grep -c -F -e '"usage limit" in message.lower()' -e '"usage limit" not in line.lower()' -- skills/mf-ship/scripts/conduct.py` prints nothing.
-- [ ] 4.8 In `conduct.py` build the `_HELD` rows of `limit`, `amend`, `cap` and `plan-text` from the home's words as [D3](design.md#d3) says: the patterns `r"usage limit|`, `r"amend needed"`, `r"cap reached|` and `r"verify: halt"` go.
+- [x] 4.8 In `conduct.py` build the `_HELD` rows of `limit`, `amend`, `cap` and `plan-text` from the home's words as [D3](design.md#d3) says: the patterns `r"usage limit|`, `r"amend needed"`, `r"cap reached|` and `r"verify: halt"` go.
   Drop the pairs of `conduct.py` from `HALT_SITES` in `tests/test_structure.py`.
   Verify: `git grep -c -F -e 'r"usage limit|' -e 'r"amend needed"' -e 'r"cap reached|' -e 'r"verify: halt"' -- skills/mf-ship/scripts/conduct.py` prints nothing.
-- [ ] 4.9 In `skills/mf-ui/scripts/viewer.py` take the kind of the limit row, `"usage limit"`, from `halts.LIMIT` and load `halts`.
+- [x] 4.9 In `skills/mf-ui/scripts/viewer.py` take the kind of the limit row, `"usage limit"`, from `halts.LIMIT` and load `halts`.
   Drop its pair from `HALT_SITES` in `tests/test_structure.py` and add `halts.py` to its row of `docs/modules.md`.
   Verify: `git grep -c -F '"usage limit"' -- skills/mf-ui/scripts/viewer.py` prints nothing.
-- [ ] 4.10 In `tests/test_structure.py` write the declaration of the sites list as the empty set: `HALT_SITES: frozenset[tuple[str, str]] = frozenset()`.
+- [x] 4.10 In `tests/test_structure.py` write the declaration of the sites list as the empty set: `HALT_SITES: frozenset[tuple[str, str]] = frozenset()`.
   Verify: `grep -n -F 'HALT_SITES: frozenset[tuple[str, str]] = frozenset()' tests/test_structure.py` prints the declaration.
 
 ## 5 — The record
