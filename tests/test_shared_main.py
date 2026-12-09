@@ -805,6 +805,65 @@ def test_lost_race_at_the_second_read_counts(
     ]
 
 
+def test_lost_race_refused_release_push_halts_the_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    conduct, root, origin, tree, _, _ = _lost(tmp_path, monkeypatch, moved=False)
+    hook = origin / "hooks" / "pre-receive"
+    hook.write_text("#!/bin/sh\nexit 1\n")
+    hook.chmod(0o755)
+    main = _git(root, "rev-parse", "main")
+    # Origin's tip is an ancestor of local main, so `recover` has nothing to reset.
+    run, _, answer = _driven(
+        conduct,
+        monkeypatch,
+        root,
+        tree,
+        [("release", "clean")],
+        (),
+        finish=lambda change, cwd, denied: True,
+        said="said",
+        halted=True,
+    )
+    # mutant: carry on to the check after a push that halted the run
+    assert answer is None
+    assert [halt[0] for halt in run.halts] == ["run"]
+    assert run.halts[0][1].startswith("git push origin main failed")
+    assert run.released == []
+    assert run.races == {}
+    assert _git(root, "rev-parse", "main") == main
+
+
+def _stands(root: Path) -> tuple[str, str]:
+    """Return where local main stands and the tags of `root`."""
+    return _git(root, "rev-parse", "main"), _git(root, "tag", "--list")
+
+
+def test_lost_race_recover_with_no_worktree_returns_false(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, root, origin, _, _, run = _lost(tmp_path, monkeypatch)
+    before = _stands(root)
+    # mutant: reset a change no worktree holds
+    assert run.recover("0009-none", str(origin)) is False
+    assert _stands(root) == before
+    assert run.races == {}
+
+
+def test_lost_race_recover_with_unreadable_origin_returns_false(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, root, origin, _, _, run = _lost(tmp_path, monkeypatch)
+    before = _stands(root)
+    # Origin judges a branch it does not list, so `_origin_tip` reads none.
+    module = type(run).recover.__globals__
+    monkeypatch.setitem(module, "_push_default", lambda primary, url: "gone")
+    # mutant: reset to a tip origin does not list
+    assert run.recover("0001-a", str(origin)) is False
+    assert _stands(root) == before
+    assert run.races == {}
+
+
 def _built(root: Path, change: str) -> Path:
     """Return a worktree of branch `change` holding one build commit."""
     tree = root.parent / change

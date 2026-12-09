@@ -9,7 +9,7 @@ The phases: the reservation, its check, the reads of origin, the recovery, the r
 - [x] 3 — Reads · moderate
 - [x] 4 — Recover · moderate
 - [x] 5 — Race · moderate
-- [ ] 6 — Cover · moderate
+- [x] 6 — Cover · moderate
 
 ## 1 — Reserve
 
@@ -68,7 +68,7 @@ The phases: the reservation, its check, the reads of origin, the recovery, the r
 
 ## 6 — Cover
 
-- [ ] 6.1 Add `test_lost_race_refused_release_push_halts_the_run` to `tests/test_shared_main.py`, driving `Run.advance` at `stage == "release"`: origin refuses the push of the default branch and `Run.recover` returns False (origin's tip an ancestor of local main), so `push_left` returns False and `Run.advance` returns None at its check of `pushed` after the release, the run halted and local main unmoved ([D5](design.md#d5)). Touch no code.
+- [x] 6.1 Add `test_lost_race_refused_release_push_halts_the_run` to `tests/test_shared_main.py`, driving `Run.advance` at `stage == "release"`: origin refuses the push of the default branch and `Run.recover` returns False (origin's tip an ancestor of local main), so `push_left` returns False and `Run.advance` returns None at its check of `pushed` after the release, the run halted and local main unmoved ([D5](design.md#d5)). Touch no code.
   Verify: `uv run pytest -q tests/test_shared_main.py -k test_lost_race_refused_release_push` exits `0`.
-- [ ] 6.2 Add `test_lost_race_recover_with_no_worktree_returns_false` and `test_lost_race_recover_with_unreadable_origin_returns_false` to `tests/test_shared_main.py`, each calling `Run.recover` directly — a change `_worktrees` does not list, and an origin url whose tip `_origin_tip` cannot read — and asserting False, with local main, its tags and `Run.races` unmoved ([D5](design.md#d5)). Touch no code.
+- [x] 6.2 Add `test_lost_race_recover_with_no_worktree_returns_false` and `test_lost_race_recover_with_unreadable_origin_returns_false` to `tests/test_shared_main.py`, each calling `Run.recover` directly — a change `_worktrees` does not list, and an origin url whose tip `_origin_tip` cannot read — and asserting False, with local main, its tags and `Run.races` unmoved ([D5](design.md#d5)). Touch no code.
   Verify: `uv run pytest -q tests/test_shared_main.py -k test_lost_race_recover_with` exits `0`.

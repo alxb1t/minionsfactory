@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A release reads origin under the merge lock before `release.py pre` and again after `finish`, before `merge`: a moved main goes back to integrate, the release's own tag goes first, and `_origin_holds` holds by commit, so another line's tag of the same name holds nothing (0179-shared-main, phase 3).
 - A push of a release that origin refuses recovers with no person when local main is past origin's by this run's one release merge: main resets to origin's, the tag goes, the version drops its tip and integrates again, and `release.py pre` drops a tip whose tag names a release main holds and leaves the tag. Three lost races in a row halt the version, and `skills/mflib/halts.py` spells `lost the race` (0179-shared-main, phase 4).
 - `test_race_two_lines_cut_and_release` races two clones of one origin: each line cuts its own number, one pushes its release first, and the other recovers and releases under the next version. D101 records that any number of lines ship into one main and amends D86, D20, D47 and D100; `README.md` and `THREAT_MODEL.md` say it, with the branches `mf/changes/<NNNN>` and the reset of a lost race (0179-shared-main, phase 5).
+- `tests/test_shared_main.py` covers the recovery's uncovered branches: a refused push of a release that `recover` leaves alone halts the run with local main unmoved, and `recover` returns False for a change no worktree holds and for an origin that lists no tip (0179-shared-main, phase 6).
 
 ## [0.143.0] - 2026-12-09
 
