@@ -69,6 +69,12 @@ PYPI_INDEX = "https://pypi.org/simple"
 PREFETCH_SECONDS = 600
 RETRIES = (0, 10, 30)
 PUSH_RETRIES = (0, 10)
+# A change number's reservation on origin: the ref prefix, and the tries at a taken
+# number. Why: 0179-shared-main design D2.
+RESERVE = "refs/heads/mf/changes/"
+RESERVE_TRIES = 8
+# The lost races in a row that halt a version. Why: 0179-shared-main design D5.
+RACES = 3
 REJOIN_POLL = 10
 # The most of a file a worker leaves that `_bounded` reads.
 READ_BYTES = 65536
@@ -401,6 +407,10 @@ class Stop(Exception):
 
 class Unreachable(Stop):
     """A read of `origin` that failed: the run waits on it, and halts on no other."""
+
+
+class Raced(Exception):
+    """A push lost to another line and the run reset to origin: read the stage again."""
 
 
 class Marked(Stop):
@@ -1594,13 +1604,17 @@ def _release_tip(
             f" /mf-release {change} merges it on their yes"
         )
     own = _maybe(tree, "rev-parse", "-q", "--verify", f"refs/tags/{tag}^{{commit}}")
-    if own is not None and own != _git(tree, "rev-parse", "HEAD"):
+    default = default_branch(primary)
+    moved = not _ancestor(tree, default, "HEAD")
+    elsewhere = own is not None and own != _git(tree, "rev-parse", "HEAD")
+    if elsewhere and not (moved and _ancestor(tree, str(own).strip(), default)):
         return "released", f"{tag} is tagged on another commit: a person reads this tip"
     stated = "is not tagged" if own is None else "is tagged"
-    default = default_branch(primary)
-    if not _ancestor(tree, default, "HEAD"):
+    if moved:
         if why := _undroppable(primary, tree, change, default):
-            undo = "" if own is None else f"git tag -d {tag}, "
+            # A tag main holds is another line's release: it stays.
+            theirs = elsewhere and _ancestor(tree, str(own).strip(), default)
+            undo = "" if own is None or theirs else f"git tag -d {tag}, "
             return "released", (
                 f"{tag} {stated}; {default} moved and {why}, so recover by hand:"
                 f" {undo}git reset --hard HEAD~1, then /mf-integrate {change},"
@@ -2224,10 +2238,10 @@ def _on_default(primary: Path, merge: str | None) -> bool | None:
 
 
 def _origin_holds(primary: Path, tree: Path, change: str) -> bool | None:
-    """Return whether origin holds a tag the release may take, or `HEAD` on its default.
+    """Return whether origin holds `HEAD` under a tag or on its default branch.
 
     No `origin` holds nothing; one this may not or cannot read is None.
-    Why: 0152-release-script design D3, D9, D10.
+    Why: 0152-release-script design D3, D9, D10; 0179-shared-main design D6.
     """
     if not _has_origin(primary):
         return False
@@ -2248,16 +2262,17 @@ def _origin_holds(primary: Path, tree: Path, change: str) -> bool | None:
     done = _remote(primary, "ls-remote", "--", url, *refs)
     if done.returncode != 0:
         return None
+    head = _git(tree, "rev-parse", "HEAD").strip()
     tip = None
     for line in done.stdout.splitlines():
         sha, _, ref = line.partition("\t")
         if ref == f"refs/heads/{default}":
             tip = sha
-        elif ref.removeprefix("refs/tags/").removesuffix("^{}") in tags:
+        elif sha == head and ref.removeprefix("refs/tags/").removesuffix("^{}") in tags:
             return True
     if tip is None or _outside(primary, "cat-file", "-e", tip).returncode != 0:
         return False
-    return _history_ancestor(primary, _git(tree, "rev-parse", "HEAD").strip(), tip)
+    return _history_ancestor(primary, head, tip)
 
 
 def _history(primary: Path, *args: str) -> str:
@@ -2442,13 +2457,45 @@ def _local_releases(
     return [default, *(named if push_tags else [])] if commits else []
 
 
-def _fetch_default(
+def _origin_tip(primary: Path, url: str, default: str) -> str | None:
+    """Return the sha origin's `default` names, or None when it lists none.
+
+    A read that fails is `Unreachable`. Why: 0179-shared-main design D4.
+    """
+    ref = f"refs/heads/{default}"
+    done = _remote(primary, "ls-remote", "--", url, ref)
+    if done.returncode != 0:
+        raise Unreachable(1, _why(done))
+    for line in done.stdout.splitlines():
+        sha, _, name = line.partition("\t")
+        if name == ref:
+            return sha
+    return None
+
+
+def _drop_own_tag(primary: Path, tree: Path, change: str, tip: str) -> bool:
+    """Delete the local tag of `change`'s release when `tip` is no ancestor of `tree`.
+
+    Only a tag on the tree's `HEAD` goes; return whether one did.
+    Why: 0179-shared-main design D4.
+    """
+    tag = _tag_of(primary, change)
+    if tag is None or _ancestor(tree, tip, "HEAD"):
+        return False
+    named = _maybe(tree, "rev-parse", "-q", "--verify", f"refs/tags/{tag}^{{commit}}")
+    if named is not None and named.strip() == _git(tree, "rev-parse", "HEAD").strip():
+        _git(primary, "tag", "-d", tag)
+        return True
+    return False
+
+
+def _fetch_tip(
     primary: Path, url: str, default: str, base: str, notes: list[str]
 ) -> None:
-    """Fetch `base`, origin's `default` tip, and fast-forward the local `default` to it.
+    """Fetch `base`, origin's `default` tip, and point its tracking ref at it.
 
-    A diverged or ahead branch stays; a failed fetch is `Unreachable`.
-    Why: 0132-cloud-run design D3.
+    No branch moves; a failed fetch is `Unreachable`.
+    Why: 0132-cloud-run design D3; 0179-shared-main design D4.
     """
     local = _git(primary, "rev-parse", f"refs/heads/{default}").strip()
     if _outside(primary, "cat-file", "-e", f"{base}^{{commit}}").returncode != 0:
@@ -2464,6 +2511,18 @@ def _fetch_default(
         notes.append(f"fetched {default} {base[:7]}")
     # Integration's guard reads the tracking ref; an ignored file stops the merge.
     _git(primary, "update-ref", f"refs/remotes/origin/{default}", base)
+
+
+def _fetch_default(
+    primary: Path, url: str, default: str, base: str, notes: list[str]
+) -> None:
+    """Fetch `base`, origin's `default` tip, and fast-forward the local `default` to it.
+
+    A diverged or ahead branch stays; a failed fetch is `Unreachable`.
+    Why: 0132-cloud-run design D3.
+    """
+    _fetch_tip(primary, url, default, base, notes)
+    local = _git(primary, "rev-parse", f"refs/heads/{default}").strip()
     if local != base and _history_ancestor(primary, local, base):
         _git(primary, "merge", "-q", "--ff-only", "--no-overwrite-ignore", base)
         notes.append(f"fast-forwarded {default} to {base[:7]}")
@@ -4608,6 +4667,10 @@ class Run:
         # The versions whose red gate after the last phase got its repair worker.
         # Why: 0144-gate-outside design D4.
         self.repaired: set[str] = set()
+        # Each version's lost races in a row. Why: 0179-shared-main design D5.
+        self.races: dict[str, int] = {}
+        # The change whose release a push of `advance` is making, else None.
+        self.racing: str | None = None
         self.grants_auto: dict[str, bool] = {}
         self.outs: dict[tuple[str, str], Path] = {}
         self.lines = ShipLines([], [])
@@ -5173,18 +5236,55 @@ class Run:
         )
         return None
 
-    def finish_release(self, change: str, cwd: Path, denied: list[str]) -> bool:
-        """Halt on a key the worker planted, then run `finish` and `merge`.
+    def read_origin(self, change: str, tree: Path | None = None) -> bool | None:
+        """Read origin as a run's start does; return whether local main moved.
 
-        Return whether both ran to exit 0. Why: 0152-release-script design D12.
+        A `tree` that lacks the tip loses its tag first; None: origin cannot be read.
+        Why: 0179-shared-main design D4.
+        """
+        primary = self.primary
+        if (url := _read_url(primary, first_read=True)) is None:
+            return False
+        notes: list[str] = []
+        dropped = False
+        try:
+            default = _push_default(primary, url)
+            before = _git(primary, "rev-parse", f"refs/heads/{default}")
+            if tip := _origin_tip(primary, url, default):
+                _fetch_tip(primary, url, default, tip, notes)
+                if tree is not None:
+                    dropped = _drop_own_tag(primary, tree, change, tip)
+            _unpushed(
+                primary,
+                first_read=True,
+                push_tags=False,
+                start=True,
+                notes=notes,
+                on_bad=self.ledger_bad,
+            )
+        except Unreachable as down:
+            self.waited(str(down))
+            self.offline = True
+            # A dropped tag says origin moved: no merge may run without it.
+            return True if dropped else None
+        for note in notes:
+            self.log.event("run", "sync", note)
+        return _git(primary, "rev-parse", f"refs/heads/{default}") != before
+
+    def finish_release(self, change: str, cwd: Path, denied: list[str]) -> bool | None:
+        """Halt on a planted key, then run `finish`, read origin and run `merge`.
+
+        Return whether both ran to exit 0, or None when the read moved local main.
+        Why: 0152-release-script design D12; 0179-shared-main design D4.
         """
         if changed := _config_changed(self.primary, self.git_state):
             raise changed
         _refuse_config_commands(cwd)
-        return all(
-            self.released_by(change, cwd, step, denied) is not None
-            for step in ("finish", "merge")
-        )
+        if self.released_by(change, cwd, "finish", denied) is None:
+            return False
+        if self.read_origin(change, cwd):
+            return None
+        return self.released_by(change, cwd, "merge", denied) is not None
 
     def commit_guard(self, tree: Path) -> str | None:
         """Return the halt of a git config key a worker planted, else None.
@@ -5820,6 +5920,8 @@ class Run:
                 # Why: 0152-release-script design D12.
                 said = ""
                 if stage == "release":
+                    if self.read_origin(change):
+                        continue
                     said = self.released_by(change, cwd, "pre", []) or ""
                     if not said:
                         return None
@@ -5838,10 +5940,23 @@ class Run:
                     self.trim_notes(change, str(phase), notes)
                 if denied is None:
                     return None
-                if stage == "release" and not self.finish_release(change, cwd, denied):
-                    return None
-                if stage == "release" and not self.push_left(PUSH_RETRIES):
-                    return None
+                if stage == "release":
+                    finished = self.finish_release(change, cwd, denied)
+                    if finished is None:
+                        self.lose(change, _tag_of(self.primary, change) or change)
+                        continue
+                    if not finished:
+                        return None
+                if stage == "release":
+                    self.racing = change
+                    try:
+                        pushed = self.push_left(PUSH_RETRIES)
+                    except Raced:
+                        continue
+                    finally:
+                        self.racing = None
+                    if not pushed:
+                        return None
                 restamped: list[str] = []
                 ask = functools.partial(
                     check, self.primary, stage, version, phase=phase, notes=restamped
@@ -5898,6 +6013,8 @@ class Run:
                 close = numbered and _unticked(cwd, change) is None
                 close = close and not _closed(minions, cwd, change)
                 if stage == "release":
+                    with self.guard:
+                        self.races.pop(change, None)
                     if tag := _tag_of(self.primary, version.change):
                         self.released.append(tag)
                         if self.offline:
@@ -7054,6 +7171,58 @@ class Run:
         finally:
             shutil.rmtree(scratch, ignore_errors=True)
 
+    def lose(self, change: str, tag: str) -> None:
+        """Count a lost race of `change`; the one at `RACES` in a row stops its version.
+
+        Why: 0179-shared-main design D5.
+        """
+        with self.guard:
+            lost = self.races[change] = self.races.get(change, 0) + 1
+        if lost >= RACES:
+            raise Stop(1, mflib.halts.race_limit(tag, RACES))
+
+    def recover(self, change: str, url: str) -> bool:
+        """Reset a lost race to origin when this run's one release merge is all it lost.
+
+        Return whether it did. Any other divergence is left to halt the run.
+        Why: 0179-shared-main design D5.
+        """
+        primary = self.primary
+        tree = _worktrees(primary).get(change)
+        default = _push_default(primary, url)
+        tip = _origin_tip(primary, url, default)
+        if tree is None or tip is None:
+            return False
+        _fetch_tip(primary, url, default, tip, [])
+        local = _git(primary, "rev-parse", f"refs/heads/{default}").strip()
+        if _history_ancestor(primary, tip, local):
+            return False
+        commits = _history(primary, "rev-list", "--first-parent", f"{tip}..{local}")
+        head = _git(tree, "rev-parse", "HEAD").strip()
+        if (
+            _second_parents(primary, commits.split()) != {head}
+            or len(commits.split()) != 1
+            or not _merges_a_release(primary, commits, _release_tags(primary))
+            or _maybe(primary, "symbolic-ref", "--short", "HEAD") != f"{default}\n"
+            or _dirty(primary)
+            or _dirty(tree)
+        ):
+            return False
+        # `reset --hard` deletes an ignored file in the way of a tracked one.
+        ignored = _git(
+            primary, "ls-files", "-z", "--others", "--ignored", "--exclude-standard"
+        )
+        changed = _git(primary, "diff", "-z", "--name-only", local, tip)
+        if set(ignored.split("\0")) & set(changed.split("\0")) - {""}:
+            return False
+        tag = _tag_of(primary, change) or change
+        _git(primary, "reset", "--hard", tip)
+        _git(primary, "tag", "-d", tag)
+        _make_tags(primary, tip)
+        self.log.event("run", "sync", mflib.halts.raced(tag))
+        self.lose(change, tag)
+        return True
+
     def push_left(self, tries: tuple[int, ...]) -> bool:
         """Push what a release merged and left; return False when that halted the run.
 
@@ -7069,6 +7238,10 @@ class Run:
                 ):
                     raise changed
                 notes: list[str] = []
+                if self.racing and (url := _read_url(self.primary, True)) is not None:
+                    default = _push_default(self.primary, url)
+                    if tip := _origin_tip(self.primary, url, default):
+                        _fetch_tip(self.primary, url, default, tip, notes)
                 unpushed = _unpushed(
                     self.primary,
                     first_read=True,
@@ -7127,6 +7300,18 @@ class Run:
                     if read.returncode != 0:
                         self.waited(_why(read))
                         return None
+                    if (
+                        self.racing
+                        and kind == "heads"
+                        and name == _push_default(self.primary, url)
+                    ):
+                        try:
+                            recovered = self.recover(self.racing, url)
+                        except Unreachable as down:
+                            self.waited(str(down))
+                            return None
+                        if recovered:
+                            raise Raced
                     self.halt(
                         "run", f"git push origin {name} failed, exit {done.returncode}"
                     )
@@ -7136,6 +7321,8 @@ class Run:
                 _git(self.primary, "update-ref", f"refs/remotes/origin/{name}", sha)
                 _keep_base(self.primary, sha)
                 _close_releases(self.primary, sha)
+                for note in _unreserve(self.primary, self.pushes, sha):
+                    self.log.event("run", "sync", note)
         return True
 
     def join(self, threads: dict[str, threading.Thread]) -> None:
@@ -8789,10 +8976,125 @@ def _queue_stops(
         ) from None
 
 
+def _origin_numbers(primary: Path) -> list[int]:
+    """Return the change numbers origin reserves; none without a kept `origin`.
+
+    A kept origin that cannot be read stops the cut, exit 2.
+    e.g. `refs/heads/mf/changes/0176` → [176]. Why: 0179-shared-main design D2.
+    """
+    if not _has_origin(primary):
+        return []
+    url = _read_url(primary, first_read=False)
+    if url is None:
+        return []
+    done = _remote(primary, "ls-remote", "--heads", "--", url, f"{RESERVE}*")
+    if done.returncode != 0:
+        raise Stop(2, f"conduct: cannot run — origin cannot be read: {_why(done)}")
+    refs = (line.partition("\t")[2] for line in done.stdout.splitlines())
+    names = [ref.removeprefix(RESERVE) for ref in refs]
+    return [int(name) for name in names if re.fullmatch(r"[0-9]+", name)]
+
+
+def _listed_tip(primary: Path, url: str, default: str) -> str | None:
+    """Return the sha origin's `default` names; a read that fails stops the cut.
+
+    Why: 0179-shared-main design D2.
+    """
+    try:
+        return _origin_tip(primary, url, default)
+    except Unreachable as down:
+        raise Stop(2, f"conduct: cannot run — origin cannot be read: {down}") from None
+
+
+def _read_tip(primary: Path) -> None:
+    """Point the tracking ref at origin's `default` tip before a number is read.
+
+    A repo that read no origin, or keeps none, is left to `_reserve`.
+    Why: 0179-shared-main design D2.
+    """
+    url = _read_url(primary, first_read=False) if _has_origin(primary) else None
+    default = default_branch(primary)
+    if url is None or not _maybe(
+        primary, "rev-parse", "-q", "--verify", f"refs/remotes/origin/{default}"
+    ):
+        return
+    if (tip := _listed_tip(primary, url, default)) is None:
+        return
+    try:
+        _fetch_tip(primary, url, default, tip, [])
+    except Unreachable as down:
+        raise Stop(2, f"conduct: cannot run — origin cannot be read: {down}") from None
+
+
+def _reserve(primary: Path, number: int) -> bool:
+    """Push the reservation of `number` to origin; return False when it is taken.
+
+    No kept `origin` reserves nothing and returns True. A branch at this commit reads
+    `=`, taken too. Why: 0179-shared-main design D2.
+    """
+    url = _read_url(primary, first_read=False) if _has_origin(primary) else None
+    if url is None:
+        return True
+    default = default_branch(primary)
+    tracking = f"refs/remotes/origin/{default}"
+    if (tip := _maybe(primary, "rev-parse", "-q", "--verify", tracking)) is None:
+        raise Stop(2, f"cut: cannot run — origin has no {default} this repo read")
+    # Origin holds what it lists: a ref a worker moved is not pushed.
+    if _listed_tip(primary, url, default) != tip.strip():
+        raise Stop(2, f"cut: cannot run — {tracking} is not the {default} origin lists")
+    ref = f"{RESERVE}{number:04d}"
+    push = (_kept_origin(primary) or _urls(primary))[1][0]
+    done = _remote(
+        primary,
+        *("push", "--no-verify", "--porcelain", f"--force-with-lease={ref}:"),
+        *("--", push, f"{tip.strip()}:{ref}"),
+        timeout=PUSH_TIMEOUT,
+    )
+    created = [line for line in done.stdout.splitlines() if f":{ref}\t" in line]
+    if done.returncode == 0 and any(line.startswith("*\t") for line in created):
+        return True
+    if number in _origin_numbers(primary):
+        return False
+    raise Stop(
+        2, f"cut: cannot run — origin refused the reservation {ref}: {_why(done)}"
+    )
+
+
+def _unreserve(primary: Path, urls: list[str], tip: str) -> list[str]:
+    """End each reservation origin lists whose number `tip` archives; return failures.
+
+    A change cut by hand has none listed, so none is pushed. Each failure is a note.
+    Why: 0179-shared-main design D2.
+    """
+    listed = _maybe(
+        primary, "ls-tree", "--name-only", f"{tip}:openspec/changes/archive"
+    )
+    archived = {
+        int(found[1])
+        for name in (listed or "").splitlines()
+        if (found := CHANGE_ID.fullmatch(name))
+    }
+    if not archived:
+        return []
+    try:
+        held = sorted(archived.intersection(_origin_numbers(primary)))
+    except Stop as stop:
+        return [str(stop)]
+    notes = []
+    for number in held:
+        ref = f"{RESERVE}{number:04d}"
+        for url in urls:
+            done = _remote(primary, "push", "--", url, f":{ref}", timeout=PUSH_TIMEOUT)
+            if done.returncode != 0:
+                notes.append(f"{ref} not ended: {_why(done)}")
+    return notes
+
+
 def _next_id(primary: Path) -> int:
     """Return one above every change number the repo, its branches or the queue hold.
 
-    Why: 0082-cut-station design D1.
+    Origin's reservations and the trees of its default branch count. Why:
+    0082-cut-station design D1; 0179-shared-main design D2.
     """
     default = default_branch(primary)
     branches = _git(primary, "branch", "--list", "[0-9]*", "--format=%(refname:short)")
@@ -8801,12 +9103,12 @@ def _next_id(primary: Path) -> int:
         *_entries(mflib.layout.cuts_dir(primary), empty=False),
     ]
     names += _cuts(primary)
-    for rev in [default, *branches.split()]:
+    for rev in [default, f"refs/remotes/origin/{default}", *branches.split()]:
         for folder in ("openspec/changes", "openspec/changes/archive"):
             listed = _maybe(primary, "ls-tree", "--name-only", f"{rev}:{folder}")
             names += (listed or "").splitlines()
     numbers = [int(found[1]) for name in names if (found := CHANGE_ID.fullmatch(name))]
-    return max(numbers, default=0) + 1
+    return max([*numbers, *_origin_numbers(primary)], default=0) + 1
 
 
 def cut(
@@ -8865,7 +9167,16 @@ def cut(
         live = _claim(mflib.layout.claim_file(primary)) == "live"
         if not live:
             preconditions(cwd, executor)
-        change = f"{_next_id(primary):04d}-{slug}"
+        for _ in range(RESERVE_TRIES):
+            _read_tip(primary)
+            number = _next_id(primary)
+            if _reserve(primary, number):
+                break
+        else:
+            raise Stop(
+                2, f"cut: cannot run — origin holds the next {RESERVE_TRIES} numbers"
+            )
+        change = f"{number:04d}-{slug}"
         try:
             mflib.modelsfile.write(primary, change, models)
         except mflib.statefile.WriteFailed as error:

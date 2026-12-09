@@ -190,11 +190,21 @@ def test_a_linked_other_reservation_is_listed_by_its_name(
     cuts.mkdir(parents=True)
     kept = tmp_path / "kept"
     kept.write_text("")
-    (cuts / "0004-queued").symlink_to(kept)
+    (cuts / "0003-queued").symlink_to(kept)
 
     assert cut_pre.check_id(_ID, unattended=True) == (
-        "the number is not above 4, one that is taken"
+        "the number is held by 0003-queued"
     )
+
+
+def test_a_lower_number_than_a_reservation_is_free(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _repo(tmp_path)
+    monkeypatch.chdir(root)
+    _put(root, ".minions/cuts/0004-queued", "")
+
+    assert cut_pre.check_id(_ID, unattended=True) is None
 
 
 def test_a_missing_cuts_folder_holds_no_reservation(
@@ -233,8 +243,8 @@ def test_a_link_at_minions_or_cuts_fails_both_checks_named(
         assert failed.startswith(f"{named}: ")
 
 
-def _lower_than_a_reservation(root: Path) -> None:
-    _put(root, ".minions/cuts/0004-queued", "")
+def _same_as_a_reservation(root: Path) -> None:
+    _put(root, ".minions/cuts/0003-queued", "")
 
 
 def _empty_gate(root: Path) -> None:
@@ -254,7 +264,7 @@ def _no_gate(root: Path) -> None:
         ("tree", _dirty, [], True),
         ("tree", _off_default, [], True),
         ("id", _taken, [], True),
-        ("id", _lower_than_a_reservation, [], True),
+        ("id", _same_as_a_reservation, [], True),
         ("reserved", _reserved, [], True),
         ("gate", _empty_gate, [], True),
         ("gate", _no_gate, [], True),

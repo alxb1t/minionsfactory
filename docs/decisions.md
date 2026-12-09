@@ -12,7 +12,7 @@ An id in force is never reused or renumbered. A new decision takes the next numb
     └─ Planning ─┘       └─ The check loop and the release ─┘
      D5…D10, D38, D58, D59, D62, D81, D65, D69, D77, D80  D11…D17, D40, D43, D49, D50, D82, D63, D64, D66, D68, D71, D73, D74, D75, D78, D79, D92
 
-  The shape D1…D4, D52, D83, D96, D98, D100 · The target repo D18, D46, D48 · Repo conventions D19…D23, D36, D37, D39, D41, D42, D44, D45, D47, D51, D53, D55, D56, D57, D94, D60, D61, D67, D70, D72, D76, D84, D85, D95, D86, D87, D88, D89, D91, D93
+  The shape D1…D4, D52, D83, D96, D98, D100 · The target repo D18, D46, D48 · Repo conventions D19…D23, D36, D37, D39, D41, D42, D44, D45, D47, D51, D53, D55, D56, D57, D94, D60, D61, D67, D70, D72, D76, D84, D85, D95, D86, D101, D87, D88, D89, D91, D93
 ```
 
 ## The shape
@@ -119,7 +119,7 @@ settings stand once in the home, `skills/mflib/line.py`. A script binds its list
 ### D100 · The halt kinds' words live once, in `skills/mflib/halts.py`
 
 **The words of the halt kinds the line routes on — `cap reached`, `amend needed`, `verify: halt`, `usage limit`,
-`re-plan`, `semantic conflict`, `release: drop — `, `release: resume — ` and `cut_check: halt — ` — stand once in the
+`re-plan`, `semantic conflict`, `release: drop — `, `release: resume — `, `lost the race` and `cut_check: halt — ` — stand once in the
 home, `skills/mflib/halts.py`, with a builder for each text a script writes. A producer builds a halt's text through the
 home. A consumer tests it with the home's `holds`, for a word anywhere in the text, or `leads`, for a word at its start,
 and keeps its own match. The conductor's cause rows are built from the same words, `findings.halt_ids` partitions at the
@@ -774,9 +774,10 @@ The cut declares `bump: minor` or `bump: patch`; `release.py pre` computes the t
 
 ### D20 · A change id is an identifier, numbered in cut order
 
-**`<digits>-<slug>`, never renamed once cut, and the name of its branch. The number is higher than every id on the
-default branch and on every open version branch, and than every reservation in `.minions/cuts/`; the cut takes the id
-it is given, and `conduct.py cut` gives the next free one under its lock
+**`<digits>-<slug>`, never renamed once cut, and the name of its branch. The number is held by one change: no other
+id on the default branch, on an open version branch or in `.minions/cuts/` holds it, and `conduct.py cut` reserves it on
+`origin` under its lock ([D101](#d101--any-number-of-lines-ship-into-one-main)), so numbers are unique and, across
+machines, not in cut order; the cut takes the id it is given, and `conduct.py cut` gives the next free one
 ([D58](#d58--a-settled-brief-is-cut-by-a-conductor-station)); a version is numbered at its release, so work carries a
 name, then an id, and a number last.**
 
@@ -943,7 +944,9 @@ offline base, or a precondition it stops on, a skill with no link among them, ne
 step is its rescue ([D53](#d53--a-rescue-amends-the-plan-never-the-code-or-a-decision)): a stage in `HALTS` needs the
 person once a rescue, where one runs, and under the switch its supervisor
 ([D61](#d61--a-supervisor-answers-what-rescue-diagnoses)), has left it halted. A converge cap of small cards is the run's to grant, never
-past a granted round, and a `re-plan` halt needs the person ([D56](#d56--the-cap-policy)).**
+past a granted round, and a `re-plan` halt needs the person ([D56](#d56--the-cap-policy)). A release reads `origin`
+before `release.py pre` and again before its merge, and a push of one release that another line's release made `origin`
+refuse recovers ([D101](#d101--any-number-of-lines-ship-into-one-main)).**
 
 - **Why:** once versions are planned and cut, what follows is the line's; the pilot ran it by hand in a dozen
   commands.
@@ -954,7 +957,8 @@ past a granted round, and a `re-plan` halt needs the person ([D56](#d56--the-cap
   worker reaches the primary and the open worktrees alone. A mixed run's Codex station hands its writes to the next station's
   sandbox, never to its start: a Claude worker loads no project settings.
 - **Origin down:** a failed read of `origin` waits, whatever its error, and so does a failed push a re-read cannot follow;
-  a push `origin` refuses halts. Past `RETRIES` at the start, the run builds, converges and releases locally, judged against
+  a push `origin` refuses halts, save the push of one release another line's release outran
+  ([D101](#d101--any-number-of-lines-ship-into-one-main)). Past `RETRIES` at the start, the run builds, converges and releases locally, judged against
   the **offline base**, and each release and the close push what is pending. The first offline base needs the person:
   `conduct.py anchor`, in their session.
 - **A start brings origin in:** a run's start fetches `origin`'s default branch through the conductor's scratch repo and
@@ -1093,13 +1097,35 @@ or the names, the cut skill and the living spec, keeps them, and a test holds ea
 
 ### D86 · One line of MF a repository at a time
 
-**A repository runs one line of MF at a time, across machines: while one machine's run ships its versions, no other
-machine cuts, builds or releases one. The README states it; nothing enforces it.**
+**A repository's lines share one `origin` and one default branch, as [D101](#d101--any-number-of-lines-ship-into-one-main)
+says: any number of lines, across machines, with a reserved number and a release that reads `origin`. The README states
+it.**
 
 - **Why:** change numbers and tags come from local state, and a run fetches `origin` at its start alone, so a second
   machine cuts the same number, and a cloud machine pushes no tag and CI tags its release
   ([D97](decisions.md#d97--ci-tags-a-release-that-reaches-main-untagged)).
-- **Rejected:** building the two-line case.
+- **Rejected:** one line at a time, which nothing enforced.
+- **Amended by:** D101, which replaces the rule of one line with the rule of any number.
+
+### D101 · Any number of lines ship into one main
+
+**Any number of lines of MF ship into one `main`, across machines. A cut reserves its number on `origin` as a
+create-only branch `mf/changes/<NNNN>`, pushed at the commit `origin`'s default branch names, and the push that ships
+the change ends it. A release reads `origin` under the merge lock before `release.py pre` and again after `finish`'s gate,
+before `merge`, and a moved `origin` sends the version back to integrate. A push of the default branch that `origin`
+refuses recovers with no person when local `main` is past `origin` by this run's one release merge alone: the conductor
+resets `main` to `origin`, drops the release's tag and goes back to integrate. `RACES` lost races in a row halt the
+version, not the run.**
+
+- **Why:** a local line and a cloud line took one number and one version, and the refused push halted the run all
+  night. The person runs lines on a laptop and in the cloud at once.
+- **Accepts:** a release pushed since a machine's last read leaves its number free to that machine until its next
+  release read · a first cut of a repository no run kept reserves nothing · a person who can push a branch can squat a
+  number, and `origin`'s write access is already the trust root · a reservation stays when its delete fails or a release is
+  pushed by hand, and blocks that number alone · `reset --hard` in the primary is the conductor's, in the one case above.
+- **Rejected:** one line at a time, which nothing enforced · a tag or a file on `main` for the reservation · a lock
+  server · recovering any divergence · a person for every refusal.
+- **Amends:** D86, D20, D47 and D100, each edited where it lives.
 
 ### D87 · The conductor runs the gate
 

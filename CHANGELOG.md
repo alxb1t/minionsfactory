@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.144.0] - 2026-12-09
+
+Gate: local 9m22s · CI not read under mf-ship · 0.143.0: local 10m39s · CI not read under mf-ship
+
+- `cut` reserves each change number as a create-only branch `mf/changes/<NNNN>` on a kept origin, takes the next number when it is refused, and `_next_id` counts origin's reservations and default branch; a push of the default branch ends the reservations its tip archives, and `ci.yml` ignores pushes to `mf/changes/**` (0179-shared-main, phase 1).
+- `check_id` of `cut_pre.py` fails only when another change holds the same number, as `the number is held by <name>`, so a reserved higher number no longer blocks a lower cut; `mf-cut-change` Step 1 says it (0179-shared-main, phase 2).
+- A release reads origin under the merge lock before `release.py pre` and again after `finish`, before `merge`: a moved main goes back to integrate, the release's own tag goes first, and `_origin_holds` holds by commit, so another line's tag of the same name holds nothing (0179-shared-main, phase 3).
+- A push of a release that origin refuses recovers with no person when local main is past origin's by this run's one release merge: main resets to origin's, the tag goes, the version drops its tip and integrates again, and `release.py pre` drops a tip whose tag names a release main holds and leaves the tag. Three lost races in a row halt the version, and `skills/mflib/halts.py` spells `lost the race` (0179-shared-main, phase 4).
+- `test_race_two_lines_cut_and_release` races two clones of one origin: each line cuts its own number, one pushes its release first, and the other recovers and releases under the next version. D101 records that any number of lines ship into one main and amends D86, D20, D47 and D100; `README.md` and `THREAT_MODEL.md` say it, with the branches `mf/changes/<NNNN>` and the reset of a lost race (0179-shared-main, phase 5).
+- `tests/test_shared_main.py` covers the recovery's uncovered branches: a refused push of a release that `recover` leaves alone halts the run with local main unmoved, and `recover` returns False for a change no worktree holds and for an origin that lists no tip (0179-shared-main, phase 6).
+- Converge round 1 fixes: `recover` leaves a reset that would overwrite an ignored file origin tracks; `cut` reads origin's tip before it numbers and `_reserve` pushes only the tip origin lists; a failed second read after the tag went counts as a lost race, and a failed read in `recover` waits; the hand recovery keeps a tag main holds; seven tests over 1 s carry `slow` (0179-shared-main, round 1).
+
 ## [0.143.0] - 2026-12-09
 
 Gate: local 10m39s · CI not read under mf-ship · 0.142.0: local 9m49s · CI not read under mf-ship

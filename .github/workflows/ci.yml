@@ -2,6 +2,8 @@ name: CI
 
 on:
   push:
+    branches-ignore: ['mf/changes/**']
+    tags: ['**']
   pull_request:
 
 permissions:
@@ -22,6 +24,7 @@ jobs:
         with:
           version: "0.12.19"
           python-version: "3.12"
+          enable-cache: false
 
       - name: Install Betterleaks
         working-directory: ${{ runner.temp }}
@@ -105,6 +108,7 @@ jobs:
         with:
           version: "0.12.19"
           python-version: "3.12"
+          enable-cache: false
 
       - name: Sync
         run: uv sync --locked

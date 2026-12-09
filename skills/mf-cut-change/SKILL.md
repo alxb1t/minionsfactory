@@ -80,7 +80,7 @@ Every `.minions/` path below names that path in it.
 Run `uv run --script scripts/cut_pre.py <change-id>`, `scripts/` resolved from this skill's package, adding
 `--unattended` when unattended and `--after <id>[,<id>]` when `after` is given. It prints `cut_pre: ok — <check>` or
 `cut_pre: halt — <check>: <why>` for each check: `agents`, `tree`, `openspec`, `gate`, `reserved`, `id` and `after`. By
-hand it wants the default branch with a clean tree, no reservation for the id, and a number above every open version's;
+hand it wants the default branch with a clean tree, no reservation for the id, and a number no other change holds;
 unattended it wants a linked worktree on the branch `<change-id>`, clean, and the reservation the run made. Print its
 lines. Exit 1 → **halt**, naming each check it printed `halt` for; exit 2, or `uv` missing → **halt**, naming it.
 `make -n` is not a sandbox: the `gate` check still runs `$(shell …)`, `+` lines and `$(MAKE)`.
