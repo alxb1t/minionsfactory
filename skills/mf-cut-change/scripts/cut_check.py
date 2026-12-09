@@ -257,6 +257,9 @@ ROWS = [
 ]
 
 
+KINDS = ("first", "folded", "corpus", "mechanical", "judged")
+
+
 def _of_kind(kind: str) -> list[Row]:
     """Return the rows of `ROWS` of one kind, in table order."""
     return [row for row in ROWS if row.kind == kind]
@@ -1361,7 +1364,13 @@ def check(
     for row in _of_kind("first"):
         if why := row.call(inputs):
             return [Failure(row.id, why, [])], [], []
+    for row in ROWS:
+        if row.kind not in KINDS:
+            raise Stop(f"row {row.id} has the kind `{row.kind}`")
     found = folded(change)
+    for failure in found[0]:
+        if failure.row not in (row.id for row in _of_kind("folded")):
+            raise Stop(f"`folded` failed {failure.row}, which has no row")
     inputs = inputs._replace(folded=found)
     failures = [f for row in _of_kind("folded") if (f := row.call(inputs))]
     try:

@@ -1376,6 +1376,37 @@ def test_a_row_added_to_the_table_is_run_sorted_and_counted(
     assert lines[-1] == "cut_check: ready — 32 rows met, 10 to judge"
 
 
+def test_a_row_of_no_known_kind_stops_the_check(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    root = _clean(tmp_path)
+    _tools(tmp_path, monkeypatch)
+    typo = cut_check.Row("X1", "mechnical", lambda _: "never run")
+    monkeypatch.setattr(cut_check, "ROWS", [*cut_check.ROWS, typo])
+    code, lines = _run(root, monkeypatch, capsys)
+    assert code == 2
+    assert lines == ["cut_check: cannot check — row X1 has the kind `mechnical`"]
+
+
+def test_a_failure_of_folded_with_no_folded_row_stops_the_check(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    root = _clean(tmp_path)
+    _tools(tmp_path, monkeypatch)
+    rows = [row for row in cut_check.ROWS if row.id != "I18"]
+    monkeypatch.setattr(cut_check, "ROWS", rows)
+    monkeypatch.setattr(
+        cut_check, "folded", lambda change: ([cut_check.Failure("I18", "x", [])], [])
+    )
+    code, lines = _run(root, monkeypatch, capsys)
+    assert code == 2
+    assert lines == ["cut_check: cannot check — `folded` failed I18, which has no row"]
+
+
 def test_a_v3_failure_is_the_whole_output(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -1392,6 +1423,7 @@ def test_a_v3_failure_is_the_whole_output(
     ]
 
 
+@pytest.mark.slow
 def test_failures_print_in_the_order_of_the_rows(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -1407,6 +1439,7 @@ def test_failures_print_in_the_order_of_the_rows(
     assert _halted(lines) == ["I2", "I3", "A1"]
 
 
+@pytest.mark.slow
 def test_a_halt_line_comes_before_its_stripped_detail_lines(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -1422,6 +1455,7 @@ def test_a_halt_line_comes_before_its_stripped_detail_lines(
     assert lines[lines.index(halt) + 1] == "  boom"
 
 
+@pytest.mark.slow
 def test_matches_print_before_judge_lines_and_p12_before_p13(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -1444,6 +1478,7 @@ def test_matches_print_before_judge_lines_and_p12_before_p13(
     ]
 
 
+@pytest.mark.slow
 def test_the_ready_line_counts_rows_and_judged_ids(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -1456,6 +1491,7 @@ def test_the_ready_line_counts_rows_and_judged_ids(
     assert lines[-1] == "cut_check: ready — 31 rows met, 10 to judge"
 
 
+@pytest.mark.slow
 def test_an_error_that_is_no_stop_propagates_from_cut_check(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

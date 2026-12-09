@@ -150,7 +150,7 @@ A row of the self-check, or a precondition of the cut, per
 | `skills/mf-cut-change/scripts/cut_pre.py` | a precondition: its function, and a `(name, call, unattended_too)` entry in `CHECKS`, before `after`, which stays last |
 | `skills/mf-cut-change/SKILL.md` | the row's id in its span of Step 8, or the check's name after `for each check:` in the first step |
 | `openspec/specs/sdd/spec.md` | the row's id in the id list of `A cut's mechanical steps are scripts`, or a requirement titled `Row V<n>` for a `V` row |
-| `tests/test_cut_check.py` | the literals `_ROWS` and `_JUDGED_TEXTS`, and the rows met and to judge of `test_the_ready_line_counts_rows_and_judged_ids` |
+| `tests/test_cut_check.py` | the literals `_ROWS` and `_JUDGED_TEXTS`, and the rows met and to judge of `test_the_ready_line_counts_rows_and_judged_ids` and the rows met of `test_a_row_added_to_the_table_is_run_sorted_and_counted` |
 | `tests/test_cut_pre.py` | the literal list of `test_the_checks_are_these_names_and_flags` |
 
 - **Row:** none, unless the extension adds a script; then a row as for a station.
@@ -169,7 +169,7 @@ A section of `evidence.md`, which converge writes at every freeze, per
 | `skills/mf-converge/scripts/converge.py` | `_evidence`, which fills a new field of `Facts` from what the freeze holds |
 | `skills/mf-converge/references/` | the section's name, in the file that tells a checker what the evidence holds |
 | `openspec/specs/sdd/spec.md` | the bold name, in order, and the count word of `Converge writes the evidence of each freeze` |
-| `tests/test_evidence.py` | a case of the section's lines, through `sections` or `_evidence` |
+| `tests/test_evidence.py` | a case of the section's lines, through `sections` or `_evidence`, and the name list of `test_a_section_added_to_the_table_is_written` |
 
 - **Row:** none, unless the extension adds a script; then a row as for a station.
 - **Rules:** `render` prints each name of `SECTIONS` as a heading, so no code edit follows the entry.
