@@ -47,6 +47,7 @@ import mflib.claim
 import mflib.commits
 import mflib.debtfile
 import mflib.findings
+import mflib.halts
 import mflib.judged
 import mflib.kept
 import mflib.layout
@@ -100,7 +101,7 @@ CUT_KEPT = 2000
 PIPE_CHUNK = 65536
 DRAIN_TICK = 0.1
 # The line the checker prints for each plan failure; a crash prints none.
-CUT_HALT = "cut_check: halt — "
+CUT_HALT = mflib.halts.CUT
 METRICS = Path(__file__).resolve().parents[2] / "mf-build/scripts/metrics.py"
 CATALOGUE = "metrics/catalogue.toml"
 # The brief's checker, and the runner of its `--models`.
@@ -138,7 +139,7 @@ CLAIM_SECONDS = 30
 WAIT_SECONDS = 60
 # A halt line no rescue or supervisor answers: `final — needs <action> · <reason>`.
 # Why: 0145-halts-alone design D11.
-FINAL = "final — "
+FINAL = mflib.halts.FINAL
 SHA256 = re.compile(r"[0-9a-f]{64}")
 PROGRESS = re.compile(r"^- \[([ x])\] (\d+) — (.*)$", re.MULTILINE)
 RELEASE_SUBJECT = mflib.commits.RELEASE
@@ -834,7 +835,9 @@ def _cut_checked(primary: Path, change: str, tree: Path, bump: str) -> str | Non
     if code == 0:
         return _declared_checks(primary, tree) or _left(tree)
     # A crash exits 1 as a failed plan does: only a halt line is a plan's.
-    if code != 1 or not any(line.startswith(CUT_HALT) for line in output.splitlines()):
+    if code != 1 or not any(
+        mflib.halts.leads(CUT_HALT, line) for line in output.splitlines()
+    ):
         raise Stop(1, f"the cut check cannot run — {_last(output)}")
     return output
 
@@ -1218,7 +1221,7 @@ def _debt_resumes(primary: Path, tree: Path, halt: str) -> str | None:
         return None
     event = mflib.statuslog.parse_event(halt)
     detail = event.detail if event else halt
-    plain, unreadable = mflib.statuslog.DEBT_STEP
+    plain, unreadable = mflib.halts.DEBT_STEP
     if detail.startswith(plain):
         return None
     if not detail.startswith(unreadable):
@@ -1256,11 +1259,11 @@ def _before_round(runs: Path, change: str, halt: str) -> bool:
     """
     unjudged = (
         mflib.statuslog.names_worker(halt)
-        and "usage limit" not in halt
+        and not mflib.halts.holds(mflib.halts.LIMIT, halt)
         and not _has_verdicts(runs, change)
     )
     return (
-        "verify: halt" not in halt
+        not mflib.halts.holds(mflib.halts.VERIFY, halt)
         and not _granted_run(runs, change)
         and (not _run_started(runs, change) or unjudged)
     )
@@ -1285,7 +1288,9 @@ def _amendable(runs: Path, change: str, halt: str) -> bool:
     Why: 0071-ship-fixes design D5;
     0092-amend-round design D7.
     """
-    if "verify: halt" in halt or "amend needed" in halt:
+    if mflib.halts.holds(mflib.halts.VERIFY, halt) or mflib.halts.holds(
+        mflib.halts.AMEND, halt
+    ):
         return True
     if not (
         _run_marked(runs, change, "catch-up") or _run_marked(runs, change, "amend")
@@ -1642,7 +1647,7 @@ def stage_of(
         if headless:
             return "integrating", f"red gate: {note}.red"
         if _standing(primary, change, mflib.marks.INTEGRATE_MD):
-            return "integrating", f"semantic conflict: {note}.md"
+            return "integrating", mflib.halts.conflict(note)
         if _conflicts(tree):
             return "integrate", "interrupted: a merge is open with no note"
         return (
@@ -1687,7 +1692,9 @@ def stage_of(
             return "converge", RERUN
         if _answered(runs, tree, change, halt):
             return "converge", AMENDED
-        if "cap reached" in halt and _granted(runs, change, take=False):
+        if mflib.halts.holds(mflib.halts.CAP, halt) and _granted(
+            runs, change, take=False
+        ):
             return "converge", "granted"
         return "converge-halted", halt
     if end is not None and not skipped and not _converge_done(runs, change):
@@ -1784,7 +1791,7 @@ def _check_integrate(primary: Path, version: Version, tree: Path) -> str | None:
         if headless:
             return f"integrate halted — red gate, see {note}.red"
         if _standing(primary, change, mflib.marks.INTEGRATE_MD):
-            return f"integrate halted — semantic conflict, see {note}.md"
+            return mflib.halts.conflict_held(note)
         return "a merge is still open"
     if red is not None or headless:
         return f"integrate halted — red gate, see {note}.red"
@@ -2873,7 +2880,7 @@ def _is_cap(stage: str, halt: str) -> bool:
 
     Why: 0070-cap-policy design D2.
     """
-    return stage == "converge-halted" and "cap reached" in halt
+    return stage == "converge-halted" and mflib.halts.holds(mflib.halts.CAP, halt)
 
 
 def _open_blockers(runs: Path, change: str) -> list[tuple[str, str]] | None:
@@ -2936,7 +2943,7 @@ def _rescue_amends(
     Why: 0085-self-healing-ship design D1, D2.
     """
     halt = _converge_halt(runs, change) or ""
-    if station == "converge" and "amend needed" in halt:
+    if station == "converge" and mflib.halts.holds(mflib.halts.AMEND, halt):
         amends = () if _security_blocks(runs, change, halt) else AMENDS
     else:
         amends = AMENDS if station == "build" else ()
@@ -4020,20 +4027,23 @@ def _codex_limit(event: dict[str, object]) -> str | None:
         "turn.failed": error.get("message") if isinstance(error, dict) else None,
         "error": event.get("message"),
     }.get(str(event.get("type")))
-    if isinstance(message, str) and "usage limit" in message.lower():
+    if isinstance(message, str) and mflib.halts.holds(
+        mflib.halts.LIMIT, message.lower()
+    ):
         return message
     return None
 
 
 def usage_limit(log: Path) -> str:
-    """Return ` · stopped by a usage limit · resets <time>`, or "" for any other exit.
+    """Return the stop text of a usage limit and its reset, or "" for any other exit.
 
     e.g. a `result` event with `api_error_status: 429`, its text naming `resets 5:50pm`;
     a Codex `turn.failed` whose message says `Try again at 5:50 PM.` → `resets 5:50 PM`
     """
     with log.open(errors="replace") as lines:
         for line in lines:
-            if '"api_error_status"' not in line and "usage limit" not in line.lower():
+            limited = mflib.halts.holds(mflib.halts.LIMIT, line.lower())
+            if '"api_error_status"' not in line and not limited:
                 continue
             try:
                 event = json.loads(line)
@@ -4042,7 +4052,7 @@ def usage_limit(log: Path) -> str:
             if isinstance(event, dict) and (message := _codex_limit(event)):
                 resets = re.search(r"try again (?:at|in) ([^.]+)", message, re.I)
                 named = f" · resets {resets[1].strip()}" if resets else ""
-                return f" · stopped by a usage limit{named}"
+                return mflib.halts.stopped(mflib.halts.LIMITED, named)
             if (
                 isinstance(event, dict)
                 and event.get("type") == "result"
@@ -4051,7 +4061,7 @@ def usage_limit(log: Path) -> str:
             ):
                 resets = re.search(r"resets (.+)", str(event.get("result")))
                 named = f" · resets {resets[1]}" if resets else ""
-                return f" · stopped by a usage limit{named}"
+                return mflib.halts.stopped(mflib.halts.LIMITED, named)
     return ""
 
 
@@ -4923,9 +4933,9 @@ class Run:
             ):
                 failed = (codex_runs == 2 and not limited) or change in self.codex_off
                 if shadow and not _executor_missing("codex"):
-                    cause = "a codex failure" if failed else "a usage limit"
+                    cause = "a codex failure" if failed else mflib.halts.LIMITED
                     return Checked(
-                        1, False, models, f" · stopped by {cause}", False, None
+                        1, False, models, mflib.halts.stopped(cause), False, None
                     )
                 models = given(_shadow(converge, models))
                 fallback = CODEX_FAILED if failed else True
@@ -4967,7 +4977,7 @@ class Run:
             if reset is None and (held := _headroom(time.time())):
                 reset, window = held[0], f" · the {held[1]} window"
             when = "unknown" if reset is None else _until(reset)
-            text = f"codex usage limit — the fixer · resets {when}{window}"
+            text = mflib.halts.fixer_limited(when, window)
             return Checked(1, False, models, text, False, None)
 
         if not self.codex_ready(change, deadline):
@@ -5277,10 +5287,11 @@ class Run:
         if tree is None or spent or self.stopped("run"):
             return False
         halt = _converge_halt(mflib.layout.run_dir(self.primary), change)
-        if held == "converge-halted" and halt and "verify: halt" in halt:
+        converged = held == "converge-halted"
+        if converged and halt and mflib.halts.holds(mflib.halts.VERIFY, halt):
             self.diagnose(change, halt)
             return False
-        if held == "converge-halted" and halt and "usage limit" in halt:
+        if converged and halt and mflib.halts.holds(mflib.halts.LIMIT, halt):
             return False
         key = _halt_key(version.tree, held)
         with self.guard:
@@ -5341,13 +5352,16 @@ class Run:
 
         Why: 0145-halts-alone design D9.
         """
-        if "cap reached" not in halt:
+        if not mflib.halts.holds(mflib.halts.CAP, halt):
             return False
         with self.guard:
             reasons = [reason for who, reason in self.halts if who == change]
-        named = next(
-            (r.split()[1:] for r in reversed(reasons) if r.startswith("re-plan: ")), []
+        replans = (
+            r
+            for r in reversed(reasons)
+            if mflib.halts.leads(mflib.halts.REPLAN_LEAD, r)
         )
+        named = next((r.split()[1:] for r in replans), [])
         blockers = _open_blockers(mflib.layout.run_dir(self.primary), change) or []
         return any(card in named and size == DESIGN for card, size in blockers)
 
@@ -5375,14 +5389,18 @@ class Run:
             or (replan and marked)
             or (
                 converged
-                and ("usage limit" in halt or _security_held(minions, change, halt))
+                and (
+                    mflib.halts.holds(mflib.halts.LIMIT, halt)
+                    or _security_held(minions, change, halt)
+                )
             )
             or (
                 integrating
                 and (
-                    not stage_of(self.primary, version, self.skips_of(version.change))[
-                        1
-                    ].startswith("semantic conflict")
+                    not mflib.halts.leads(
+                        mflib.halts.CONFLICT,
+                        stage_of(self.primary, version, self.skips_of(change))[1],
+                    )
                     or mflib.queue.merge_tried(
                         self.primary,
                         change,
@@ -5657,7 +5675,8 @@ class Run:
                 self.log.event(change, "converge skipped", "plan")
         with self.guard:
             settled = version.change in self.settled
-        if settled and stage == "integrating" and why.startswith("semantic conflict"):
+        conflict = mflib.halts.leads(mflib.halts.CONFLICT, why)
+        if settled and stage == "integrating" and conflict:
             return "integrate", SETTLED
         return stage, why
 
@@ -5695,7 +5714,7 @@ class Run:
                     tried = self.supervised(change, stage, tree) if rescued else ""
                     self.halt(version.change, f"{stage} — {why}{spent}{tried}")
                     if refused:
-                        self.halt(version.change, f"re-plan: {refused}")
+                        self.halt(version.change, mflib.halts.replan(refused))
                     if rescued:
                         station = "converge" if stage == "converge-halted" else stage
                         amends = _rescue_amends(minions, change, station, decide)
@@ -5804,11 +5823,11 @@ class Run:
                     said = self.released_by(change, cwd, "pre", []) or ""
                     if not said:
                         return None
-                    if said.startswith("release: drop — "):
+                    if mflib.halts.leads(mflib.halts.DROP, said):
                         continue
                 if stage == "converge":
                     denied = self.conducted(change, cwd, workers, grant)
-                elif amended or said.startswith("release: resume — "):
+                elif amended or mflib.halts.leads(mflib.halts.RESUME, said):
                     denied = []
                 else:
                     denied = self.spawn(
@@ -5866,7 +5885,7 @@ class Run:
                     cap = held if stage == "converge" else stage
                     auto, refused = self.auto_grant(version, cap, reason or "")
                     if refused:
-                        self.halt(version.change, f"re-plan: {refused}")
+                        self.halt(version.change, mflib.halts.replan(refused))
                     if (
                         auto
                         or self.rescue(version, held, amends)
@@ -7319,7 +7338,7 @@ class Run:
                 else:
                     self.halt(change, f"{stage} — {why}")
                     if refused := takes[change][1]:
-                        self.halt(change, f"re-plan: {refused}")
+                        self.halt(change, mflib.halts.replan(refused))
         else:
             cutters = (str(cuts[change]["executor"]) for change in takeable)
             for executor in self.executors(*cutters):
@@ -8989,7 +9008,7 @@ def grant(cwd: Path, change: str, executor: str) -> int:
     stage, why = stage_of(primary, version)
     if (stage, why) == ("converge", "granted"):
         raise Stop(2, f"grant: cannot run — {change} has a grant waiting: run /mf-ship")
-    if stage != "converge-halted" or "cap reached" not in why:
+    if stage != "converge-halted" or not mflib.halts.holds(mflib.halts.CAP, why):
         raise Stop(
             2,
             f"grant: cannot run — {change} is at {stage}: run /mf-ship; grant once"
@@ -9289,14 +9308,14 @@ _ANCHORED = tuple(
 _HELD = tuple(
     (cause, re.compile(pattern))
     for cause, pattern in (
-        ("limit", r"usage limit|limited until"),
+        ("limit", rf"{re.escape(mflib.halts.LIMIT)}|limited until"),
         (
             "worker",
             r"worker exit|timed out after|asked for a tool|left no findings file",
         ),
-        ("amend", r"amend needed"),
-        ("cap", r"cap reached|^re-plan"),
-        ("plan-text", r"verify: halt"),
+        ("amend", re.escape(mflib.halts.AMEND)),
+        ("cap", rf"{re.escape(mflib.halts.CAP)}|^{re.escape(mflib.halts.REPLAN)}"),
+        ("plan-text", re.escape(mflib.halts.VERIFY)),
         ("gate-red", r"the gate is red"),
     )
 )

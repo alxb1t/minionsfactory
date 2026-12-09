@@ -21,6 +21,9 @@ import tempfile
 from pathlib import Path, PurePosixPath
 from typing import Any, NamedTuple
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import mflib.halts
+
 TIMEOUT_SECONDS = 60
 PLAN_CHECK = (
     Path(__file__).resolve().parents[2] / "mf-converge" / "scripts" / "plan_check.py"
@@ -480,7 +483,7 @@ def main(argv: list[str] | None = None) -> int:
         print(stop)
         return stop.code
     if broken:
-        print(f"verify: halt — I19: {', '.join(broken)}")
+        print(mflib.halts.verify_halt(f"I19: {', '.join(broken)}"))
         return 1
     print("verify: every check is one plain command")
     return 0

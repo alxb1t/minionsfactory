@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import mflib.commits
 import mflib.debtfile
 import mflib.findings
+import mflib.halts
 import mflib.judged
 import mflib.layout
 import mflib.line
@@ -597,7 +598,7 @@ def _again(
             raise halt(f"tree: dirty at {dirty[0]}")
         _ok("tree · clean")
         _converge(git, primary, change, keys["head"])
-        return f"release: resume — {tag}"
+        return mflib.halts.resume(tag)
     _ok(f"base · {default} moved past HEAD")
     head = git.out("rev-parse", "HEAD").strip()
     if git.ok("merge-base", "--is-ancestor", head, default):
@@ -612,7 +613,7 @@ def _again(
         git.out("tag", "-d", tag)
     git.out("reset", "-q", "--hard", "HEAD~1")
     _unmark(primary, change)
-    return f"release: drop — {tag} and its commit"
+    return mflib.halts.drop(tag)
 
 
 def pre(cwd: Path, change: str, run: bool, given: str | None = None) -> str:

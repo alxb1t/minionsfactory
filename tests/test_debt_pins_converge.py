@@ -16,7 +16,7 @@ import mflib.debtfile
 import mflib.findings
 import pytest
 from conftest import skip_unless_refused
-from mflib import statuslog
+from mflib import halts, statuslog
 from test_converge import (
     _DESIGN,
     Host,
@@ -117,7 +117,7 @@ def test_still_true_reads_the_command_past_blanks(host: Host) -> None:  # noqa: 
 
 # --- _old ----------------------------------------------------------------------------
 
-PLAIN, UNREAD = statuslog.DEBT_STEP
+PLAIN, UNREAD = halts.DEBT_STEP
 
 
 def test_debt_text_lets_a_non_unreadable_error_through(tmp_path: Path) -> None:

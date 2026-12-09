@@ -29,6 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import mflib.commits
 import mflib.debtfile
 import mflib.findings
+import mflib.halts
 import mflib.judged
 import mflib.layout
 import mflib.line
@@ -89,7 +90,7 @@ REWRITE_CLOSE = (
 )
 # The debt step's halt leads: a bad entry or old file, and any other failure.
 # Why: 0167-factory-folder design D15.
-PLAIN, UNREAD = mflib.statuslog.DEBT_STEP
+PLAIN, UNREAD = mflib.halts.DEBT_STEP
 # The release's git options for the card commit. Why: 0167-factory-folder design D11.
 RUN_OPTIONS = (
     *("-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"),
@@ -414,8 +415,8 @@ def gated(context: Context, when: str) -> None:
     argv = script("gate_check.py", "--change", context.change, "--base", context.base)
     code, printed = _captured(context, argv)
     said = printed.splitlines()
-    if code == 1 and any(line.startswith("verify: halt") for line in said):
-        raise Halt(f"verify: halt — {', '.join(SUBTASK.findall(printed))}")
+    if code == 1 and any(mflib.halts.leads(mflib.halts.VERIFY, line) for line in said):
+        raise Halt(mflib.halts.verify_halt(", ".join(SUBTASK.findall(printed))))
     if code != 0:
         lines = (line.strip() for line in printed.splitlines())
         raise Halt(f"gate check: {' · '.join(line for line in lines if line)}")
@@ -998,12 +999,9 @@ def cap(context: Context, read: dict[str, Verdict]) -> NoReturn:
     Every findings file stays as it stands. Why: design D3; D56.
     """
     left = blockers(read)
-    reason = f"cap reached, {', '.join(card.id for card in left)} open"
-    if security := [card.id for card in left if card.security]:
-        reason += f" · security {', '.join(security)}"
-    if context.picked:
-        reason += f" · pickup {', '.join(context.picked)}"
-    raise Halt(reason)
+    security = [card.id for card in left if card.security]
+    ids = [card.id for card in left]
+    raise Halt(mflib.halts.cap_blockers(ids, security, context.picked))
 
 
 def again(
@@ -1229,7 +1227,7 @@ def fix(context: Context, judged: Freeze, ids: str, note: str = "") -> Freeze:
         red = [line for line in printed.splitlines() if line.strip()][-20:]
         sent = f"{ids}; and {why}" + (f": {' / '.join(red)}" if code else "")
     else:
-        raise Halt(f"cap reached — {why} after one more fix pass")
+        raise Halt(mflib.halts.cap_fix(why))
     amends = [
         card.id
         for verdict in _files(context)
@@ -1237,7 +1235,7 @@ def fix(context: Context, judged: Freeze, ids: str, note: str = "") -> Freeze:
         if card.blocking and card.amend and card.status == "wontfix"
     ]
     if amends:
-        raise Halt(f"amend needed — {', '.join(amends)}")
+        raise Halt(mflib.halts.amend_needed(", ".join(amends)))
     now = head(context)
     return judged if now == judged.head else freeze(context, judged.head, now)
 
@@ -1271,7 +1269,7 @@ def planned(context: Context) -> None:
         return
     subjects = list(dict.fromkeys(line.split()[0] for line in lines))
     if repeats := [s for s in subjects if s in left(context) | context.sent]:
-        raise Halt(f"amend needed — plan check: {', '.join(repeats)}")
+        raise Halt(mflib.halts.amend_needed(f"plan check: {', '.join(repeats)}"))
     context.sent.update(subjects)
     raise SendBack(subjects)
 
@@ -1593,8 +1591,8 @@ def answered_amends(context: Context) -> set[str]:
             round_, name, detail = found
             if (name, round_, mark) == ("start", 1, None):
                 break
-            if name == "halt" and detail.startswith("amend needed — "):
-                named = HALTED.sub("", detail).removeprefix("amend needed — ")
+            if name == "halt" and mflib.halts.leads(mflib.halts.AMEND_LEAD, detail):
+                named = HALTED.sub("", detail).removeprefix(mflib.halts.AMEND_LEAD)
                 ids.update(each.strip() for each in named.split(","))
     return ids
 
@@ -1624,7 +1622,7 @@ def amends(
         elif code is not None:
             left.append(card.id)
     if left:
-        raise Halt(f"amend needed — {', '.join(left)}")
+        raise Halt(mflib.halts.amend_needed(", ".join(left)))
     return moot
 
 
@@ -2072,12 +2070,12 @@ def before_round(run: mflib.statuslog.Run) -> bool:
     unjudged = (
         "verdicts" not in names
         and mflib.statuslog.names_worker(detail)
-        and "usage limit" not in detail
+        and not mflib.halts.holds(mflib.halts.LIMIT, detail)
     )
     return (
         run.mark != "grant"
         and ("start" not in names or unjudged)
-        and "verify: halt" not in detail
+        and not mflib.halts.holds(mflib.halts.VERIFY, detail)
     )
 
 
@@ -2112,7 +2110,7 @@ def unanswered(context: Context, run: mflib.statuslog.Run) -> bool:
     """
     files = _files(context)
     heads = {verdict.head for verdict in files}
-    cap = run.events[0].detail.startswith("cap reached")
+    cap = mflib.halts.leads(mflib.halts.CAP, run.events[0].detail)
     return (
         cap and not before_round(run) and len(files) == len(ROLES) and len(heads) == 1
     )

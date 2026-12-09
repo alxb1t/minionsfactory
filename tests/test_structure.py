@@ -84,6 +84,18 @@ SUBJECT_HEADS: tuple[str, ...] = (
     "trailers:key=",
 )
 SUBJECT_SITES: frozenset[tuple[str, str]] = frozenset()
+HALT_WORDS: tuple[str, ...] = (
+    "cap reached",
+    "amend needed",
+    "verify: halt",
+    "usage limit",
+    "re-plan: ",
+    "semantic conflict",
+    "release: drop — ",
+    "release: resume — ",
+    "cut_check: halt — ",
+)
+HALT_SITES: frozenset[tuple[str, str]] = frozenset()
 LIST_SITES: frozenset[tuple[str, tuple[str, ...]]] = frozenset(
     {
         # a pick of stations or stages at one branch, which no table names
@@ -536,6 +548,28 @@ def check_subjects(
     shown = {f"{file} spells {head}" for file, head in listed}
     return _against(
         found, shown, "a commit subject outside skills/mflib/", "SUBJECT_SITES"
+    )
+
+
+def check_halts(
+    root: Path, listed: frozenset[tuple[str, str]] = HALT_SITES
+) -> list[str]:
+    """Return a breach line for each halt kind's words spelled outside the home.
+
+    e.g. `["x.py spells cap reached: a halt kind's words outside skills/mflib/, …"]`
+    Why: 0178-halts design D4.
+    """
+    found = {
+        f"{path.rpartition('/')[2]} spells {word}"
+        for path, tree in _parse(root).items()
+        if not path.startswith(_HOME)
+        for text in _strings(tree)
+        for word in HALT_WORDS
+        if word in text
+    }
+    shown = {f"{file} spells {word}" for file, word in listed}
+    return _against(
+        found, shown, "a halt kind's words outside skills/mflib/", "HALT_SITES"
     )
 
 
@@ -1345,6 +1379,63 @@ def test_check_subjects_passes_a_docstring_and_a_test(tmp_path: Path) -> None:
         },
     )
     assert check_subjects(root, listed=frozenset()) == []
+
+
+_HALT_NOTE = "a halt kind's words outside skills/mflib/, not listed in HALT_SITES"
+
+
+def test_check_halts_holds_on_the_tree() -> None:
+    assert check_halts(_REPO) == []
+
+
+@pytest.mark.parametrize("word", HALT_WORDS)
+def test_check_halts_fails_on_a_planted_word(tmp_path: Path, word: str) -> None:
+    root = _plant(tmp_path, {"scripts/x.py": f'SAY = "the {word}x"\n'})
+    assert check_halts(root, listed=frozenset()) == [
+        f"x.py spells {word}: {_HALT_NOTE}"
+    ]
+
+
+def test_check_halts_fails_on_an_f_string_part(tmp_path: Path) -> None:
+    root = _plant(tmp_path, {"scripts/x.py": 'SAY = f"re-plan: {1}"\n'})
+    assert check_halts(root, listed=frozenset()) == [
+        f"x.py spells re-plan: : {_HALT_NOTE}"
+    ]
+
+
+def test_check_halts_passes_a_word_that_is_no_kind(tmp_path: Path) -> None:
+    root = _plant(tmp_path, {"scripts/x.py": 'SAY = "a re-plan, re-planned"\n'})
+    assert check_halts(root, listed=frozenset()) == []
+
+
+def test_check_halts_fails_on_a_listed_site_that_is_gone(tmp_path: Path) -> None:
+    root = _plant(tmp_path, {"scripts/x.py": ""})
+    stale = frozenset({("x.py", "cap reached")})
+    assert check_halts(root, listed=stale) == [
+        "x.py spells cap reached: listed in HALT_SITES, not found"
+    ]
+
+
+def test_check_halts_passes_a_listed_site(tmp_path: Path) -> None:
+    root = _plant(tmp_path, {"scripts/x.py": 'SAY = "cap reached"\n'})
+    assert check_halts(root, listed=frozenset({("x.py", "cap reached")})) == []
+
+
+def test_check_halts_passes_the_home(tmp_path: Path) -> None:
+    root = _plant(tmp_path, {"skills/mflib/halts.py": 'CAP = "cap reached"\n'})
+    assert check_halts(root, listed=frozenset()) == []
+
+
+def test_check_halts_passes_a_docstring_and_a_test(tmp_path: Path) -> None:
+    root = _plant(
+        tmp_path,
+        {
+            "scripts/x.py": '"""cap reached"""\n'
+            'def f() -> None:\n    """amend needed"""\n',
+            "tests/test_x.py": 'SAY = "cap reached"\n',
+        },
+    )
+    assert check_halts(root, listed=frozenset()) == []
 
 
 _PAIR = ("claude", "codex")

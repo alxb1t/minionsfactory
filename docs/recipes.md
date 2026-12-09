@@ -1,6 +1,6 @@
 # MinionsFactory — the recipes
 
-What an extension edits today: a station, a state file, a new fact on the board, an OS, an executor, a converge role, a cut check, an evidence section. Each section names the files, the row it
+What an extension edits today: a station, a state file, a new fact on the board, an OS, an executor, a converge role, a cut check, an evidence section, a commit subject or trailer, a halt kind. Each section names the files, the row it
 adds to [the module map](modules.md) and the structure rule of `tests/test_structure.py` that holds it, per
 [D83](decisions.md#d83--the-code-is-layered-with-named-seams-held-by-the-gate).
 
@@ -193,3 +193,22 @@ A new subject a script writes or reads, or a new trailer key, per
 - **Row:** none, unless the extension adds a script; a script that imports `mflib.commits` gains `commits.py` in the `names` cell of its row.
 - **Rules:** `check_subjects` fails a string constant outside `skills/mflib/` that holds a head of `SUBJECT_HEADS` or
   `trailers:key=`, unless `SUBJECT_SITES` lists the pair. `check_contracts` fails a skill file that lacks a builder's text.
+
+## A halt kind
+
+A new kind of halt text that a script routes on, per
+[D100](decisions.md#d100--the-halt-kinds-words-live-once-in-skillsmflibhaltspy).
+
+| file | edit |
+|---|---|
+| `skills/mflib/halts.py` | the kind's word, a constant beside `CAP`; a builder, typed and documented, for each text a script writes, as `cap_blockers` builds a cap's |
+| the producer | the call of the builder, in place of the text |
+| each consumer | `mflib.halts.holds(word, text)` for a word anywhere in the text, or `mflib.halts.leads(word, text)` for a word at its start: the match the consumer needs |
+| `skills/mf-ship/scripts/conduct.py` | a row of `_HELD` or `_ANCHORED`, built from the word with `re.escape`, when `cause_of` must class the kind; a new cause word is also an entry of `CAUSES` in `skills/mflib/runlog.py` |
+| `tests/test_halts.py` | the builder's literal |
+| `tests/test_halt_pins.py` | the producer's text and each consumer's route, over a literal halt |
+| `tests/test_structure.py` | the word in `HALT_WORDS` |
+
+- **Row:** none, unless the extension adds a script; a script that imports `mflib.halts` gains `halts.py` in the `names` cell of its row.
+- **Rules:** `check_halts` fails a string constant, or the part of an f-string, outside `skills/mflib/` and outside a
+  docstring that holds a word of `HALT_WORDS`, unless `HALT_SITES` lists the pair; the list is empty.

@@ -10,7 +10,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import layout, statefile
+from . import halts, layout, statefile
 
 BLOCKS = {"conformance": ("blocking",), "adversarial": ("critical", "high")}
 # A blocking adversarial card of none of these categories is a security one.
@@ -288,7 +288,7 @@ def halt_ids(halt: str) -> set[str]:
 
     e.g. "halt — amend needed — R1, S2 · head a" → {"R1", "S2"}
     """
-    return set(HALT_ID.findall(halt.partition("amend needed — ")[2]))
+    return set(HALT_ID.findall(halt.partition(halts.AMEND_LEAD)[2]))
 
 
 def stub(

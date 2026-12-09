@@ -22,6 +22,7 @@ from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import mflib.commits
+import mflib.halts
 import mflib.kept
 import mflib.layout
 import mflib.line
@@ -287,8 +288,10 @@ def check_verify(change: str) -> str:
     if edits:
         raise Stop(
             1,
-            f"verify: halt — a `Verify:` differs from the plan at {plan}; the build "
-            "never amends one:\n" + "\n".join(edits),
+            mflib.halts.verify_halt(
+                f"a `Verify:` differs from the plan at {plan}; the build "
+                "never amends one:\n" + "\n".join(edits)
+            ),
         )
     return f"verify: every `Verify:` is the plan's at {plan}"
 
