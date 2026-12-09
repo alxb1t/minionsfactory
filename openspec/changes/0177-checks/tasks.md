@@ -5,7 +5,7 @@ Pin today's tables and the cases of a mutation run, move each checker to one tab
 ## Progress
 
 - [x] 1 — Pin the tables and the cases of the mutation run · moderate
-- [ ] 2 — Move each checker to one table · hard
+- [x] 2 — Move each checker to one table · hard
 - [ ] 3 — Hold the prose and the spec to the tables · moderate
 - [ ] 4 — Record the rule · moderate
 
@@ -36,22 +36,22 @@ Pin today's tables and the cases of a mutation run, move each checker to one tab
 
 ## 2 — Move each checker to one table
 
-- [ ] 2.1 Make `ROWS` of `skills/mf-cut-change/scripts/cut_check.py` a list of `Row` below `Row` and `Inputs`, which stand after `Change`, and run `check` and `main` from it ([D1](design.md#d1), [D2](design.md#d2), [D3](design.md#d3)); in `tests/test_cut_check.py` read the ids and the texts its pins hold through the new rows.
+- [x] 2.1 Make `ROWS` of `skills/mf-cut-change/scripts/cut_check.py` a list of `Row` below `Row` and `Inputs`, which stand after `Change`, and run `check` and `main` from it ([D1](design.md#d1), [D2](design.md#d2), [D3](design.md#d3)); in `tests/test_cut_check.py` read the ids and the texts its pins hold through the new rows.
   Delete the local list of pairs in `check`, and `JUDGED = {`: the judged texts are rows.
   Verify: `git grep -c -F 'JUDGED = {' -- skills/mf-cut-change/scripts/cut_check.py` prints nothing.
-- [ ] 2.2 Cite the new design in the module docstring of `skills/mf-cut-change/scripts/cut_check.py`, beside 0106's: `Why: 0106-cut-scripts design D6; 0177-checks design D1.`
+- [x] 2.2 Cite the new design in the module docstring of `skills/mf-cut-change/scripts/cut_check.py`, beside 0106's: `Why: 0106-cut-scripts design D6; 0177-checks design D1.`
   Verify: `grep -c -F '0177-checks design D1' skills/mf-cut-change/scripts/cut_check.py` prints `1`.
-- [ ] 2.3 Add `test_a_row_added_to_the_table_is_run_sorted_and_counted` to `tests/test_cut_check.py`: with `cut_check.ROWS` set to hold a failing `mechanical` row before `A1`, and `A1` failing, its halt line prints before that of `A1`; with a passing row added to the clean change of `test_a_clean_change_prints_its_judgment_rows`, the ready line reads `32 rows met, 10 to judge`.
+- [x] 2.3 Add `test_a_row_added_to_the_table_is_run_sorted_and_counted` to `tests/test_cut_check.py`: with `cut_check.ROWS` set to hold a failing `mechanical` row before `A1`, and `A1` failing, its halt line prints before that of `A1`; with a passing row added to the clean change of `test_a_clean_change_prints_its_judgment_rows`, the ready line reads `32 rows met, 10 to judge`.
   Verify: `uv run pytest tests/test_cut_check.py -k test_a_row_added_to_the_table_is_run_sorted_and_counted -q` exits `0`.
-- [ ] 2.4 Make `CHECKS` of `skills/mf-cut-change/scripts/cut_pre.py` hold `after` as its last entry, each `call` over one `Run` record, and let `main` read the table alone ([D4](design.md#d4)); in `tests/test_cut_pre.py` add `after` to the literal list its pin holds, and add `test_a_check_added_to_the_table_is_run_and_printed`:
+- [x] 2.4 Make `CHECKS` of `skills/mf-cut-change/scripts/cut_pre.py` hold `after` as its last entry, each `call` over one `Run` record, and let `main` read the table alone ([D4](design.md#d4)); in `tests/test_cut_pre.py` add `after` to the literal list its pin holds, and add `test_a_check_added_to_the_table_is_run_and_printed`:
   with `cut_pre.CHECKS` set to hold one more entry that returns a why, `main` prints `cut_pre: halt — extra: boom` after the line of `after` and returns `1`.
   Verify: `uv run pytest tests/test_cut_pre.py -k test_a_check_added_to_the_table_is_run_and_printed -q` exits `0`.
-- [ ] 2.5 Add `Facts`, `SECTIONS` and `sections` to `skills/mf-converge/scripts/evidence.py`: the producers of [D5](design.md#d5), each calling the function it names there today, `render` as it is; add `test_a_section_added_to_the_table_is_written` to `tests/test_evidence.py`:
+- [x] 2.5 Add `Facts`, `SECTIONS` and `sections` to `skills/mf-converge/scripts/evidence.py`: the producers of [D5](design.md#d5), each calling the function it names there today, `render` as it is; add `test_a_section_added_to_the_table_is_written` to `tests/test_evidence.py`:
   with `evidence.SECTIONS` set to hold one more producer, `evidence.sections` returns its lines under its name, last, and `render` prints the name as a heading.
   Verify: `uv run pytest tests/test_evidence.py -k test_a_section_added_to_the_table_is_written -q` exits `0`.
-- [ ] 2.6 Build the sections in `_evidence` of `skills/mf-converge/scripts/converge.py` from one `Facts` and `EVIDENCE["sections"]`, with `gate` the lines of `GATE_INTEGRITY["lines"]`, so no `"Gate integrity":` key stands there ([D5](design.md#d5)).
+- [x] 2.6 Build the sections in `_evidence` of `skills/mf-converge/scripts/converge.py` from one `Facts` and `EVIDENCE["sections"]`, with `gate` the lines of `GATE_INTEGRITY["lines"]`, so no `"Gate integrity":` key stands there ([D5](design.md#d5)).
   Verify: `git grep -c -F '"Gate integrity":' -- skills/mf-converge/scripts/converge.py` prints nothing.
-- [ ] 2.7 Cite the new design in the docstring of `_evidence` in `skills/mf-converge/scripts/converge.py`, beside 0110's: `Why: 0110-gate-hardening design D6; 0177-checks design D5.`
+- [x] 2.7 Cite the new design in the docstring of `_evidence` in `skills/mf-converge/scripts/converge.py`, beside 0110's: `Why: 0110-gate-hardening design D6; 0177-checks design D5.`
   Verify: `grep -c -F '0177-checks design D5' skills/mf-converge/scripts/converge.py` prints `1`.
 
 ## 3 — Hold the prose and the spec to the tables

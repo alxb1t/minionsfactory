@@ -16,6 +16,7 @@ import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
+from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import mflib.layout
@@ -254,13 +255,22 @@ def after_problem(change: str, after: list[str], default: str) -> str | None:
     return None
 
 
-CHECKS: list[tuple[str, Callable[[str, bool], str | None], bool]] = [
-    ("agents", check_agents, True),
-    ("tree", check_tree, True),
-    ("openspec", check_openspec, True),
-    ("gate", check_gate, True),
-    ("reserved", check_reserved, True),
-    ("id", check_id, False),
+class Run(NamedTuple):
+    """What a check reads: the change id, whether the run cuts it, its `after:` ids."""
+
+    change: str
+    unattended: bool
+    after: list[str]
+
+
+CHECKS: list[tuple[str, Callable[[Run], str | None], bool]] = [
+    ("agents", lambda r: check_agents(r.change, r.unattended), True),
+    ("tree", lambda r: check_tree(r.change, r.unattended), True),
+    ("openspec", lambda r: check_openspec(r.change, r.unattended), True),
+    ("gate", lambda r: check_gate(r.change, r.unattended), True),
+    ("reserved", lambda r: check_reserved(r.change, r.unattended), True),
+    ("id", lambda r: check_id(r.change, r.unattended), False),
+    ("after", lambda r: after_problem(r.change, r.after, default_branch()), True),
 ]
 
 
@@ -276,12 +286,12 @@ def main(argv: list[str] | None = None) -> int:
             raise Stop(f"`{args.change}` is not <digits>-<slug>")
         _git("rev-parse", "--git-dir")
         after = [named for named in args.after.split(",") if named]
+        run = Run(args.change, args.unattended, after)
         results = [
-            (name, check(args.change, args.unattended))
-            for name, check, unattended_too in CHECKS
+            (name, call(run))
+            for name, call, unattended_too in CHECKS
             if unattended_too or not args.unattended
         ]
-        results.append(("after", after_problem(args.change, after, default_branch())))
     except Stop as stop:
         print(f"cut_pre: cannot check — {stop}")
         return 2

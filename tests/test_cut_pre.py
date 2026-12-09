@@ -513,7 +513,22 @@ def test_the_checks_are_these_names_and_flags() -> None:
         ("gate", True),
         ("reserved", True),
         ("id", False),
+        ("after", True),
     ]
+
+
+def test_a_check_added_to_the_table_is_run_and_printed(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    root = _repo(tmp_path)
+    _tools(tmp_path, monkeypatch)
+    extra = ("extra", lambda _: "boom", True)
+    monkeypatch.setattr(cut_pre, "CHECKS", [*cut_pre.CHECKS, extra])
+    code, lines = _run(root, monkeypatch, capsys, _ID)
+    assert lines[-2:] == ["cut_pre: ok — after", "cut_pre: halt — extra: boom"]
+    assert code == 1
 
 
 def test_an_error_that_is_no_stop_propagates_from_cut_pre(

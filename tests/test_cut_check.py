@@ -240,11 +240,8 @@ def _halted(lines: list[str]) -> list[str]:
     return [head[1] for head in heads if len(head) > 2]
 
 
-def test_a_clean_change_prints_its_judgment_rows(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def _clean(tmp_path: Path) -> Path:
+    """Write the clean change, its `after:` naming an open version."""
     root = _repo(tmp_path)
     _git(root, "checkout", "-q", "-b", "0002-open")
     _put(root, "b.py", "x\n")
@@ -252,6 +249,15 @@ def test_a_clean_change_prints_its_judgment_rows(
     _git(root, "commit", "-q", "-m", "open")
     _git(root, "checkout", "-q", "main")
     _edit(root, "proposal.md", "bump: minor\n", "bump: minor\nafter: [0002-open]\n")
+    return root
+
+
+def test_a_clean_change_prints_its_judgment_rows(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    root = _clean(tmp_path)
     _tools(tmp_path, monkeypatch)
     code, lines = _run(root, monkeypatch, capsys, "--bump", "minor")
     assert code == 0
@@ -1331,11 +1337,43 @@ def test_an_unreadable_head_exits_2(
 
 
 def test_the_rows_are_these_ids() -> None:
-    assert cut_check.ROWS == _ROWS
+    assert [row.id for row in cut_check.ROWS if row.kind != "judged"] == _ROWS
 
 
 def test_the_judged_rows_are_these_texts() -> None:
-    assert list(cut_check.JUDGED.items()) == list(_JUDGED_TEXTS.items())
+    change = cut_check.Change("x", Path("x"), "", "", "")
+    inputs = cut_check.Inputs(change, None, {}, set(), {}, None)
+    judged = [
+        (row.id, row.call(inputs)[0]) for row in cut_check.ROWS if row.kind == "judged"
+    ]
+    assert judged == list(_JUDGED_TEXTS.items())
+
+
+@pytest.mark.slow
+def test_a_row_added_to_the_table_is_run_sorted_and_counted(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    rows = cut_check.ROWS
+    at = [row.id for row in rows].index("A1")
+    _tools(tmp_path, monkeypatch)
+    (tmp_path / "failing").mkdir()
+    root = _repo(tmp_path / "failing")
+    _headings_out_of_order(root)
+    failing = cut_check.Row("X1", "mechanical", lambda _: "planted")
+    monkeypatch.setattr(cut_check, "ROWS", [*rows[:at], failing, *rows[at:]])
+    code, lines = _run(root, monkeypatch, capsys)
+    assert code == 1
+    assert _halted(lines) == ["X1", "A1"]
+    assert "cut_check: halt — X1 — planted" in lines
+    (tmp_path / "passing").mkdir()
+    root = _clean(tmp_path / "passing")
+    passing = cut_check.Row("X1", "mechanical", lambda _: None)
+    monkeypatch.setattr(cut_check, "ROWS", [*rows[:at], passing, *rows[at:]])
+    code, lines = _run(root, monkeypatch, capsys, "--bump", "minor")
+    assert code == 0
+    assert lines[-1] == "cut_check: ready — 32 rows met, 10 to judge"
 
 
 def test_a_v3_failure_is_the_whole_output(

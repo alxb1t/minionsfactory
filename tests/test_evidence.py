@@ -339,6 +339,27 @@ def test_a_section_is_capped() -> None:
     assert "more" not in exact
 
 
+def test_a_section_added_to_the_table_is_written(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    extra = {"Extra": lambda facts: [f"diff {facts.diff}"]}
+    monkeypatch.setattr(evidence, "SECTIONS", {**evidence.SECTIONS, **extra})
+    facts = evidence.Facts("x", ["gate: a"], "plan: b\n", "", [], "", "")
+
+    found = evidence.sections(facts)
+
+    assert list(found.items())[-1] == ("Extra", ["diff x"])
+    assert list(found) == [
+        "Gate integrity",
+        "Plan check",
+        "Stale-claim candidates",
+        "Test cost",
+        "Extra",
+    ]
+    text = evidence.render("c", "a", "b", found)
+    assert text.endswith("\n## Extra\ndiff x\n")
+
+
 def _timed(seconds: str) -> str:
     return (
         '<testsuites><testcase classname="tests.test_x" name="test_x"'
