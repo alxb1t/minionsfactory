@@ -19,7 +19,7 @@ Each subject is spelt where it is written and again where it is read, in the pro
 - The release subject has one strict pattern, `chore(release): vX.Y.Z`, for `release.py`, the conductor and `integrate.py`. This is the one change of behaviour: `chore(release): next` is no release commit to the conductor or `integrate.py`.
 - `layout.MOVE_SUBJECT` becomes `commits.MOVE`; the conductor's note text becomes `marks.note_text`; the probe's seeded spec moves to `skills/mf-ship/assets/probe-spec.md`.
 - `tests/test_structure.py` gains a subjects kind, the format kind drops its conductor site, and the new `tests/test_contracts.py` holds the skills' prose equal to the home.
-- `docs/decisions.md` gains D97 and fix notes on D21, D42, D53, D60, D61 and D83; `docs/recipes.md` gains a recipe; `docs/modules.md` gains the `commits.py` row.
+- `docs/decisions.md` gains D98 and fix notes on D21, D42, D53, D60, D61 and D83; `docs/recipes.md` gains a recipe; `docs/modules.md` gains the `commits.py` row.
 - Spec delta, one line per requirement:
   - ADDED *One module spells the commit subjects and trailers*.
   - MODIFIED *The gate holds the structure rules*: the subjects rule and its scenario.

@@ -383,6 +383,74 @@ def test_the_root_job_pin_fails_on_sudo_e_or_the_runners_checkout() -> None:
     assert _root_job_lacks(muted) == ["MF_REQUIRE_SANDBOX=1"]
 
 
+_TAG_JOB_FRAGMENTS = (
+    "needs: [gate, root, macos]",
+    "if: github.event_name == 'push' && github.ref == 'refs/heads/main'",
+    "contents: write",
+    "persist-credentials: false",
+    "fetch-depth: 0",
+    "enable-cache: false",
+    "GITHUB_TOKEN: ${{ github.token }}",
+    "run: uv run --script scripts/release_tags.py",
+)
+
+
+def _tag_job_lacks(ci: str) -> list[str]:
+    """Return what the `tag` job lacks, plus a workflow grant or a second write."""
+    found = re.search(r"(?ms)^  tag:\n(.*?)(?=^  [\w-]+:\n|\Z)", ci)
+    assert found
+    job = re.sub(r"(?m)^\s*#.*\n?", "", found[1])
+    lacks = [f for f in _TAG_JOB_FRAGMENTS if f not in job]
+    if not re.search(r"(?m)^permissions:\n  contents: read\n", ci):
+        lacks.append("workflow contents: read")
+    if ci.count("contents: write") != 1:
+        lacks.append("one contents: write")
+    return lacks
+
+
+def _in_tag_job(ci: str, old: str, new: str) -> str:
+    """Return `ci` with `old` replaced by `new` inside the `tag` job alone."""
+    head, mark, job = ci.partition("  tag:\n")
+    assert old in job
+    return head + mark + job.replace(old, new)
+
+
+def test_the_tag_job_pin_names_what_a_copy_lacks() -> None:
+    ci = (_REPO / ".github" / "workflows" / "ci.yml").read_text()
+    assert _tag_job_lacks(ci) == []
+    needs = _in_tag_job(ci, "[gate, root, macos]", "[gate, root]")
+    assert _tag_job_lacks(needs) == [_TAG_JOB_FRAGMENTS[0]]
+    unguarded = _in_tag_job(
+        ci, "    if: github.event_name", "    # if: github.event_name"
+    )
+    assert _tag_job_lacks(unguarded) == [_TAG_JOB_FRAGMENTS[1]]
+    workflow = ci.replace(
+        "permissions:\n  contents: read\n", "permissions:\n  contents: write\n", 1
+    )
+    moved = workflow.replace("      contents: write\n", "      contents: read\n")
+    assert _tag_job_lacks(moved) == ["contents: write", "workflow contents: read"]
+    persisted = _in_tag_job(
+        ci, "persist-credentials: false", "persist-credentials: true"
+    )
+    assert _tag_job_lacks(persisted) == [_TAG_JOB_FRAGMENTS[3]]
+    twice = ci.replace(
+        "  macos:\n", "  macos:\n    permissions:\n      contents: write\n"
+    )
+    assert _tag_job_lacks(twice) == ["one contents: write"]
+    shallow = _in_tag_job(ci, "          fetch-depth: 0\n", "")
+    assert _tag_job_lacks(shallow) == [_TAG_JOB_FRAGMENTS[4]]
+    cached = _in_tag_job(ci, "          enable-cache: false\n", "")
+    assert _tag_job_lacks(cached) == [_TAG_JOB_FRAGMENTS[5]]
+    token = _in_tag_job(ci, "${{ github.token }}", "${{ secrets.OTHER }}")
+    assert _tag_job_lacks(token) == [_TAG_JOB_FRAGMENTS[6]]
+    stepless = _in_tag_job(ci, "uv run --script scripts/release_tags.py", "true")
+    assert _tag_job_lacks(stepless) == [_TAG_JOB_FRAGMENTS[7]]
+    muted = _in_tag_job(
+        ci, "        run: uv run --script", "        # run: uv run --script"
+    )
+    assert _tag_job_lacks(muted) == [_TAG_JOB_FRAGMENTS[7]]
+
+
 def test_the_versions_are_the_repositorys() -> None:
     ci = (_REPO / ".github" / "workflows" / "ci.yml").read_text()
     agents = (_REPO / "AGENTS.md").read_text()

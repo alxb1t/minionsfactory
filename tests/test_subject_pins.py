@@ -421,7 +421,11 @@ def test_release_subject_conductor_and_integrate_readers(tmp_path: Path) -> None
     tags = conduct["_release_tags"](primary)
     assert conduct["_release_merge"](primary, release, tags)
     assert not conduct["_release_merge"](primary, _head(primary), tags)
-    assert conduct["_release_commits"](primary, _head(primary)) == {"v0.2.0": release}
+    history = conduct["_history"]
+    held = conduct["mflib"].releases.held(
+        lambda args: (0, history(primary, *args)), _head(primary)
+    )
+    assert held == {"v0.2.0": release}
     assert conduct["_tag_of"](primary, "release-v0.2.0") == "v0.2.0"
     assert conduct["_tag_of"](primary, "main") is None
     holds = runpy.run_path(str(_INTEGRATE))["_holds"]

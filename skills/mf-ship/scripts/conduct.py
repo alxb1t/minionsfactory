@@ -55,6 +55,7 @@ import mflib.marks
 import mflib.modelsfile
 import mflib.platform
 import mflib.queue
+import mflib.releases
 import mflib.runlog
 import mflib.statefile
 import mflib.statuslog
@@ -2310,38 +2311,17 @@ def _merges_a_release(
     return len(set(trees.split())) == 1
 
 
-def _release_commits(primary: Path, base: str) -> dict[str, str]:
-    """Return `{tag: commit}` for each release `base`'s first-parent merges hold.
-
-    The shape `_merges_a_release` asks, read in scratch, so no ref reaches it.
-    Why: 0132-cloud-run design D2.
-    """
-    merges = _history(
-        primary, "log", "--first-parent", "--merges", "--format=%T %P", base
-    )
-    seconds: dict[str, str] = {}
-    for line in merges.splitlines():
-        tree, *parents = line.split()
-        if len(parents) == 2:
-            seconds[parents[1]] = tree
-    if not seconds:
-        return {}
-    released = _history(
-        primary, "log", "--no-walk=unsorted", "--format=%H %T %s", *seconds
-    )
-    commits: dict[str, str] = {}
-    for line in released.splitlines():
-        commit, tree, subject = line.split(" ", 2)
-        said = RELEASE_SUBJECT.fullmatch(subject)
-        if said and seconds[commit] == tree:
-            commits.setdefault(said[1], commit)
-    return commits
-
-
 def _make_tags(primary: Path, base: str) -> list[str]:
-    """Tag, annotated, each release `base` holds that has none; return the tags."""
+    """Tag, annotated, each release `base` holds that has none; return the tags.
+
+    The history is read in scratch, so no ref reaches it. Why: 0132-cloud-run design D2.
+    """
+
+    def read(args: list[str]) -> tuple[int, str]:
+        return 0, _history(primary, *args)
+
     made = []
-    for tag, commit in _release_commits(primary, base).items():
+    for tag, commit in mflib.releases.held(read, base).items():
         if not _tagged(primary, tag):
             _git(primary, "tag", "-a", "-m", tag, tag, commit)
             made.append(tag)

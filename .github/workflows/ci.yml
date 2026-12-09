@@ -113,3 +113,28 @@ jobs:
         env:
           MF_REQUIRE_SANDBOX: "1"
         run: uv run pytest tests/test_sandboxed.py -q
+
+  tag:
+    needs: [gate, root, macos]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+        with:
+          version: "0.12.19"
+          python-version: "3.12"
+          enable-cache: false
+
+      - name: Tag each release origin lacks a tag for
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: uv run --script scripts/release_tags.py

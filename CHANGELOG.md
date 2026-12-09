@@ -11,7 +11,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `skills/mflib/commits.py` holds a builder for each commit subject, the strict `RELEASE` pattern, `MOVE`, the trailer keys and `trailers(...)`; `marks.note_text` and `skills/mf-ship/assets/probe-spec.md` take the `- **` text out of the conductor, and `check_subjects` of `tests/test_structure.py` lists each script that still spells a head (0176-subjects, phase 2).
 - The conductor, `converge.py`, `gate_check.py`, `release.py`, `integrate.py` and the metric scripts `conformance.py` and `run.py` read and write each subject and trailer through `skills/mflib/commits.py`, so `SUBJECT_SITES` is empty and `layout.MOVE_SUBJECT` is gone. The release subject has one strict pattern: `chore(release): next` is no release commit to the conductor or `integrate.py` (0176-subjects, phase 3).
 - `tests/test_contracts.py` holds each skill file's commit subject and trailer prose equal to the builders of `skills/mflib/commits.py`, and fails naming the file and the text; `skills/mf-integrate/SKILL.md` writes `Change: <change-id>` where it said `<id>` (0176-subjects, phase 4).
-- `docs/decisions.md` gains D97, the home of the commit subjects and trailers, and a `Fix note (D97):` on D21, D42, D53, D60, D61 and D83; `docs/recipes.md` gains the recipe *A commit subject or trailer* (0176-subjects, phase 5).
+- `docs/decisions.md` gains D98, the home of the commit subjects and trailers, and a `Fix note (D98):` on D21, D42, D53, D60, D61 and D83; `docs/recipes.md` gains the recipe *A commit subject or trailer* (0176-subjects, phase 5).
+
+## [0.140.0] - 2026-12-08
+
+Gate: local 8m6s · CI not read under mf-ship · 0.139.1: local 11m54s · CI not read under mf-ship
+
+- `skills/mflib/releases.py` holds the rule that finds each release a head's first-parent merges hold, as `held`; `conduct.py`'s `_make_tags` reads through it, so the script of the next phase shares the rule (0176-cloud-tag, phase 1).
+- `scripts/release_tags.py` tags on `origin` each release `HEAD` holds that `origin` lists no tag for, pushing `refs/tags/<tag>` alone with `GITHUB_TOKEN` in git's environment config; it goes through every tag when one fails and exits 1 naming it (0176-cloud-tag, phase 2).
+- `.github/workflows/ci.yml` gains the job `tag`, after `gate`, `root` and `macos`, on a push to `main` alone: it runs `scripts/release_tags.py` with `contents: write` on that job only, and `_tag_job_lacks` of `tests/test_cloud_setup.py` pins its text (0176-cloud-tag, phase 3).
+- `docs/decisions.md` gains D97, CI tags a release that reaches main untagged, and D86's *Why* points to it; `README.md` and `THREAT_MODEL.md` say the `tag` job tags the release and holds the write token (0176-cloud-tag, phase 4).
 
 ## [0.139.1] - 2026-12-08
 

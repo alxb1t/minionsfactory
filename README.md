@@ -157,8 +157,10 @@ in the background, and report its last lines when it ends.
 `wait` prints the run log's new lines and `wait: live · +<n> lines` at every poll, which keeps the VM up, then
 the lines the run's close wrote, `wait: ended` and `status`'s lines.
 
-- **The tag:** the cloud pushes the default branch and no tag, so `report` reads `default pushed, tag local`. The next
-  run on a machine that pushes tags makes the tag of each release commit `origin`'s default branch holds, and pushes it.
+- **The tag:** the cloud pushes the default branch and no tag, so `report` reads `default pushed, tag local`. CI's `tag`
+  job tags the release on `origin` once the gate passes on the merge
+  ([D97](docs/decisions.md#d97--ci-tags-a-release-that-reaches-main-untagged)). The next run on a machine that pushes
+  tags finds it listed.
 - **One line a repository at a time**, across machines: while a cloud session ships a repository, no other machine
   runs MF's line on it ([D86](docs/decisions.md#d86--one-line-of-mf-a-repository-at-a-time)).
 

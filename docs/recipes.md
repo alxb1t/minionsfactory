@@ -142,7 +142,7 @@ A checker beside `conformance` and `adversarial`, whose cards a worker writes un
 ## A commit subject or trailer
 
 A new subject a script writes or reads, or a new trailer key, per
-[D97](decisions.md#d97--commit-subjects-and-trailers-live-once-in-skillsmflibcommitspy).
+[D98](decisions.md#d98--commit-subjects-and-trailers-live-once-in-skillsmflibcommitspy).
 
 | file | edit |
 |---|---|

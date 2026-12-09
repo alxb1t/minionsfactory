@@ -12,7 +12,7 @@ An id in force is never reused or renumbered. A new decision takes the next numb
     └─ Planning ─┘       └─ The check loop and the release ─┘
      D5…D10, D38, D58, D59, D62, D81, D65, D69, D77, D80  D11…D17, D40, D43, D49, D50, D82, D63, D64, D66, D68, D71, D73, D74, D75, D78, D79, D92
 
-  The shape D1…D4, D52, D83, D96, D97 · The target repo D18, D46, D48 · Repo conventions D19…D23, D36, D37, D39, D41, D42, D44, D45, D47, D51, D53, D55, D56, D57, D94, D60, D61, D67, D70, D72, D76, D84, D85, D95, D86, D87, D88, D89, D91, D93
+  The shape D1…D4, D52, D83, D96, D98 · The target repo D18, D46, D48 · Repo conventions D19…D23, D36, D37, D39, D41, D42, D44, D45, D47, D51, D53, D55, D56, D57, D94, D60, D61, D67, D70, D72, D76, D84, D85, D95, D86, D87, D88, D89, D91, D93
 ```
 
 ## The shape
@@ -86,7 +86,7 @@ surface for each Python file under `skills/`, in `make gate` and `make check`.**
   for each new script.
 - **Rejected:** a layer table beyond the map's layers · a rule per file · a new gate step · a decision per rule.
 - **Amends:** D2, D57 and D79, each edited where it lives; [D96](#d96--the-lines-own-words-live-once-in-skillsmflibline-py) adds the lists kind here.
-- **Fix note (D97):** the subjects kind. `check_subjects` of `tests/test_structure.py` fails a string constant outside `skills/mflib/` that holds a commit subject's head or `trailers:key=`; its `SUBJECT_SITES` list is empty.
+- **Fix note (D98):** the subjects kind. `check_subjects` of `tests/test_structure.py` fails a string constant outside `skills/mflib/` that holds a commit subject's head or `trailers:key=`; its `SUBJECT_SITES` list is empty.
 
 ### D96 · The line's own words live once, in `skills/mflib/line.py`
 
@@ -100,7 +100,7 @@ settings stand once in the home, `skills/mflib/line.py`. A script binds its list
 - **Rejected:** a module per list · a rename in each reader · a list of efforts.
 - **Amends:** D83, which gains the lists kind.
 
-### D97 · Commit subjects and trailers live once, in `skills/mflib/commits.py`
+### D98 · Commit subjects and trailers live once, in `skills/mflib/commits.py`
 
 **Each commit subject a script writes or reads, the trailer keys and the `Decided-by` values stand once in the home,
 `skills/mflib/commits.py`. A script builds a subject through it and reads one by equality against its builder;
@@ -773,7 +773,7 @@ Change: 0011-cut-and-gate
 
 - **Why:** from a commit you find the change; from a change, `git log --grep` finds every commit. A blank line
   inside the block silently breaks it. A session link names the operator's session in pushed history.
-- **Fix note (D97):** `skills/mflib/commits.py` holds the `Change:` key and its builder, and the subject of each commit a script makes; `release.py` and the debt commit of `converge.py` write them through it.
+- **Fix note (D98):** `skills/mflib/commits.py` holds the `Change:` key and its builder, and the subject of each commit a script makes; `release.py` and the debt commit of `converge.py` write them through it.
 
 ### D22 · Authentication and deployment terms belong to the operator
 
@@ -852,7 +852,7 @@ the bootstrap templates, the skills' frontmatter and size by the standard
 - **Accepts:** the plan-review scan of `tests/test_skills.py`, which reads the opening words of cells in the cut's review
   table and *Suggesting models*, which sits in `references/models.md`: the Acceptance of
   [D65](#d65--a-lighter-plan-review-and-build) asked for it.
-- **Fix note (D97):** a contract held by a test is no phrase scan. `tests/test_contracts.py` holds each skill's subject and trailer equal to the home's builder at the prose's placeholders, and fails naming the file and the text.
+- **Fix note (D98):** a contract held by a test is no phrase scan. `tests/test_contracts.py` holds each skill's subject and trailer equal to the home's builder at the prose's placeholders, and fails naming the file and the text.
 
 ### D44 · Versions run side by side in worktrees; one primary merges them
 
@@ -1028,13 +1028,37 @@ the write for uid 0.**
 - **Rejected:** a check on `geteuid() == 0` · a listener folder under `TMPDIR` · a non-root user in the cloud
   environment · a change to the probe check.
 
+### D97 · CI tags a release that reaches main untagged
+
+**CI's `tag` job runs on a push to `main` alone, after the `gate`, `root` and `macos` jobs pass, and runs
+`scripts/release_tags.py`: for each release commit `main` holds, a first-parent merge's second parent that says
+`chore(release): vX.Y.Z` and has the merge's tree, where `origin` lists no tag of that name, it pushes the annotated tag
+and `refs/tags/<tag>` alone, never forced. The rule is `held` of `skills/mflib/releases.py`, which a run's start uses too.
+A tag `origin` lists is never moved. The job holds `contents: write` on itself alone, and its token reaches the push
+through git's environment config, never an argument or a file.**
+
+- **Why:** a cloud machine pushes no tag, so a version it ships reached `main` untagged and the pin, which takes the
+  newest tag `origin` lists, could not install it. The gate has passed on the merge, whose tree is the release commit's,
+  so the tag stands on a tree CI has run.
+- **Accepts:** a merge shaped like a release gets a tag, whoever made its branch; the merge needs write access and the
+  tag moves nothing · a tag deleted from `origin` while its merge stays on `main` comes back with the next push, and a
+  revert does not stop it, since the merge stays in the first-parent history: only a rewrite of `main`'s history or a
+  change to the script does · the one write grant of the workflow, on one job that runs
+  repository code after the gate, on `main`, never for a pull request · no CI run on the made tag, which a tag pushed with
+  the workflow's token starts none of.
+- **Rejected:** a personal access token · a dispatch · a scan of the pushed range alone · a grant on the workflow · the
+  token in `.git/config` or a URL.
+- **Amends:** [D86](#d86--one-line-of-mf-a-repository-at-a-time), whose *Why* pointed at a cloud machine's tags that never
+  reach `origin`.
+
 ### D86 · One line of MF a repository at a time
 
 **A repository runs one line of MF at a time, across machines: while one machine's run ships its versions, no other
 machine cuts, builds or releases one. The README states it; nothing enforces it.**
 
 - **Why:** change numbers and tags come from local state, and a run fetches `origin` at its start alone, so a second
-  machine cuts the same number, and a cloud machine's tags never reach `origin`.
+  machine cuts the same number, and a cloud machine pushes no tag and CI tags its release
+  ([D97](decisions.md#d97--ci-tags-a-release-that-reaches-main-untagged)).
 - **Rejected:** building the two-line case.
 
 ### D87 · The conductor runs the gate
@@ -1242,7 +1266,7 @@ timeout, a usage limit, a converge halt naming one, a failed worker, a `**HUMAN`
   `conduct.py` — the station is a skill · a rejoin request · one rescue a version · a station in `STATIONS` · a rescue
   that changes a decision with no switch · counting only what a rescue did in the tree as its answer — a grant it writes would take the
   version back.
-- **Fix note (D97):** `skills/mflib/commits.py` holds the amend's subject, which `conduct.py`, `converge.py` and `gate_check.py` read through it, and the `Rescue:` and `Plan-text:` keys, which `conduct.py` and `converge.py` read through it.
+- **Fix note (D98):** `skills/mflib/commits.py` holds the amend's subject, which `conduct.py`, `converge.py` and `gate_check.py` read through it, and the `Rescue:` and `Plan-text:` keys, which `conduct.py` and `converge.py` read through it.
 
 ### D60 · A run heals its own halts
 
@@ -1264,7 +1288,7 @@ need and each version a rescue decided for.**
   every claim it changes, and the close and `report` name it · a rescue amend with no `Rescue:` trailer reads as the person's, and goes on.
 - **Rejected:** `[rescue] decide` · an `AGENTS.md` switch ([D56](#d56--the-cap-policy)) · a request the run writes itself ·
   a push notification.
-- **Fix note (D97):** `skills/mflib/commits.py` holds the amend's subject and the `Decided-by` values `rescue` and `supervisor`; `conduct.py` reads `supervisor` through it, and no script reads `rescue`.
+- **Fix note (D98):** `skills/mflib/commits.py` holds the amend's subject and the `Decided-by` values `rescue` and `supervisor`; `conduct.py` reads `supervisor` through it, and no script reads `rescue`.
 
 ### D61 · A supervisor answers what rescue diagnoses
 
@@ -1300,7 +1324,7 @@ version a run; `[supervise]` picks its model,
   `docs/`, the living specs and `docs/decisions.md` among them, which converge judges by the merge's remerge-diff.
 - **Rejected:** a watcher running all night ([D47](#d47--mf-ship-takes-cut-versions-to-the-default-branch-unattended)) ·
   widening the rescue · a supervisor without the switch · the supervisor committing the merge, which stays integrate's.
-- **Fix note (D97):** `skills/mflib/commits.py` holds the amend's subject and the `Supervisor:` and `Decided-by: supervisor` trailers; `conduct.py` reads each through it.
+- **Fix note (D98):** `skills/mflib/commits.py` holds the amend's subject and the `Supervisor:` and `Decided-by: supervisor` trailers; `conduct.py` reads each through it.
 
 ### D55 · One pinned MF release per machine
 

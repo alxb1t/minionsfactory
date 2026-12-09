@@ -32,7 +32,7 @@ A commit subject is a format the prose and the scripts share: a skill tells a wo
 | [D6](#d6) | `tests/test_structure.py` gains a subjects kind: no string or f-string part outside `skills/mflib/` holds a subject head or `trailers:key=`; its list starts with today's sites and is empty after the readers' phase | Q322. As the other kinds hold their lists | a phrase scan of the scripts |
 | [D7](#d7) | `tests/test_contracts.py` holds a table of (skill file, text) pairs equal to the home's builders at the prose's placeholders | Q314, Q320. A contract held by a test is no phrase scan | review alone |
 | [D8](#d8) | The phases are pins, the home, the readers, the prose and its test, the record; the release cases of the conductor and `integrate.py` land in the readers' phase | Q317, Q326–Q328. A case red before the strict pattern cannot be a pin: each phase ends green | one phase for the readers and the prose |
-| [D9](#d9) | D97 and fix notes record the home; the delta adds one requirement and modifies the two that state a rule this change changes | Q323. Review binds a spec ([D36](../../../docs/decisions.md#d36--specs-are-bound-by-review-not-by-a-checker)); a requirement that only spells `<id>` is no contract | a modified requirement for each `<id>` spelling |
+| [D9](#d9) | D98 and fix notes record the home; the delta adds one requirement and modifies the two that state a rule this change changes | Q323. Review binds a spec ([D36](../../../docs/decisions.md#d36--specs-are-bound-by-review-not-by-a-checker)); a requirement that only spells `<id>` is no contract | a modified requirement for each `<id>` spelling |
 
 ### D1
 
@@ -124,7 +124,7 @@ Q327's lines that did not run — the `test fixed` parse, the rescued-trailer ch
 
 ### D9
 
-The delta adds *One module spells the commit subjects and trailers* and modifies *The gate holds the structure rules* and *The release assigns the version*; it is in this change directory, so no task writes it. D97 records the home. Fix notes close D21, D53, D60 and D61 (the module holds the subjects and trailers), D42 (a contract held by a test is no phrase scan) and D83 (the subjects kind).
+The delta adds *One module spells the commit subjects and trailers* and modifies *The gate holds the structure rules* and *The release assigns the version*; it is in this change directory, so no task writes it. D98 records the home. Fix notes close D21, D53, D60 and D61 (the module holds the subjects and trailers), D42 (a contract held by a test is no phrase scan) and D83 (the subjects kind).
 
 ## Tests
 
