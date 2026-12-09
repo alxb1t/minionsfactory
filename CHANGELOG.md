@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 - `cut` reserves each change number as a create-only branch `mf/changes/<NNNN>` on a kept origin, takes the next number when it is refused, and `_next_id` counts origin's reservations and default branch; a push of the default branch ends the reservations its tip archives, and `ci.yml` ignores pushes to `mf/changes/**` (0179-shared-main, phase 1).
+- `check_id` of `cut_pre.py` fails only when another change holds the same number, as `the number is held by <name>`, so a reserved higher number no longer blocks a lower cut; `mf-cut-change` Step 1 says it (0179-shared-main, phase 2).
 
 ## [0.143.0] - 2026-12-09
 

@@ -105,14 +105,17 @@ def _number(change: str) -> int:
     return int(change.partition("-")[0])
 
 
-def _held(branch: str) -> list[int]:
-    """Return the number of each change and archived change `branch` holds."""
-    numbers: list[int] = []
+def _held(branch: str, change: str) -> list[str]:
+    """Return the name of each change and archived change `branch` holds.
+
+    The change `change` itself is left out.
+    """
+    held: list[str] = []
     for folder in ("openspec/changes/", "openspec/changes/archive/"):
         tree = _git("ls-tree", "--name-only", branch, folder)
         names = [Path(line).name for line in tree.stdout.splitlines()]
-        numbers += [_number(name) for name in names if CHANGE_ID.fullmatch(name)]
-    return numbers
+        held += [n for n in names if CHANGE_ID.fullmatch(n) and n != change]
+    return held
 
 
 def check_agents(change: str, unattended: bool) -> str | None:
@@ -213,26 +216,25 @@ def check_reserved(change: str, unattended: bool) -> str | None:
 
 
 def check_id(change: str, unattended: bool) -> str | None:
-    """Return why the id's number is not above every other, or None.
+    """Return why the id's number is held by another change, or None.
 
     The others: each change and archived change on the default branch and on each open
-    version, and each other reservation. Why: 0106-cut-scripts design D5.
+    version, and each other reservation. Why: 0179-shared-main design D3.
     """
     fd, why = _cuts_folder()
     if why:
         return why
     default = default_branch()
-    taken = _held(default)
+    holders = _held(default, change)
     for branch in open_versions(default):
-        taken += _held(branch)
+        holders += _held(branch, change)
     if fd is not None:
         try:
-            taken += [_number(name) for name in os.listdir(fd) if name != change]
+            holders += [name for name in os.listdir(fd) if name != change]
         finally:
             os.close(fd)
-    if (top := max(taken, default=0)) >= _number(change):
-        return f"the number is not above {top}, one that is taken"
-    return None
+    same = sorted(name for name in holders if _number(name) == _number(change))
+    return f"the number is held by {same[0]}" if same else None
 
 
 def _released(default: str, name: str) -> bool:

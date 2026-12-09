@@ -5,7 +5,7 @@ The phases: the reservation, its check, the reads of origin, the recovery, and t
 ## Progress
 
 - [x] 1 — Reserve · moderate
-- [ ] 2 — Check · moderate
+- [x] 2 — Check · moderate
 - [ ] 3 — Reads · moderate
 - [ ] 4 — Recover · moderate
 - [ ] 5 — Race · moderate
@@ -27,11 +27,11 @@ The phases: the reservation, its check, the reads of origin, the recovery, and t
 
 ## 2 — Check
 
-- [ ] 2.1 In `skills/mf-cut-change/scripts/cut_pre.py` make `_held` return the names it finds, none equal to the change id it is given, and make `check_id` fail only when another change holds the same number, with the text `the number is held by <name>`, `<name>` the first holder in name order ([D3](design.md#d3)). Say it in the docstrings of `check_id` and `_held`.
+- [x] 2.1 In `skills/mf-cut-change/scripts/cut_pre.py` make `_held` return the names it finds, none equal to the change id it is given, and make `check_id` fail only when another change holds the same number, with the text `the number is held by <name>`, `<name>` the first holder in name order ([D3](design.md#d3)). Say it in the docstrings of `check_id` and `_held`.
   Verify: `git grep -n -F "held by" -- skills/mf-cut-change/scripts/cut_pre.py` prints a line.
-- [ ] 2.2 In `tests/test_cut_pre.py` edit `test_a_linked_other_reservation_is_listed_by_its_name` to link `0003-queued` and expect `the number is held by 0003-queued`. Rename `_lower_than_a_reservation` to `_same_as_a_reservation`, writing `.minions/cuts/0003-queued`, and add `test_a_lower_number_than_a_reservation_is_free`.
+- [x] 2.2 In `tests/test_cut_pre.py` edit `test_a_linked_other_reservation_is_listed_by_its_name` to link `0003-queued` and expect `the number is held by 0003-queued`. Rename `_lower_than_a_reservation` to `_same_as_a_reservation`, writing `.minions/cuts/0003-queued`, and add `test_a_lower_number_than_a_reservation_is_free`.
   Verify: `uv run pytest -q tests/test_cut_pre.py` exits `0`.
-- [ ] 2.3 In `skills/mf-cut-change/SKILL.md` Step 1 change `a number above every open version's` into `a number no other change holds`.
+- [x] 2.3 In `skills/mf-cut-change/SKILL.md` Step 1 change `a number above every open version's` into `a number no other change holds`.
   Verify: `git grep -c "above every" -- skills/mf-cut-change/SKILL.md` prints nothing.
 
 ## 3 — Reads
