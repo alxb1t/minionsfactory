@@ -200,6 +200,20 @@ def test_the_command_refuses_what_the_table_does_not_name(
     assert not (root / ".minions").exists()
 
 
+def test_a_stray_argument_of_another_command_keeps_argparses_usage_error(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    conduct, _, _ = _setup(tmp_path, monkeypatch)
+
+    with pytest.raises(SystemExit) as stopped:
+        conduct["main"](["status", "--foo=x"])
+
+    assert stopped.value.code == 2
+    assert "unrecognized arguments: --foo=x" in capsys.readouterr().err
+
+
 def test_a_value_that_is_no_utf8_is_written_with_a_replacement(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
