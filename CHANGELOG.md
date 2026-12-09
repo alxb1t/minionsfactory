@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.145.0] - 2026-12-09
+
+Gate: local 11m3s · CI not read under mf-ship · 0.144.0: local 9m22s · CI not read under mf-ship
+
 - `tests/test_marks.py` and `tests/test_mark_pins.py` pin today's bytes of each mark an agent writes at its reader, with the cases W1–W8 of the mutation run, so the builders can move them without a change a reader would miss (0180-mark-writer, phase 1).
 - `skills/mflib/marks.py` builds each mark an agent writes (`red_text`, `settled_text`, `held_text`, `flag_text`, `cut_doubt_text`, `cut_failed_text`, `rescue_text`) and `release.pre` (`release_pre_text`); `release.py` writes `release.pre` through its builder and tests `release.flag` through `marks.present`, the bytes and the reads unchanged (0180-mark-writer, phase 2).
 - `conduct.py mark <change-id> <name>` writes each mark an agent writes through its builder, the forms one table, `MARK_FORMS`, and the head from `git rev-parse HEAD` of the cwd or `--tree`, so no agent types a mark's bytes or a sha; it refuses what the table does not name with exit 2 and fails a write at a link with exit 1 (0180-mark-writer, phase 3).
