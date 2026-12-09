@@ -9,7 +9,7 @@ The layers:
 - **`station`** — a station's own scripts.
 - **`reader`** — the operator's readers of run data, and the metric scripts.
 - **`gate`** — the scripts `make gate` and `make corpus` run, the setup script a cloud environment runs, and the script CI's `tag` job runs.
-- **`home`** — the shared home, `skills/mflib/`: the port to the OS, the layout of the run directory and of the home folder, the formats of the state files, the line's own words, in `line.py`, and the commit subjects and trailers, in `commits.py`.
+- **`home`** — the shared home, `skills/mflib/`: the port to the OS, the layout of the run directory and of the home folder, the formats of the state files, the line's own words, in `line.py`, the commit subjects and trailers, in `commits.py`, and the halt kinds' words, in `halts.py`.
 
 A row gives a path once, and `check_map` fails on a `conductor` or `home` row outside its folder.
 
@@ -34,7 +34,7 @@ name `integrate.py`, `"run integrate.py"` names nothing. The `names` cell lists 
 | `scripts/release_tags.py` | gate | judged.py, releases.py |
 | `skills/mf-build/scripts/metrics.py` | station | layout.py |
 | `skills/mf-converge/scripts/bundle.py` | station | statefile.py |
-| `skills/mf-converge/scripts/converge.py` | station | bundle.py, commits.py, debt_match.py, debtfile.py, evidence.py, findings.py, gate_check.py, gate_integrity.py, gate_run.py, integrate.py, judged.py, layout.py, line.py, marks.py, open_cards.py, overlap.py, plan_check.py, skip_stub.py, statefile.py, statuslog.py |
+| `skills/mf-converge/scripts/converge.py` | station | bundle.py, commits.py, debt_match.py, debtfile.py, evidence.py, findings.py, gate_check.py, gate_integrity.py, gate_run.py, halts.py, integrate.py, judged.py, layout.py, line.py, marks.py, open_cards.py, overlap.py, plan_check.py, skip_stub.py, statefile.py, statuslog.py |
 | `skills/mf-converge/scripts/debt_match.py` | station | debtfile.py, layout.py, statefile.py |
 | `skills/mf-converge/scripts/evidence.py` | station | — |
 | `skills/mf-converge/scripts/gate_check.py` | station | commits.py, kept.py, layout.py, line.py |
@@ -58,7 +58,7 @@ name `integrate.py`, `"run integrate.py"` names nothing. The `names` cell lists 
 | `skills/mf-release/scripts/next_tag.py` | station | line.py |
 | `skills/mf-release/scripts/release.py` | station | commits.py, debtfile.py, findings.py, gate_check.py, gate_run.py, judged.py, layout.py, line.py, marks.py, metrics.py, modelsfile.py, next_tag.py, statefile.py |
 | `skills/mf-review-metrics/scripts/review_metrics.py` | reader | conduct.py, eras.py, findings.py, kept.py, layout.py, line.py, metrics.py, overlap.py, prices.py, runlog.py, statuslog.py |
-| `skills/mf-ship/scripts/conduct.py` | conductor | brief_check.py, claim.py, commits.py, converge.py, cut_check.py, debtfile.py, findings.py, gate_run.py, integrate.py, judged.py, kept.py, layout.py, line.py, marks.py, metrics.py, modelsfile.py, pin.py, plan_check.py, platform.py, queue.py, release.py, releases.py, runlog.py, statefile.py, statuslog.py |
+| `skills/mf-ship/scripts/conduct.py` | conductor | brief_check.py, claim.py, commits.py, converge.py, cut_check.py, debtfile.py, findings.py, gate_run.py, halts.py, integrate.py, judged.py, kept.py, layout.py, line.py, marks.py, metrics.py, modelsfile.py, pin.py, plan_check.py, platform.py, queue.py, release.py, releases.py, runlog.py, statefile.py, statuslog.py |
 | `skills/mf-ship/scripts/pin.py` | conductor | kept.py, layout.py, line.py |
 | `skills/mf-ui/scripts/viewer.py` | reader | conduct.py, converge.py, findings.py, kept.py, layout.py, line.py, platform.py, queue.py, runlog.py, statefile.py, statuslog.py |
 | `skills/mflib/__init__.py` | home | — |
@@ -67,6 +67,7 @@ name `integrate.py`, `"run integrate.py"` names nothing. The `names` cell lists 
 | `skills/mflib/debtfile.py` | home | findings.py, kept.py, layout.py, statefile.py |
 | `skills/mflib/eras.py` | home | layout.py, statuslog.py |
 | `skills/mflib/findings.py` | home | layout.py, statefile.py |
+| `skills/mflib/halts.py` | home | — |
 | `skills/mflib/judged.py` | home | layout.py, marks.py |
 | `skills/mflib/kept.py` | home | layout.py, statefile.py |
 | `skills/mflib/layout.py` | home | — |
@@ -79,4 +80,4 @@ name `integrate.py`, `"run integrate.py"` names nothing. The `names` cell lists 
 | `skills/mflib/releases.py` | home | commits.py, judged.py |
 | `skills/mflib/runlog.py` | home | layout.py, statefile.py |
 | `skills/mflib/statefile.py` | home | — |
-| `skills/mflib/statuslog.py` | home | layout.py, statefile.py |
+| `skills/mflib/statuslog.py` | home | halts.py, layout.py, statefile.py |

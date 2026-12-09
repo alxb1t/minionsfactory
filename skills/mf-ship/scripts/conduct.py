@@ -47,6 +47,7 @@ import mflib.claim
 import mflib.commits
 import mflib.debtfile
 import mflib.findings
+import mflib.halts
 import mflib.judged
 import mflib.kept
 import mflib.layout
@@ -138,7 +139,7 @@ CLAIM_SECONDS = 30
 WAIT_SECONDS = 60
 # A halt line no rescue or supervisor answers: `final — needs <action> · <reason>`.
 # Why: 0145-halts-alone design D11.
-FINAL = "final — "
+FINAL = mflib.halts.FINAL
 SHA256 = re.compile(r"[0-9a-f]{64}")
 PROGRESS = re.compile(r"^- \[([ x])\] (\d+) — (.*)$", re.MULTILINE)
 RELEASE_SUBJECT = mflib.commits.RELEASE
@@ -1218,7 +1219,7 @@ def _debt_resumes(primary: Path, tree: Path, halt: str) -> str | None:
         return None
     event = mflib.statuslog.parse_event(halt)
     detail = event.detail if event else halt
-    plain, unreadable = mflib.statuslog.DEBT_STEP
+    plain, unreadable = mflib.halts.DEBT_STEP
     if detail.startswith(plain):
         return None
     if not detail.startswith(unreadable):

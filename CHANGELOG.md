@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 - `tests/test_halt_pins.py` pins the text each producer writes for a cap, an amend, a verify halt, a usage limit, a re-plan, a semantic conflict, a release drop or resume and a cut halt, and the route each reader takes over a literal halt, with the cases A1–A6 of the mutation run, so a move of the halt words to a home shows (0178-halts, phase 1).
+- `skills/mflib/halts.py` holds the words of each halt kind, a builder for each text a script writes, the predicates `holds` and `leads`, and `FINAL`, `DEBT_STEP` and `WORKER`, which leave `conduct.py` and `statuslog.py`; `check_halts` of `tests/test_structure.py` lists each script that still spells a kind's words, and `docs/modules.md` maps the new home (0178-halts, phase 2).
 
 ## [0.142.0] - 2026-12-09
 

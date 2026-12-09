@@ -29,6 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import mflib.commits
 import mflib.debtfile
 import mflib.findings
+import mflib.halts
 import mflib.judged
 import mflib.layout
 import mflib.line
@@ -89,7 +90,7 @@ REWRITE_CLOSE = (
 )
 # The debt step's halt leads: a bad entry or old file, and any other failure.
 # Why: 0167-factory-folder design D15.
-PLAIN, UNREAD = mflib.statuslog.DEBT_STEP
+PLAIN, UNREAD = mflib.halts.DEBT_STEP
 # The release's git options for the card commit. Why: 0167-factory-folder design D11.
 RUN_OPTIONS = (
     *("-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"),

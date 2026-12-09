@@ -5,7 +5,7 @@ Pin the halts, build the home and its kind, move each producer and consumer, rec
 ## Progress
 
 - [x] 1 — Pins · moderate
-- [ ] 2 — The home · moderate
+- [x] 2 — The home · moderate
 - [ ] 3 — The producers · hard
 - [ ] 4 — The consumers · hard
 - [ ] 5 — The record · moderate
@@ -39,18 +39,18 @@ Each pin passes on today's code and spells the halt as a literal, per [D5](desig
 
 ## 2 — The home
 
-- [ ] 2.1 Create `skills/mflib/halts.py`: `def cap_blockers(` and the other names of [D1](design.md#d1), each typed and documented; `re` is its only load.
+- [x] 2.1 Create `skills/mflib/halts.py`: `def cap_blockers(` and the other names of [D1](design.md#d1), each typed and documented; `re` is its only load.
   Verify: `grep -n -F 'def cap_blockers(' skills/mflib/halts.py` prints the definition.
-- [ ] 2.2 Create `tests/test_halts.py`: each builder's literal of [D1](design.md#d1), `holds` and `leads` on a text that holds the word at its start, inside it and not at all, and the moved `DEBT_STEP`, `WORKER` and `FINAL`.
+- [x] 2.2 Create `tests/test_halts.py`: each builder's literal of [D1](design.md#d1), `holds` and `leads` on a text that holds the word at its start, inside it and not at all, and the moved `DEBT_STEP`, `WORKER` and `FINAL`.
   Verify: `uv run pytest tests/test_halts.py -q` exits `0`.
-- [ ] 2.3 Delete `DEBT_STEP` and `WORKER` from `skills/mflib/statuslog.py`, which loads `halts` for `names_debt` and `names_worker`.
+- [x] 2.3 Delete `DEBT_STEP` and `WORKER` from `skills/mflib/statuslog.py`, which loads `halts` for `names_debt` and `names_worker`.
   Read `halts.DEBT_STEP` in place of `statuslog.DEBT_STEP` in `PLAIN, UNREAD` of `skills/mf-converge/scripts/converge.py`, in `_debt_resumes` of `skills/mf-ship/scripts/conduct.py`, which gain `import mflib.halts`, and in `tests/test_debt_pins_converge.py`, never the value asserted.
   Verify: `git grep -c -F 'statuslog.DEBT_STEP' -- skills tests` prints nothing.
-- [ ] 2.4 In `skills/mf-ship/scripts/conduct.py` replace `FINAL = "final — "` with `FINAL = mflib.halts.FINAL`.
+- [x] 2.4 In `skills/mf-ship/scripts/conduct.py` replace `FINAL = "final — "` with `FINAL = mflib.halts.FINAL`.
   Verify: `git grep -c -F 'FINAL = "final' -- skills/mf-ship/scripts/conduct.py` prints nothing.
-- [ ] 2.5 In `docs/modules.md` add the row of `skills/mflib/halts.py`, layer `home`, naming nothing, add `halts.py` to the rows of `statuslog.py`, `converge.py` and `conduct.py`, and add the halt kinds' words in `halts.py` to the home layer's line.
+- [x] 2.5 In `docs/modules.md` add the row of `skills/mflib/halts.py`, layer `home`, naming nothing, add `halts.py` to the rows of `statuslog.py`, `converge.py` and `conduct.py`, and add the halt kinds' words in `halts.py` to the home layer's line.
   Verify: `git grep -n -F 'skills/mflib/halts.py' -- docs/modules.md` prints the row.
-- [ ] 2.6 In `tests/test_structure.py` add `HALT_WORDS`, `HALT_SITES: frozenset[tuple[str, str]]` as the table of [D4](design.md#d4), declared as `SUBJECT_SITES` is, and `check_halts` with its tests: holds on the tree, a planted word for each, an f-string part, a stale site, the home, a docstring.
+- [x] 2.6 In `tests/test_structure.py` add `HALT_WORDS`, `HALT_SITES: frozenset[tuple[str, str]]` as the table of [D4](design.md#d4), declared as `SUBJECT_SITES` is, and `check_halts` with its tests: holds on the tree, a planted word for each, an f-string part, a stale site, the home, a docstring.
   Verify: `uv run pytest tests/test_structure.py -q` exits `0`.
 
 ## 3 — The producers

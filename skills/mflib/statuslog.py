@@ -13,20 +13,18 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import NamedTuple
 
-from . import layout, statefile
+from . import halts, layout, statefile
 
 HEADING = "## Run"
 EVENT = re.compile(
     r"^\d\d:\d\d:\d\d · round (\d+) · (by rule|[a-z-]+)(?: —(?: (.*))?)?$"
 )
 LINE_BREAKS = re.compile("[\r\n\x0b\x0c\x1c-\x1e\x85  ]+")
-WORKER = re.compile(r" worker exit -?\d+| timed out after ")
 NAMES = (
     *("start", "freeze", "fan-out", "verdicts", "shadow", "fix", "verify"),
     *("pickup", "catch-up", "by rule", "debt", "halt", "done"),
 )
 ENDS = ("done", "halt")
-DEBT_STEP = ("debt step —", "debt step · unreadable —")
 FALLBACK = "fallback: codex usage limit"
 FAILED = "fallback: codex failed"
 _NUMBER = re.compile(r"## Run ([0-9]{1,18})(?![0-9])")
@@ -343,7 +341,7 @@ def names_debt(text: str) -> bool:
     """
     event = parse_event(text)
     detail = event.detail if event else text
-    return detail.startswith(DEBT_STEP) or any(
+    return detail.startswith(halts.DEBT_STEP) or any(
         lock in text for lock in layout.OLD_LOCKS
     )
 
@@ -354,7 +352,7 @@ def names_worker(text: str) -> bool:
     e.g. "converge-fix-r1 worker exit 1" → True; "gate_run.py exit 2" → False
     Why: 0145-halts-alone design D6.
     """
-    return WORKER.search(text) is not None
+    return halts.WORKER.search(text) is not None
 
 
 def insert(
