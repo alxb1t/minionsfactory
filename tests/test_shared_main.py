@@ -165,6 +165,29 @@ def test_reserve_pushes_only_the_tip_origin_lists(
     assert _reserved(origin) == []
 
 
+def test_reserve_read_tip_leaves_an_unlisted_or_unfetchable_tip(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    conduct, root, _ = _line(tmp_path, monkeypatch)
+    names = conduct["_read_tip"].__globals__
+    before = _git(root, "rev-parse", "refs/remotes/origin/main")
+
+    def fetching(*args: object) -> None:
+        raise conduct["Unreachable"](1, "origin down")
+
+    # Origin lists no default branch: the tracking ref stays as it is.
+    monkeypatch.setitem(names, "_origin_tip", lambda *args: None)
+    monkeypatch.setitem(names, "_fetch_tip", fetching)
+    conduct["_read_tip"](root)
+    assert _git(root, "rev-parse", "refs/remotes/origin/main") == before
+    # A fetch that fails after the listing stops the cut.
+    monkeypatch.setitem(names, "_origin_tip", lambda *args: before)
+    with pytest.raises(conduct["Stop"]) as stop:
+        conduct["_read_tip"](root)
+    assert stop.value.code == 2
+    assert str(stop.value).startswith("conduct: cannot run — origin cannot be read: ")
+
+
 def test_reserve_refused_takes_the_next_number(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
