@@ -12,7 +12,7 @@ An id in force is never reused or renumbered. A new decision takes the next numb
     └─ Planning ─┘       └─ The check loop and the release ─┘
      D5…D10, D38, D58, D59, D62, D81, D65, D69, D77, D80  D11…D17, D40, D43, D49, D50, D82, D63, D64, D66, D68, D71, D73, D74, D75, D78, D79, D92
 
-  The shape D1…D4, D52, D83, D96, D98 · The target repo D18, D46, D48 · Repo conventions D19…D23, D36, D37, D39, D41, D42, D44, D45, D47, D51, D53, D55, D56, D57, D94, D60, D61, D67, D70, D72, D76, D84, D85, D95, D86, D87, D88, D89, D91, D93
+  The shape D1…D4, D52, D83, D96, D98, D100 · The target repo D18, D46, D48 · Repo conventions D19…D23, D36, D37, D39, D41, D42, D44, D45, D47, D51, D53, D55, D56, D57, D94, D60, D61, D67, D70, D72, D76, D84, D85, D95, D86, D87, D88, D89, D91, D93
 ```
 
 ## The shape
@@ -87,6 +87,7 @@ surface for each Python file under `skills/`, in `make gate` and `make check`.**
 - **Rejected:** a layer table beyond the map's layers · a rule per file · a new gate step · a decision per rule.
 - **Amends:** D2, D57 and D79, each edited where it lives; [D96](#d96--the-lines-own-words-live-once-in-skillsmflibline-py) adds the lists kind here.
 - **Fix note (D98):** the subjects kind. `check_subjects` of `tests/test_structure.py` fails a string constant outside `skills/mflib/` that holds a commit subject's head or `trailers:key=`; its `SUBJECT_SITES` list is empty.
+- **Fix note (D100):** the halts kind. `check_halts` of `tests/test_structure.py` fails a string constant, or the part of an f-string, outside `skills/mflib/` and outside a docstring that holds a halt kind's words; its `HALT_SITES` list is empty.
 
 ### D96 · The line's own words live once, in `skills/mflib/line.py`
 
@@ -114,6 +115,27 @@ settings stand once in the home, `skills/mflib/line.py`. A script binds its list
 - **Rejected:** a matcher function per subject · a reader for `Decided-by: rescue` · a phrase scan of the prose · a
   looser release pattern.
 - **Amends:** D21, D42, D53, D60, D61 and D83, each closed with a Fix note; D83 gains the subjects kind.
+
+### D100 · The halt kinds' words live once, in `skills/mflib/halts.py`
+
+**The words of the halt kinds the line routes on — `cap reached`, `amend needed`, `verify: halt`, `usage limit`,
+`re-plan`, `semantic conflict`, `release: drop — `, `release: resume — ` and `cut_check: halt — ` — stand once in the
+home, `skills/mflib/halts.py`, with a builder for each text a script writes. A producer builds a halt's text through the
+home. A consumer tests it with the home's `holds`, for a word anywhere in the text, or `leads`, for a word at its start,
+and keeps its own match. The conductor's cause rows are built from the same words, `findings.halt_ids` partitions at the
+home's amend lead, and `tests/test_structure.py` fails a string constant outside `skills/mflib/` that holds a kind's
+words.**
+
+- **Why:** a halt's reason is free text. A kind spelt where it is written, where it is read and again in the cause table
+  drifts, and a route or a cause changes with no test that names it.
+- **Accepts:** each consumer keeps its match, so `cap reached` after other words is a cap to the conductor and none to
+  converge · the drift between readings stays: the cause table's worker row against the worker pattern, `HALT_HEAD`
+  against `HALTED`, `cap reached, …` against `cap reached — …`, `amend needed` with and without its dash, and
+  `verify failed` and `plan edit refused`, routed nowhere and caused `other` · the skills' prose and the prompts spell the
+  words · the list `HALT_SITES` is empty, and a listed site that is gone fails.
+- **Rejected:** a matcher function per kind · one match mode for all · a regex per kind · a cause table in the home ·
+  extending `statuslog.py` · a phrase scan of the scripts.
+- **Amends:** D83, D88 and D90, each closed with a Fix note; D83 gains the halts kind.
 
 ## Planning
 
@@ -1105,6 +1127,7 @@ no rescue or supervisor answers.**
   hand converge's skip and models follow the file, so a stale file runs.
 - **Rejected:** a retry of the halted round inside converge · a halt at the first missed scope · a flag for the models file ·
   a halt for every lacking changelog entry · a notification.
+- **Fix note (D100):** the words of the halts it closes, such as `amend needed`, `cap reached`, `usage limit` and `verify: halt`, live in `skills/mflib/halts.py`; the conductor and converge build and read them through it.
 
 ### D89 · The conductor checks the cut
 
@@ -1144,6 +1167,7 @@ under its phase as `phases` rows; `scripts/metrics/run.py` reads the lines uncha
 - **Rejected:** a phase at the line's end · a new event name · a cause argument at each call site of `Run.halt` · a cause in
   the status log · `plan_check.py`'s `load_average`, which reads a failure as 0.0 · a start line from converge · a catalogue
   metric over causes or phases.
+- **Fix note (D100):** the cause table reads the kinds' words from `skills/mflib/halts.py`: the rows of `cause_of` for `limit`, `amend`, `cap` and `plan-text` are built from them, and `CAUSES` keeps the cause words.
 
 ### D91 · mf-mutate is an operator tool that makes mutants by fixed operators
 

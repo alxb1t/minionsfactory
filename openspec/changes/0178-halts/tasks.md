@@ -8,7 +8,7 @@ Pin the halts, build the home and its kind, move each producer and consumer, rec
 - [x] 2 — The home · moderate
 - [x] 3 — The producers · hard
 - [x] 4 — The consumers · hard
-- [ ] 5 — The record · moderate
+- [x] 5 — The record · moderate
 
 ## 1 — Pins
 
@@ -109,9 +109,9 @@ Each task moves one function's tests of a halt to `halts.holds` or `halts.leads`
 
 ## 5 — The record
 
-- [ ] 5.1 In `docs/decisions.md` add `### D100` after D98, and D100 to the index line of *The shape*: the halt kinds' words live once in `skills/mflib/halts.py`, each consumer keeping its match; it amends D83, D88 and D90.
+- [x] 5.1 In `docs/decisions.md` add `### D100` after D98, and D100 to the index line of *The shape*: the halt kinds' words live once in `skills/mflib/halts.py`, each consumer keeping its match; it amends D83, D88 and D90.
   Verify: `git grep -n -F '### D100' -- docs/decisions.md` prints the heading.
-- [ ] 5.2 Close the entries of D83, D88 and D90 with a note `Fix note (D100):`: D83 the halts kind and its empty list of sites, D88 that the words of the halts it closes live in the home, D90 that the cause table reads the kinds' words from the home.
+- [x] 5.2 Close the entries of D83, D88 and D90 with a note `Fix note (D100):`: D83 the halts kind and its empty list of sites, D88 that the words of the halts it closes live in the home, D90 that the cause table reads the kinds' words from the home.
   Verify: `git grep -n -F 'Fix note (D100):' -- docs/decisions.md` prints each note.
-- [ ] 5.3 In `docs/recipes.md` add the section `## A halt kind`: the files an extension edits, the home's name and builder, the predicate a consumer takes, the cause row, the kind of `tests/test_structure.py`.
+- [x] 5.3 In `docs/recipes.md` add the section `## A halt kind`: the files an extension edits, the home's name and builder, the predicate a consumer takes, the cause row, the kind of `tests/test_structure.py`.
   Verify: `git grep -n -F '## A halt kind' -- docs/recipes.md` prints the heading.
