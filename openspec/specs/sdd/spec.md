@@ -1595,7 +1595,7 @@ SHALL take `bump=minor|patch`, write `bump:` into `proposal.md`'s frontmatter, a
 `skills/mf-release/SKILL.md` SHALL have `release.py pre` read `bump:` from the change's `proposal.md`, halting on anything but `minor` or
 `patch`, and print `<tag>` from `skills/mf-release/scripts/next_tag.py`, which SHALL print the next tag after the
 highest `vX.Y.Z` tag the default branch holds merged, a local tag on no branch read as none, or `v0.1.0` when there is none. `release.py finish` SHALL write `version:` into the proposal it archives, before
-it collects metrics. `conduct.py` SHALL read a released version's tag from the branch tip's `chore(release): <tag>`,
+it collects metrics. `conduct.py` SHALL read a released version's tag from the branch tip's `chore(release): vX.Y.Z`, the one pattern of `skills/mflib/commits.py` that `release.py` and `integrate.py` read too, so that a subject with a tag not of the form `vX.Y.Z`, or with more after it, is no release commit. It
 SHALL pass the release check only when that tag's commit is the tip and, with an `origin`, origin's tag is on that
 tip, and SHALL hold no number before it.
 
@@ -1618,6 +1618,10 @@ tip, and SHALL hold no number before it.
 #### Scenario: A draft page before the release
 - **WHEN** the build draws its metrics page and `proposal.md` holds no `version:`
 - **THEN** the page reads `unreleased`, and compares with the highest tracked release
+
+#### Scenario: A tip that names no version
+- **WHEN** a branch's tip says `chore(release): next`
+- **THEN** `conduct.py` reads no tag from it
 
 ### Requirement: A halt stops only its version, and a re-run resumes
 
@@ -5781,7 +5785,7 @@ replaces it. `viewer.py` SHALL be a standard-library `uv` script, and no file un
 
 ### Requirement: The gate holds the structure rules
 
-`make gate` and `make check` SHALL run `tests/test_structure.py`, which holds the structure rules over every Python file under `skills/` and `scripts/`. A script SHALL name only a file of its own folder, a file of the shared home, or — the conductor alone — a station's script. No script SHALL take a name starting with `_` from a file it names. The files a script names SHALL make no cycle. `sandbox-exec`, `bwrap`, `caffeinate`, `sysctl` and `ps` SHALL be named only in the files the test lists and in the port, `skills/mflib/platform.py`. No string constant outside `skills/mflib/layout.py` SHALL equal `.minions` or start with `.minions/`, unless the test lists the file and the name. No string constant outside `skills/mflib/layout.py` SHALL contain `.mf-ship-origin` or equal `XDG_CONFIG_HOME`, `XDG_DATA_HOME` or `XDG_STATE_HOME`, and the test SHALL list no such site. No string constant outside `skills/mflib/` SHALL equal `status_log.md` or the name of a mark of `skills/mflib/marks.py`, contain `## Run`, contain `# Ship run`, contain the run log's clock, `\d\d:\d\d:\d\d` or `(\d\d):(\d\d):(\d\d)`, or contain `- **` or `- \*\*`, the head of a card, unless the test lists the file and the name; a string that only contains a mark's name, and a name the module builds, are not held. No literal tuple, set or list outside `skills/mflib/` SHALL hold two or more strings that are all values of one table of `skills/mflib/line.py`, unless the test lists the file and the items. A script that loads the shared home SHALL load it after the seed line its folder fixes: the same line in each script under `skills/`, and under `scripts/` the one that reaches `skills/` from the file's depth. Every Python file under `skills/` SHALL match a path glob of the threat model's `## Surfaces`. `docs/modules.md` SHALL hold one row for each of those files, with its layer and the files it names, and no row for a file that is gone. The rules for loads, names, cycles, OS commands, state paths, formats and lists SHALL each carry a list of today's exceptions in the test, and a listed exception that no longer exists SHALL fail the test.
+`make gate` and `make check` SHALL run `tests/test_structure.py`, which holds the structure rules over every Python file under `skills/` and `scripts/`. A script SHALL name only a file of its own folder, a file of the shared home, or — the conductor alone — a station's script. No script SHALL take a name starting with `_` from a file it names. The files a script names SHALL make no cycle. `sandbox-exec`, `bwrap`, `caffeinate`, `sysctl` and `ps` SHALL be named only in the files the test lists and in the port, `skills/mflib/platform.py`. No string constant outside `skills/mflib/layout.py` SHALL equal `.minions` or start with `.minions/`, unless the test lists the file and the name. No string constant outside `skills/mflib/layout.py` SHALL contain `.mf-ship-origin` or equal `XDG_CONFIG_HOME`, `XDG_DATA_HOME` or `XDG_STATE_HOME`, and the test SHALL list no such site. No string constant outside `skills/mflib/` SHALL equal `status_log.md` or the name of a mark of `skills/mflib/marks.py`, contain `## Run`, contain `# Ship run`, contain the run log's clock, `\d\d:\d\d:\d\d` or `(\d\d):(\d\d):(\d\d)`, or contain `- **` or `- \*\*`, the head of a card, unless the test lists the file and the name; a string that only contains a mark's name, and a name the module builds, are not held. No literal tuple, set or list outside `skills/mflib/` SHALL hold two or more strings that are all values of one table of `skills/mflib/line.py`, unless the test lists the file and the items. No string constant outside `skills/mflib/` SHALL contain the head of a commit subject — `amend the change directory`, `land the change directory`, `chore(release): `, `chore(integrate): merge`, `chore(stack): merge`, `): simplify` or `file the debt cards` — or `trailers:key=`, unless the test lists the file and the head. A script that loads the shared home SHALL load it after the seed line its folder fixes: the same line in each script under `skills/`, and under `scripts/` the one that reaches `skills/` from the file's depth. Every Python file under `skills/` SHALL match a path glob of the threat model's `## Surfaces`. `docs/modules.md` SHALL hold one row for each of those files, with its layer and the files it names, and no row for a file that is gone. The rules for loads, names, cycles, OS commands, state paths, formats, lists and subjects SHALL each carry a list of today's exceptions in the test, and a listed exception that no longer exists SHALL fail the test.
 
 #### Scenario: A load the map does not declare
 - **WHEN** a script names a file of another station that its row in `docs/modules.md` does not list
@@ -5855,6 +5859,12 @@ replaces it. `viewer.py` SHALL be a standard-library `uv` script, and no file un
 - **WHEN** a script outside `skills/mflib/` holds a literal tuple, set or list of two or more strings that are all values of one table of `skills/mflib/line.py`, and the file and the items are on no exception list
 - **THEN** the lists rule fails naming the file and the items
 - **AND WHEN** the script binds its list to the table of the home instead
+- **THEN** the rule passes
+
+#### Scenario: A commit subject outside the home
+- **WHEN** a script outside `skills/mflib/` holds a string constant, or the part of an f-string, that contains `amend the change directory` or `trailers:key=`, and the file and the head are on no exception list
+- **THEN** the subjects rule fails naming the file and the head
+- **AND WHEN** `skills/mflib/commits.py` holds it
 - **THEN** the rule passes
 
 #### Scenario: A load of the home with no seed
@@ -7974,3 +7984,29 @@ CI's `tag` job SHALL run on a push to the default branch alone, after the `gate`
 #### Scenario: The one write grant
 - **WHEN** `.github/workflows/ci.yml` is read
 - **THEN** `contents: write` stands once, in the `tag` job, and the workflow's own grant is `contents: read`
+
+### Requirement: One module spells the commit subjects and trailers
+
+`skills/mflib/commits.py` SHALL hold, each once, the subject of the amend of a change directory, the cut's land, the release, the integrate merge, the stacked merge, the debt commit, the simplify commit and the run-state move, the one pattern of the release subject, the trailer keys `Change`, `Rescue`, `Supervisor`, `Decided-by` and `Plan-text`, the `Decided-by` values `rescue` and `supervisor`, and the marker of a merge body's `test fixed` line. A script SHALL build a subject through the home and read one by equality against the home's builder; `release.py`, `conduct.py` and `integrate.py` SHALL read the release subject by its one pattern. `tests/test_contracts.py` SHALL fail when a skill's prose does not hold a subject or trailer of the home, written at `<change-id>`. `skills/mflib/marks.py` SHALL build a section of the integrate note, and the checker probe's seeded spec SHALL be a file of `skills/mf-ship/assets/` that `conduct.py` reads.
+
+#### Scenario: One text for a subject
+- **WHEN** converge, `gate_check.py` and `conduct.py` each read the amend of change `0001-todo`
+- **THEN** each compares the commit's subject with `commits.amend("0001-todo")`, which is `docs(0001-todo): amend the change directory`
+
+#### Scenario: A release subject with more after the tag
+- **WHEN** a commit says `chore(release): v0.2.0 and more`, or `chore(release): next`
+- **THEN** `release.py`, `conduct.py` and `integrate.py` each read no release commit
+
+#### Scenario: A prose example and the home
+- **WHEN** a skill's prose holds `docs(<change-id>): amend the change directory` and the home builds `docs(<change-id>): amend the change directory` at `<change-id>`
+- **THEN** `tests/test_contracts.py` passes
+- **AND WHEN** the home's text changes and the prose does not
+- **THEN** the test fails naming the skill file and the subject
+
+#### Scenario: The integrate note's section
+- **WHEN** the default branch moved a requirement of the delta and `conduct.py` writes `integrate.md`
+- **THEN** each section of the note is the text `marks.note_text` builds, the designs of the commits that moved it joined by `, `
+
+#### Scenario: The probe's seeded spec
+- **WHEN** the checker probe builds its fixture repository
+- **THEN** the spec its change adds is the text of `skills/mf-ship/assets/probe-spec.md`

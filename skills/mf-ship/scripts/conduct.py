@@ -44,6 +44,7 @@ if TYPE_CHECKING:
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import mflib.claim
+import mflib.commits
 import mflib.debtfile
 import mflib.findings
 import mflib.judged
@@ -110,6 +111,8 @@ PIN = Path(__file__).resolve().with_name("pin.py")
 MOVED = "delta: changed on the default branch: "
 # The integrate note stays under the bound `marks.read` holds a stop mark to.
 NOTE_BOUND = 60000
+# The probe's seeded spec. Why: 0176-subjects design D5.
+PROBE_SPEC = Path(__file__).resolve().parents[1] / "assets/probe-spec.md"
 DECISIONS = "docs/decisions.md"
 # A started build's gate and rules: changed since its base, they are merged in.
 GATE_FILES = ("Makefile", "*.mk", "AGENTS.md", "CODING_STANDARDS.md", "CONTRIBUTING.md")
@@ -138,7 +141,7 @@ WAIT_SECONDS = 60
 FINAL = "final — "
 SHA256 = re.compile(r"[0-9a-f]{64}")
 PROGRESS = re.compile(r"^- \[([ x])\] (\d+) — (.*)$", re.MULTILINE)
-RELEASE_SUBJECT = re.compile(r"chore\(release\): (\S+)")
+RELEASE_SUBJECT = mflib.commits.RELEASE
 # Both names stay bound for the conductor's own use and for tests/test_runlog.py.
 # Why: 0140-run-log design D2.
 EVENT = mflib.runlog.EVENT
@@ -777,7 +780,7 @@ def _check_cut(primary: Path, change: str, tree: Path) -> str | None:
         return halt
     # why: a tag of the branch's name is no branch. 0103-fewer-rounds design D6.
     tip = _subject(primary, f"refs/heads/{change}")
-    if tip != f"docs({change}): land the change directory":
+    if tip != mflib.commits.land(change):
         return f"{change}: no cut commit at the branch's tip"
     if not _holds(primary, change):
         return f"{change}: the branch holds no openspec/changes/{change}/"
@@ -991,10 +994,10 @@ def _replanned(primary: Path, change: str, since: str) -> bool:
     Why: 0099-stacked-builds design D6; 0147-amends-alone design D3.
     """
     folder = f"openspec/changes/{change}"
-    subject = f"docs({change}): amend the change directory"
+    subject = mflib.commits.amend(change)
     listed = ("diff-tree", "--root", "-r", "--no-commit-id", "--name-only")
     span = f"{since}..refs/heads/{change}"
-    worded = "--format=%(trailers:key=Plan-text,valueonly)"
+    worded = mflib.commits.trailers(mflib.commits.PLAN_TEXT, valueonly=True)
     for sha in _git(primary, "rev-list", "--no-merges", span).split():
         if (
             _subject(primary, sha) != subject
@@ -1050,7 +1053,7 @@ def _cut_commit(tree: Path, change: str) -> str | None:
 
     Why: 0099-stacked-builds design D6.
     """
-    landed = f"docs({change}): land the change directory"
+    landed = mflib.commits.land(change)
     log = _git(tree, "log", "--first-parent", "--format=%H %s", "HEAD")
     for line in log.splitlines():
         sha, _, subject = line.partition(" ")
@@ -1304,7 +1307,7 @@ def _amends(tree: Path, change: str, halted: str) -> list[bool]:
     if halted == head or not _ancestor(tree, halted, "HEAD"):
         return []
     folder = f"openspec/changes/{change}/"
-    subject = f"docs({change}): amend the change directory"
+    subject = mflib.commits.amend(change)
     listed = ("diff-tree", "--root", "-m", "-r", "--no-commit-id", "--name-only")
     amends = []
     for line in _git(tree, "rev-list", "--parents", f"{halted}..HEAD").splitlines():
@@ -1534,21 +1537,13 @@ def _note(tree: Path, change: str, moved: list[str], bound: int = NOTE_BOUND) ->
         heading = line.removeprefix(MOVED)
         trailers = _git(
             tree,
-            *("log", "--format=%(trailers:key=Change,valueonly)"),
+            "log",
+            mflib.commits.trailers(mflib.commits.CHANGE, valueonly=True),
             *(f"{base}..MERGE_HEAD", "--"),
             f"openspec/specs/{heading.split(': ')[0]}/spec.md",
         )
-        designs = ", ".join(
-            f"`openspec/changes/archive/{name}/design.md`"
-            for name in dict.fromkeys(trailers.split())
-        )
-        section = (
-            f"## {heading}\n\n"
-            f"- **The branch:** `openspec/changes/{change}/design.md`\n"
-            f"- **The default branch:** {designs or 'no `Change:` trailer'}\n"
-            "- **Proposed:** rewrite the delta's requirement over the default"
-            " branch's text, keeping both edits.\n"
-        )
+        designs = list(dict.fromkeys(trailers.split()))
+        section = mflib.marks.note_text(change, heading, designs)
         if len("\n".join([*sections, section]).encode()) > bound:
             left = len(moved) - len(sections)
             sections.append(f"{left} more requirements moved: read the merge's diff.\n")
@@ -1796,7 +1791,7 @@ def _check_integrate(primary: Path, version: Version, tree: Path) -> str | None:
     default = default_branch(primary)
     merge = _git(tree, "rev-list", "--first-parent", "--merges", "-1", "HEAD").strip()
     subject = _subject(tree, merge) if merge else _subject(tree)
-    if subject != f"chore(integrate): merge {default} into {version.change}":
+    if subject != mflib.commits.integrate(default, version.change):
         return f"HEAD is not the integrate commit: {subject}"
     if not _ancestor(tree, default, "HEAD"):
         return f"{default} is not an ancestor of HEAD"
@@ -2297,10 +2292,10 @@ def _release_tags(primary: Path) -> dict[str, tuple[str, str]]:
 
 
 def _release_merge(primary: Path, tip: str, tags: dict[str, tuple[str, str]]) -> bool:
-    """Return whether raw `tip` says `chore(release): <tag>` and holds that tag."""
+    """Return whether raw `tip` has the release subject of a tag and holds that tag."""
     subject = _history(primary, "log", "-1", "--format=%s", tip)
     return any(
-        tip == commit and subject == f"chore(release): {tag}"
+        tip == commit and subject == mflib.commits.release(tag)
         for tag, (_, commit) in tags.items()
     )
 
@@ -2649,10 +2644,7 @@ def checker_fixture(scratch: Path) -> tuple[str, str]:
         "## Dependencies\n\nNone.\n",
         f"{change}/tasks.md": "## Progress\n\n- [x] 1 — Round\n\n## 1 — Round\n\n"
         "- [x] 1.1 Round `total`'s sum to cents in `total.py`.\n",
-        f"{change}/specs/probe/spec.md": "## ADDED Requirements\n\n"
-        "### Requirement: The total rounds to cents\n\n"
-        "`total` SHALL round its sum to cents.\n\n#### Scenario: Two prices\n"
-        "- **WHEN** `total([0.1, 0.2])` runs\n- **THEN** it returns `0.3`\n",
+        f"{change}/specs/probe/spec.md": PROBE_SPEC.read_text(encoding="utf-8"),
         "total.py": f'{total}    """Return the sum of `prices`."""\n'
         "    return sum(prices)\n",
     }
@@ -3002,8 +2994,9 @@ def _amend(
     if not commits:
         return None, "", False
     sha = commits[0]
-    trailer = _git(tree, "log", "-1", "--format=%(trailers:key=Rescue)", sha)
-    named = _subject(tree, sha) == f"docs({change}): amend the change directory"
+    rescue = mflib.commits.trailers(mflib.commits.RESCUE)
+    trailer = _git(tree, "log", "-1", rescue, sha)
+    named = _subject(tree, sha) == mflib.commits.amend(change)
     if len(commits) > 1 or not amends or not named or not trailer.strip():
         why = f"rescue commit {sha[:7]} is not one amend with a Rescue: trailer"
         return None, why, False
@@ -3029,7 +3022,7 @@ def _resettable(tree: Path, before: str, clean: bool) -> bool:
     if not clean or not _ancestor(tree, before, "HEAD") or _dirty(tree):
         return False
     commits = _git(tree, "rev-list", f"{before}..HEAD").split()
-    trailer = "--format=%(trailers:key=Rescue)"
+    trailer = mflib.commits.trailers(mflib.commits.RESCUE)
     return all(_git(tree, "log", "-1", trailer, sha).strip() for sha in commits)
 
 
@@ -3068,11 +3061,12 @@ def _supervised(tree: Path, change: str, before: str) -> tuple[str | None, str]:
         return None, ""
     sha = commits[0]
     parents = _git(tree, "rev-list", "--parents", "-n", "1", sha).split()[1:]
-    trailer = _git(tree, "log", "-1", "--format=%(trailers:key=Supervisor)", sha)
-    by = ("log", "-1", "--format=%(trailers:key=Decided-by,valueonly)", sha)
-    named = _subject(tree, sha) == f"docs({change}): amend the change directory"
+    said = mflib.commits.trailers(mflib.commits.SUPERVISOR)
+    trailer = _git(tree, "log", "-1", said, sha)
+    by = mflib.commits.trailers(mflib.commits.DECIDED, valueonly=True)
+    named = _subject(tree, sha) == mflib.commits.amend(change)
     one = len(commits) == 1 and len(parents) == 1
-    decided = _git(tree, *by).strip() == "supervisor"
+    decided = _git(tree, "log", "-1", by, sha).strip() == mflib.commits.BY_SUPERVISOR
     if not (one and named and trailer.strip() and decided):
         why = "is not one amend with Supervisor: and Decided-by: supervisor trailers"
         return None, f"supervisor commit {sha[:7]} {why}"
@@ -3139,8 +3133,8 @@ def _settle_kept(tree: Path, staged: str) -> str | None:
     fixed = {
         path
         for line in body
-        if ": test fixed" in line
-        if (path := line.split(": test fixed", 1)[0]).startswith(TEST_PATHS)
+        if mflib.commits.TEST_FIXED in line
+        if (path := line.split(mflib.commits.TEST_FIXED, 1)[0]).startswith(TEST_PATHS)
     }
     moved = set(_git(tree, "diff", "--name-only", staged, f"{merge}^{{tree}}").split())
     if past := sorted(moved - fixed):
@@ -5504,7 +5498,9 @@ class Run:
         )
         if not halted or not _amendable(runs, change, halt):
             return False
-        trailers = "--format=%(trailers:key=Rescue)%(trailers:key=Supervisor)"
+        trailers = mflib.commits.trailers(
+            mflib.commits.RESCUE, mflib.commits.SUPERVISOR
+        )
         rescued = _git(tree, "log", trailers, f"{before}..HEAD")
         return _amended_only(tree, change, halted.strip()) and not rescued.strip()
 
@@ -6088,13 +6084,14 @@ class Run:
                 said = f"cannot write {name} — {error.cause.strerror}"
                 raise Stop(1, f"conduct: halt — {said}") from None
             return
-        message = f"chore(integrate): merge {ref} into {change}"
+        message = mflib.commits.integrate(ref, change)
         if stacked is not None:
-            message = f"chore(stack): merge {stacked} at {ref[:7]} into {change}"
+            message = mflib.commits.stack(stacked, ref, change)
         if changed := _config_changed(self.primary, self.git_state):
             raise changed
         _refuse_config_commands(tree)
-        _git(tree, "commit", "-q", "-m", message, "-m", f"Change: {change}")
+        trailer = mflib.commits.trailer(mflib.commits.CHANGE, change)
+        _git(tree, "commit", "-q", "-m", message, "-m", trailer)
 
     def stack(self, tree: Path, change: str, dependency: str, head: str) -> None:
         """Mark a version stacked, then merge its dependency's built head in.
@@ -7675,7 +7672,7 @@ def _upgrade_commit(primary: Path) -> str | None:
         primary,
         *STEP_OPTIONS,
         *("commit-tree", tree.stdout.strip(), "-p", head),
-        *("-m", mflib.layout.MOVE_SUBJECT),
+        *("-m", mflib.commits.MOVE),
     ).strip()
     _scan(primary, head, sha)
     mflib.kept.keep_moved(primary, sha, head, sorted(written))
@@ -9403,7 +9400,7 @@ def _amended_since_simplify(primary: Path, change: str, tree: Path) -> bool:
     span = f"{named.strip()}..HEAD"
     if _git(tree, "rev-list", "--min-parents=2", span).strip():
         return False
-    subject = f"docs({change}): amend the change directory"
+    subject = mflib.commits.amend(change)
     folder = f"openspec/changes/{change}/"
     listed = ("diff-tree", "--root", "-r", "--no-commit-id", "--name-only")
     for sha in _git(tree, "rev-list", span).split():
@@ -9440,7 +9437,7 @@ def _close_gate(
     evidence = _run_gate(primary, change, tree, say)
     shown = mflib.marks.gate_red_text(primary, change)
     unfair = any(mark in shown for mark in ("past its limit", "sandboxed: denied"))
-    if evidence and not unfair and _subject(tree) == f"refactor({change}): simplify":
+    if evidence and not unfair and _subject(tree) == mflib.commits.simplify(change):
         _git(tree, "reset", "-q", "--hard", "HEAD^")
         say("reset — simplify dropped")
         _mark_simplified(primary, change, tree)
@@ -9501,8 +9498,8 @@ def _quick_plan(primary: Path, change: str, tree: Path) -> str | None:
 
 
 def _simplify_commit(tree: Path, change: str, base: str) -> str | None:
-    """Return the newest `refactor(<change>): simplify` commit past `base`, or None."""
-    subject = f"refactor({change}): simplify"
+    """Return the newest simplify commit of the change past `base`, or None."""
+    subject = mflib.commits.simplify(change)
     for line in _git(tree, "log", "--format=%H %s", f"{base}..HEAD").splitlines():
         sha, _, said = line.partition(" ")
         if said == subject:

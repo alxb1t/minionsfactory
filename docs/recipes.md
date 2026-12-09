@@ -138,3 +138,21 @@ A checker beside `conformance` and `adversarial`, whose cards a worker writes un
 - **Rules:** `check_lists` fails a literal list of the roles outside `skills/mflib/line.py`: each reader binds
   `ROLES` and names a card's role through `ROLE_OF`, per
   [D96](decisions.md#d96--the-lines-own-words-live-once-in-skillsmflibline-py).
+
+## A commit subject or trailer
+
+A new subject a script writes or reads, or a new trailer key, per
+[D98](decisions.md#d98--commit-subjects-and-trailers-live-once-in-skillsmflibcommitspy).
+
+| file | edit |
+|---|---|
+| `skills/mflib/commits.py` | the builder, typed and documented, or the key beside `CHANGE`; a subject read by a pattern takes a compiled pattern as `RELEASE` does |
+| the writer and each reader | the call of the builder, and `mflib.commits.trailers` for a `trailers:key=` format; a reader compares a subject with the builder's text |
+| the skill's `SKILL.md` or reference | the example, written at the prose's placeholders, as `docs(<change-id>): amend the change directory` |
+| `tests/test_contracts.py` | a row of `CONTRACTS`: the skill file and the builder text at the placeholders |
+| `tests/test_commits.py` | the builder's literal at `0001-todo` |
+| `tests/test_structure.py` | the head in `SUBJECT_HEADS`, when a script would otherwise spell it |
+
+- **Row:** none, unless the extension adds a script; a script that imports `mflib.commits` gains `commits.py` in the `names` cell of its row.
+- **Rules:** `check_subjects` fails a string constant outside `skills/mflib/` that holds a head of `SUBJECT_HEADS` or
+  `trailers:key=`, unless `SUBJECT_SITES` lists the pair. `check_contracts` fails a skill file that lacks a builder's text.

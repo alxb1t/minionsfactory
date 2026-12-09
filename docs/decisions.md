@@ -12,7 +12,7 @@ An id in force is never reused or renumbered. A new decision takes the next numb
     └─ Planning ─┘       └─ The check loop and the release ─┘
      D5…D10, D38, D58, D59, D62, D81, D65, D69, D77, D80  D11…D17, D40, D43, D49, D50, D82, D63, D64, D66, D68, D71, D73, D74, D75, D78, D79, D92
 
-  The shape D1…D4, D52, D83, D96 · The target repo D18, D46, D48 · Repo conventions D19…D23, D36, D37, D39, D41, D42, D44, D45, D47, D51, D53, D55, D56, D57, D94, D60, D61, D67, D70, D72, D76, D84, D85, D95, D86, D87, D88, D89, D91, D93
+  The shape D1…D4, D52, D83, D96, D98 · The target repo D18, D46, D48 · Repo conventions D19…D23, D36, D37, D39, D41, D42, D44, D45, D47, D51, D53, D55, D56, D57, D94, D60, D61, D67, D70, D72, D76, D84, D85, D95, D86, D87, D88, D89, D91, D93
 ```
 
 ## The shape
@@ -86,6 +86,7 @@ surface for each Python file under `skills/`, in `make gate` and `make check`.**
   for each new script.
 - **Rejected:** a layer table beyond the map's layers · a rule per file · a new gate step · a decision per rule.
 - **Amends:** D2, D57 and D79, each edited where it lives; [D96](#d96--the-lines-own-words-live-once-in-skillsmflibline-py) adds the lists kind here.
+- **Fix note (D98):** the subjects kind. `check_subjects` of `tests/test_structure.py` fails a string constant outside `skills/mflib/` that holds a commit subject's head or `trailers:key=`; its `SUBJECT_SITES` list is empty.
 
 ### D96 · The line's own words live once, in `skills/mflib/line.py`
 
@@ -98,6 +99,21 @@ settings stand once in the home, `skills/mflib/line.py`. A script binds its list
   their own · the sites `LIST_SITES` lists, which only shrink.
 - **Rejected:** a module per list · a rename in each reader · a list of efforts.
 - **Amends:** D83, which gains the lists kind.
+
+### D98 · Commit subjects and trailers live once, in `skills/mflib/commits.py`
+
+**Each commit subject a script writes or reads, the trailer keys and the `Decided-by` values stand once in the home,
+`skills/mflib/commits.py`. A script builds a subject through it and reads one by equality against its builder;
+`release.py`, the conductor and `integrate.py` read the release subject by its one pattern, `chore(release): vX.Y.Z`.
+`tests/test_contracts.py` fails a skill's prose that lacks the home's text at its placeholders.**
+
+- **Why:** a subject spelt where it is written and again where it is read drifts, and nothing held the prose equal to
+  a script. A tip that says `chore(release): next` is no release commit to any reader.
+- **Accepts:** the build's tick and repair subjects, which no script reads · `Decided-by: rescue`, which no script reads
+  and the test holds to the prose · the sites `SUBJECT_SITES` lists, which only shrink.
+- **Rejected:** a matcher function per subject · a reader for `Decided-by: rescue` · a phrase scan of the prose · a
+  looser release pattern.
+- **Amends:** D21, D42, D53, D60, D61 and D83, each closed with a Fix note; D83 gains the subjects kind.
 
 ## Planning
 
@@ -757,6 +773,7 @@ Change: 0011-cut-and-gate
 
 - **Why:** from a commit you find the change; from a change, `git log --grep` finds every commit. A blank line
   inside the block silently breaks it. A session link names the operator's session in pushed history.
+- **Fix note (D98):** `skills/mflib/commits.py` holds the `Change:` key and its builder, and the subject of each commit a script makes; `release.py` and the debt commit of `converge.py` write them through it.
 
 ### D22 · Authentication and deployment terms belong to the operator
 
@@ -835,6 +852,7 @@ the bootstrap templates, the skills' frontmatter and size by the standard
 - **Accepts:** the plan-review scan of `tests/test_skills.py`, which reads the opening words of cells in the cut's review
   table and *Suggesting models*, which sits in `references/models.md`: the Acceptance of
   [D65](#d65--a-lighter-plan-review-and-build) asked for it.
+- **Fix note (D98):** a contract held by a test is no phrase scan. `tests/test_contracts.py` holds each skill's subject and trailer equal to the home's builder at the prose's placeholders, and fails naming the file and the text.
 
 ### D44 · Versions run side by side in worktrees; one primary merges them
 
@@ -1248,6 +1266,7 @@ timeout, a usage limit, a converge halt naming one, a failed worker, a `**HUMAN`
   `conduct.py` — the station is a skill · a rejoin request · one rescue a version · a station in `STATIONS` · a rescue
   that changes a decision with no switch · counting only what a rescue did in the tree as its answer — a grant it writes would take the
   version back.
+- **Fix note (D98):** `skills/mflib/commits.py` holds the amend's subject, which `conduct.py`, `converge.py` and `gate_check.py` read through it, and the `Rescue:` and `Plan-text:` keys, which `conduct.py` and `converge.py` read through it.
 
 ### D60 · A run heals its own halts
 
@@ -1269,6 +1288,7 @@ need and each version a rescue decided for.**
   every claim it changes, and the close and `report` name it · a rescue amend with no `Rescue:` trailer reads as the person's, and goes on.
 - **Rejected:** `[rescue] decide` · an `AGENTS.md` switch ([D56](#d56--the-cap-policy)) · a request the run writes itself ·
   a push notification.
+- **Fix note (D98):** `skills/mflib/commits.py` holds the amend's subject and the `Decided-by` values `rescue` and `supervisor`; `conduct.py` reads `supervisor` through it, and no script reads `rescue`.
 
 ### D61 · A supervisor answers what rescue diagnoses
 
@@ -1304,6 +1324,7 @@ version a run; `[supervise]` picks its model,
   `docs/`, the living specs and `docs/decisions.md` among them, which converge judges by the merge's remerge-diff.
 - **Rejected:** a watcher running all night ([D47](#d47--mf-ship-takes-cut-versions-to-the-default-branch-unattended)) ·
   widening the rescue · a supervisor without the switch · the supervisor committing the merge, which stays integrate's.
+- **Fix note (D98):** `skills/mflib/commits.py` holds the amend's subject and the `Supervisor:` and `Decided-by: supervisor` trailers; `conduct.py` reads each through it.
 
 ### D55 · One pinned MF release per machine
 

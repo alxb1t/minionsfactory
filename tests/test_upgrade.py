@@ -21,7 +21,7 @@ import mflib.claim
 import pytest
 from conftest import skip_unless_refused
 from fake_worker import _commit, _git
-from mflib import debtfile, findings, kept, layout, marks
+from mflib import commits, debtfile, findings, kept, layout, marks
 
 _WORKTREES = (
     "- **Worktrees:** `../` — a version's worktree is `<this path>/<branch>`.\n"
@@ -187,7 +187,7 @@ def test_upgrade_foreign_a_persons_commit_with_no_record_halts(
     conduct: dict[str, Any], root: Path
 ) -> None:
     base = _head(root)
-    _commit(root, {_IGNORE: "/local/\n"}, layout.MOVE_SUBJECT)
+    _commit(root, {_IGNORE: "/local/\n"}, commits.MOVE)
 
     with pytest.raises(conduct["Stop"]) as stopped:
         conduct["_foreign_commit"](root, base, "main")
@@ -383,7 +383,7 @@ def test_upgrade_commit_holds_one_path_and_is_recorded(
     assert not os.path.lexists(root / ".factory")
     assert _git(root, "status", "--porcelain") == ""
     assert _git(root, "rev-list", "--parents", "-n", "1", sha).split() == [sha, parent]
-    assert _git(root, "log", "-1", "--format=%s", sha) == layout.MOVE_SUBJECT
+    assert _git(root, "log", "-1", "--format=%s", sha) == commits.MOVE
     assert _git(root, "diff-tree", "--no-commit-id", "--name-status", "-r", sha) == (
         f"A\t{_IGNORE}"
     )
@@ -639,11 +639,11 @@ def test_upgrade_step_moves_the_folder_alone_past_checks_1_and_2(
     if how == "pulled":
         other = tmp_path / "other"
         _git(tmp_path, "clone", "-q", str(origin), str(other))
-        _commit(other, {_IGNORE: "/local/\n"}, layout.MOVE_SUBJECT)
+        _commit(other, {_IGNORE: "/local/\n"}, commits.MOVE)
         _git(other, "push", "-q", "origin", "main")
         _git(root, "pull", "-q", "--ff-only", "origin", "main")
     else:
-        _commit(root, {_IGNORE: "/local/\n"}, layout.MOVE_SUBJECT)
+        _commit(root, {_IGNORE: "/local/\n"}, commits.MOVE)
     _plant_key(root)
     _git(origin, "update-ref", "-d", "refs/heads/main")
     tip = _head(root)
@@ -661,7 +661,7 @@ def test_upgrade_step_a_pull_by_the_origin_read_moves_the_folder_alone(
     origin = _origin(root)
     other = tmp_path / "other"
     _git(tmp_path, "clone", "-q", str(origin), str(other))
-    _commit(other, {_IGNORE: "/local/\n"}, layout.MOVE_SUBJECT)
+    _commit(other, {_IGNORE: "/local/\n"}, commits.MOVE)
     _git(other, "push", "-q", "origin", "main")
 
     part, notes = _step(conduct, root)
@@ -774,7 +774,7 @@ def test_upgrade_run_detach_makes_its_runs_folder_in_minions_and_runs_no_step(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    _commit(root, {_IGNORE: "/local/\n"}, layout.MOVE_SUBJECT)
+    _commit(root, {_IGNORE: "/local/\n"}, commits.MOVE)
     (root / ".minions" / "runs" / "old.md").unlink()
     (root / ".minions" / "runs").rmdir()
     names = conduct["run"].__globals__
@@ -801,7 +801,7 @@ def test_upgrade_run_detach_makes_its_runs_folder_in_minions_and_runs_no_step(
 def test_upgrade_run_detach_opens_its_log_in_minions_while_the_move_is_wanted(
     conduct: dict[str, Any], root: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _commit(root, {_IGNORE: "/local/\n"}, layout.MOVE_SUBJECT)
+    _commit(root, {_IGNORE: "/local/\n"}, commits.MOVE)
     true = shutil.which("true")
     assert true
     fake_sys = types.SimpleNamespace(executable=true)
@@ -1032,7 +1032,7 @@ def test_upgrade_command_the_dry_run_exits_by_its_verdict(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    _commit(root, {_IGNORE: "/local/\n"}, layout.MOVE_SUBJECT)
+    _commit(root, {_IGNORE: "/local/\n"}, commits.MOVE)
     assert _command(conduct, root, monkeypatch, capsys, "--dry-run") == (
         0,
         ["upgrade: would move .minions to .factory/local"],
@@ -1079,7 +1079,7 @@ def test_upgrade_command_the_dry_run_of_a_pulled_step_moves_the_folder_alone(
     origin = _origin(root)
     other = tmp_path / "other"
     _git(tmp_path, "clone", "-q", str(origin), str(other))
-    _commit(other, {_IGNORE: "/local/\n"}, layout.MOVE_SUBJECT)
+    _commit(other, {_IGNORE: "/local/\n"}, commits.MOVE)
     _git(other, "push", "-q", "origin", "main")
     _git(root, "fetch", "-q", "origin")
 
@@ -1234,7 +1234,7 @@ def test_upgrade_moves_a_report_that_cannot_be_taken_out_skips(
 def test_upgrade_moves_alone_a_failed_rename_skips_and_runs_no_git(
     conduct: dict[str, Any], root: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _commit(root, {_IGNORE: "/local/\n"}, layout.MOVE_SUBJECT)
+    _commit(root, {_IGNORE: "/local/\n"}, commits.MOVE)
     _no_rename(conduct, monkeypatch)
     names = conduct["run"].__globals__
     real = names["_run"]
@@ -1684,7 +1684,7 @@ def test_upgrade_set_an_ignore_file_without_the_local_line_gains_it(
 def test_upgrade_a_failed_move_where_the_ignore_file_stands_is_a_put_back_of_2(
     conduct: dict[str, Any], root: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _commit(root, {_IGNORE: "/local/\n"}, layout.MOVE_SUBJECT)
+    _commit(root, {_IGNORE: "/local/\n"}, commits.MOVE)
     _no_rename(conduct, monkeypatch)
 
     with pytest.raises(conduct["PutBack"]) as stop:

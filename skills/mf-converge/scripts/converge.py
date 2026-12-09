@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any, NamedTuple, NoReturn, Protocol, TextIO
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import mflib.commits
 import mflib.debtfile
 import mflib.findings
 import mflib.judged
@@ -98,7 +99,7 @@ COMMAND = re.compile(r"`([^`]+)`")
 REPEAT = re.compile(r"repeat of `?([\w·]+)")
 NOTE = re.compile(r"^Fix note \(\d{4}-\d\d-\d\d, ([^)]+)\):")
 DECISION = re.compile(r"^### (D\d+)\b")
-PLAN_TEXT = "Plan-text"
+PLAN_TEXT = mflib.commits.PLAN_TEXT
 
 
 class Halt(Exception):
@@ -1182,7 +1183,7 @@ def plan_text(context: Context, before: str, after: str) -> None:
                 raise Halt(f"plan edit refused — {sha[:7]} edits {path}")
         if not worded:
             continue
-        said = f"--format=%(trailers:key={PLAN_TEXT},valueonly)"
+        said = mflib.commits.trailers(PLAN_TEXT, valueonly=True)
         ids = set(re.findall(r"[\w·]+", git(context.tree, "log", "-1", said, sha)))
         if not ids:
             raise Halt(
@@ -1568,9 +1569,10 @@ def _commit(
                     [i for i in took if i in name.values()],
                 ),
             )
-            message = f"chore({context.change}): file the debt cards"
+            message = mflib.commits.debt(context.change)
+            change = mflib.commits.trailer(mflib.commits.CHANGE, context.change)
             commit = ("commit", "--only", "-q", "-m", message, "-m")
-            _debt_git(context, *commit, f"Change: {context.change}", "--", *staged)
+            _debt_git(context, *commit, change, "--", *staged)
             _mark(context, mflib.marks.record_sha(head(context)))
     if gone:
         _mark(context, mflib.marks.record_cleared("converge", gone))
@@ -1914,7 +1916,7 @@ def amended(context: Context, sha: str, parents: list[str]) -> bool:
     subject = git(context.tree, "log", "-1", "--format=%s", sha).strip()
     paths = git(context.tree, "diff-tree", "--no-commit-id", "--name-only", "-r", sha)
     folder = f"openspec/changes/{context.change}/"
-    return subject == f"docs({context.change}): amend the change directory" and all(
+    return subject == mflib.commits.amend(context.change) and all(
         path.startswith(folder) for path in paths.split()
     )
 

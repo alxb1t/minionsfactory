@@ -4,12 +4,7 @@ The home runs no git: each site passes `git`, its own runner, and this reads the
 Why: 0176-cloud-tag design D2.
 """
 
-import re
-
-from . import judged
-
-_TAG = re.compile(r"v\d+\.\d+\.\d+")
-_SUBJECT = "chore(release): "
+from . import commits, judged
 
 
 def _read(git: judged.Git, args: list[str]) -> str:
@@ -35,10 +30,10 @@ def held(git: judged.Git, base: str) -> dict[str, str]:
     if not seconds:
         return {}
     released = _read(git, ["log", "--no-walk=unsorted", "--format=%H %T %s", *seconds])
-    commits: dict[str, str] = {}
+    found: dict[str, str] = {}
     for line in released.splitlines():
         commit, tree, subject = line.split(" ", 2)
-        tag = subject.removeprefix(_SUBJECT)
-        if tag != subject and _TAG.fullmatch(tag) and seconds[commit] == tree:
-            commits.setdefault(tag, commit)
-    return commits
+        said = commits.RELEASE.fullmatch(subject)
+        if said and seconds[commit] == tree:
+            found.setdefault(said[1], commit)
+    return found
