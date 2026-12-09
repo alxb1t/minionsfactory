@@ -7,7 +7,7 @@ Pin today's bytes, build them, write them through one command, point the prose a
 - [x] 1 — Pins · moderate
 - [x] 2 — Builders · moderate
 - [x] 3 — The command · hard
-- [ ] 4 — The prose · moderate
+- [x] 4 — The prose · moderate
 - [ ] 5 — The record · moderate
 
 ## 1 — Pins
@@ -51,21 +51,21 @@ Pin today's bytes, build them, write them through one command, point the prose a
 
 ## 4 — The prose
 
-- [ ] 4.1 In `skills/mf-build/SKILL.md` replace the write of `build.closing` (Step 3) and the halt block and its lead-in (Stop-conditions) with `conduct.py mark <change-id> build.closing` and `conduct.py mark <change-id> build.halt` and their options, each as `--name=<value>`, resolved as Step 3's `close` is.
+- [x] 4.1 In `skills/mf-build/SKILL.md` replace the write of `build.closing` (Step 3) and the halt block and its lead-in (Stop-conditions) with `conduct.py mark <change-id> build.closing` and `conduct.py mark <change-id> build.halt` and their options, each as `--name=<value>`, resolved as Step 3's `close` is.
   Verify: `git grep -q -F 'conduct.py mark <change-id> build.halt' -- skills/mf-build/SKILL.md` exits `0`.
-- [ ] 4.2 In `skills/mf-cut-change/SKILL.md` write the unattended halt through `conduct.py mark <change-id> cut.halt`, in the form `--doubt=<the doubt> --at=<path:line>` or `--failed=<the check>`.
+- [x] 4.2 In `skills/mf-cut-change/SKILL.md` write the unattended halt through `conduct.py mark <change-id> cut.halt`, in the form `--doubt=<the doubt> --at=<path:line>` or `--failed=<the check>`.
   Verify: `git grep -q -F 'conduct.py mark <change-id> cut.halt' -- skills/mf-cut-change/SKILL.md` exits `0`.
-- [ ] 4.3 In `skills/mf-integrate/SKILL.md` write the red gate's mark through `conduct.py mark <change-id> integrate.red --tree=<worktree>`: this station runs in the primary, and the head is the worktree's.
+- [x] 4.3 In `skills/mf-integrate/SKILL.md` write the red gate's mark through `conduct.py mark <change-id> integrate.red --tree=<worktree>`: this station runs in the primary, and the head is the worktree's.
   Verify: `git grep -q -F 'integrate.red --tree=<worktree>' -- skills/mf-integrate/SKILL.md` exits `0`.
-- [ ] 4.4 In `skills/mf-release/SKILL.md` write the flag through `conduct.py mark <change-id> release.flag --prose=<the prose>` and the hold through `conduct.py mark <change-id> release.held --reason=<the reason>`.
+- [x] 4.4 In `skills/mf-release/SKILL.md` write the flag through `conduct.py mark <change-id> release.flag --prose=<the prose>` and the hold through `conduct.py mark <change-id> release.held --reason=<the reason>`.
   Verify: `git grep -q -F 'conduct.py mark <change-id> release.held' -- skills/mf-release/SKILL.md` exits `0`.
-- [ ] 4.5 In `skills/mf-rescue/SKILL.md` write the diagnosis through `conduct.py mark <change-id> rescue.md`, its fields as `--name=<value>` options.
+- [x] 4.5 In `skills/mf-rescue/SKILL.md` write the diagnosis through `conduct.py mark <change-id> rescue.md`, its fields as `--name=<value>` options.
   Verify: `git grep -q -F 'conduct.py mark <change-id> rescue.md' -- skills/mf-rescue/SKILL.md` exits `0`.
-- [ ] 4.6 In `skills/mf-supervise/SKILL.md` write the settle through `conduct.py mark <change-id> integrate.settled`, one `--keeps=<line>` a note heading.
+- [x] 4.6 In `skills/mf-supervise/SKILL.md` write the settle through `conduct.py mark <change-id> integrate.settled`, one `--keeps=<line>` a note heading.
   Verify: `git grep -q -F 'conduct.py mark <change-id> integrate.settled' -- skills/mf-supervise/SKILL.md` exits `0`.
-- [ ] 4.7 In `tests/fake_worker.py` build the text of `build.halt` at both its writes, `cut.halt`, `rescue.md` and `integrate.settled` through `mflib.marks`: the fake runs as a subprocess, so put `skills/` on `sys.path` with `sys.path.insert` at the top and import `mflib.marks` below it. The string `waits on` leaves the file.
+- [x] 4.7 In `tests/fake_worker.py` build the text of `build.halt` at both its writes, `cut.halt`, `rescue.md` and `integrate.settled` through `mflib.marks`: the fake runs as a subprocess, so put `skills/` on `sys.path` with `sys.path.insert` at the top and import `mflib.marks` below it. The string `waits on` leaves the file.
   Verify: `git grep -c -F 'waits on' -- tests/fake_worker.py` prints nothing.
-- [ ] 4.8 In `tests/test_contracts.py` add `MARKED`, the rows of a skill file and the marks it commands per [D8](design.md#d8), and `check_marked(root, rows)`, which names a file that lacks `conduct.py mark <change-id> <name>` or holds the whole word `write`, in any case, then whitespace, then the mark's path in backticks; add `test_each_skill_file_calls_the_command_for_its_marks`, a planted failing prose and a planted passing one.
+- [x] 4.8 In `tests/test_contracts.py` add `MARKED`, the rows of a skill file and the marks it commands per [D8](design.md#d8), and `check_marked(root, rows)`, which names a file that lacks `conduct.py mark <change-id> <name>` or holds the whole word `write`, in any case, then whitespace, then the mark's path in backticks; add `test_each_skill_file_calls_the_command_for_its_marks`, a planted failing prose and a planted passing one.
   Verify: `uv run pytest tests/test_contracts.py -k "calls_the_command" -q` exits `0`.
 
 ## 5 — The record

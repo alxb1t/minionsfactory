@@ -194,8 +194,10 @@ An `integrate.red` names the commit its `head:` line resolves to, by `git -C <wo
    `<path>: test fixed — …` line before the trailers, its parents kept; past it, after the person's fix, commit the
    test fix on its own, its message the `<path>: test fixed — …` line and the trailer block — and gate again. Any
    other red → **halt**
-   with the merge committed: write `.minions/changes/<change-id>/integrate.red` holding `gate red`, the date and
-   `head: <the full sha the gate judged>`, from `git -C <worktree> rev-parse HEAD`; never weaken the gate to pass.
+   with the merge committed: run
+   `uv run --script ../mf-ship/scripts/conduct.py mark <change-id> integrate.red --tree=<worktree>`, `../mf-ship/`
+   resolved from this skill's package. It writes `integrate.red` holding `gate red`, the date and the `head:` of the
+   worktree's `HEAD`: this station runs in the primary, so the head is the worktree's. Never weaken the gate to pass.
 5. Green → delete `.minions/changes/<change-id>/integrate.md`, `integrate.red`, `integrate.resolved` and
    `integrate.settled` when they exist: the merge settled it.
 

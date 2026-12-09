@@ -127,15 +127,15 @@ A fix that needs any path but `openspec/changes/<change-id>/tasks.md` and `desig
 
 ## Step 3b — The diagnosis
 
-Write `.minions/changes/<change-id>/rescue.md`, replacing any earlier one, and commit nothing:
+Run the command below, `../mf-ship/` resolved from this skill's package. It writes `rescue.md`, replacing any earlier
+one, and you commit nothing:
 
 ```
-# <change-id> — rescue diagnosis
-
-halt: <the run log's halt line>
-sub-task: <N.M, or none>
-cause: <what rules the plan out, with path:line>
-proposal: <what the person decides or runs: the amend, the decision to reopen, the command>
+uv run --script ../mf-ship/scripts/conduct.py mark <change-id> rescue.md \
+  --halt=<the run log's halt line> \
+  --sub-task=<N.M, or none> \
+  --cause=<what rules the plan out, with path:line> \
+  --proposal=<what the person decides or runs: the amend, the decision to reopen, the command>
 ```
 
 The `proposal:` names the command the run takes back: `conduct.py rejoin <change-id>` while a run is live, else

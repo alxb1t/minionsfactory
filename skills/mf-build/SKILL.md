@@ -246,8 +246,9 @@ Then take the next unticked phase, from Step 2 again, until every box is ticked;
 
 ## Step 3 — Close with the simplify pass
 
-After the last phase, and only then, write `.minions/changes/<change-id>/build.closing`, the run directory's, one line:
-`head: <the full sha of HEAD>`. It marks what Step 3 leaves dirty as the build's own. Then:
+After the last phase, and only then, run `uv run --script ../mf-ship/scripts/conduct.py mark <change-id> build.closing`,
+`../mf-ship/` resolved as for `close` below. It writes `build.closing`, the run directory's, holding the `head:` of
+`HEAD`, and marks what Step 3 leaves dirty as the build's own. Then:
 
 1. Run [`mf-simplify`](../mf-simplify/SKILL.md), resolved from this installed skill package, not the target's cwd;
    missing → **halt**, naming it. For this change it edits the range's lines, runs `make check` after each angle, and
@@ -302,16 +303,18 @@ Then **stop** and hand back.
 Halt by **stopping cleanly, without committing and without ticking the box**, and report the specific question.
 An unticked box on a clean tree is a legible place to resume; a half-finished phase committed as whole is not.
 
-**Every halt writes `.minions/changes/<change-id>/build.halt`**, the run directory's, before the close-out — a stop-condition
-below, a failing `**HALT CHECK**`, a gate check's exit, any halt this skill names. `mf-ship` reads it into the halt
-line, and `mf-rescue` starts from it:
+**Every halt runs the command below** before the close-out — a stop-condition below, a failing `**HALT CHECK**`, a
+gate check's exit, any halt this skill names. It writes `build.halt`, the run directory's, with the `head:` of `HEAD`
+filled in. `mf-ship` reads it into the halt line, and `mf-rescue` starts from it:
 
 ```
-sub-task: <N.M, the sub-task you were on>
-stop: <the stop-condition by its number, or the halt by its name: HALT CHECK, gate check>
-evidence: <one line: the command and what it printed, or the two readings>
-head: <the full sha of HEAD>
+uv run --script ../mf-ship/scripts/conduct.py mark <change-id> build.halt \
+  --sub-task=<N.M, the sub-task you were on> \
+  --stop=<the stop-condition by its number, or the halt by its name: HALT CHECK, gate check> \
+  --evidence=<one line: the command and what it printed, or the two readings>
 ```
+
+`../mf-ship/` is resolved as for `close` in Step 3.
 
 **An old layout writes no `build.halt`.** Step 1 checks for one before anything
 else, and halts naming it and `/mf-ship`, whose run moves it.
