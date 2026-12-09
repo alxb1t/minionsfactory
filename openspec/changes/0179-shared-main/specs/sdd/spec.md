@@ -2,11 +2,15 @@
 
 ### Requirement: A cut reserves its number on origin
 
-`conduct.py cut` SHALL, while the repository has an `origin` whose URLs a run kept, read origin's `refs/heads/mf/changes/*` with the numbers it already reads, and SHALL reserve the number it takes by pushing `refs/heads/mf/changes/<NNNN>`, at the commit `refs/remotes/origin/<default>` names, with `--force-with-lease=refs/heads/mf/changes/<NNNN>:`, under the queue lock, so that origin refuses a branch that stands. A reservation refused while origin lists that branch SHALL take the next number, at most eight times. An `origin` that a run kept and that cannot be read, a push refused while origin lists no such branch, and a `refs/remotes/origin/<default>` that is missing SHALL stop `cut` with exit 2, reserve nothing and write no reservation or queue entry. A repository with no `origin`, or one no run kept, SHALL reserve nothing on origin. The run SHALL delete `mf/changes/<NNNN>`, when it stands, once any push of the run lands the change's release merge on origin, and a delete that fails SHALL be logged and halt nothing. `.github/workflows/ci.yml` SHALL start no run on a push to a branch under `mf/changes/`.
+`conduct.py cut` SHALL, while the repository has an `origin` whose URLs a run kept, read origin's `refs/heads/mf/changes/*` with the numbers it already reads, and SHALL reserve the number it takes by pushing `refs/heads/mf/changes/<NNNN>`, at the commit `refs/remotes/origin/<default>` names, with `--force-with-lease=refs/heads/mf/changes/<NNNN>:`, under the queue lock, and SHALL hold the number only when that push creates the branch: origin refuses a branch that stands at another commit, and a branch that already stands at that commit, which the push reads as up to date, SHALL count as refused. A reservation refused while origin lists that branch SHALL take the next number, at most eight times. An `origin` that a run kept and that cannot be read, a push refused while origin lists no such branch, and a `refs/remotes/origin/<default>` that is missing SHALL stop `cut` with exit 2, reserve nothing and write no reservation or queue entry. A repository with no `origin`, or one no run kept, SHALL reserve nothing on origin. The run SHALL delete `mf/changes/<NNNN>`, when it stands, once any push of the run lands the change's release merge on origin, and a delete that fails SHALL be logged and halt nothing. `.github/workflows/ci.yml` SHALL start no run on a push to a branch under `mf/changes/`.
 
 #### Scenario: Two lines cut at once
 - **WHEN** two clones of one origin each queue a cut and both read the same highest number
-- **THEN** one reservation push is accepted, the other is refused, and the refused cut takes the next number
+- **THEN** one reservation push creates the branch, the other is refused or finds the branch already at its commit, and that cut takes the next number
+
+#### Scenario: Another line's reservation stands at the same commit
+- **WHEN** origin lists `mf/changes/<NNNN>` at the commit this clone's `refs/remotes/origin/<default>` names, and its cut reaches `<NNNN>`
+- **THEN** the push changes nothing on origin, the reservation counts as refused, and the cut takes the next number
 
 #### Scenario: Origin cannot be read
 - **WHEN** `origin` is kept and its read fails during a cut
