@@ -285,6 +285,8 @@ plan and judges what no script can check. The conductor runs the checker, whose 
   cut's LLM writing the models file, which a worker can edit · the cut reading archived changes as examples.
 - **Amends:** D7, D40 and D41, each edited where it lives.
 
+Fix note (2026-12-09, 0177-checks): the self-check's mechanical rows are the rows of `ROWS` in `cut_check.py` and the preconditions are `CHECKS` in `cut_pre.py`, each one table, per [D98](#d98--a-checkers-checks-are-one-table-in-its-script).
+
 ### D80 · The plan reviews run on Sonnet
 
 **The cut's plan reviews run on Sonnet 5.5 · high, the first always and a second only after a fix that changes a decision
@@ -650,6 +652,8 @@ Where a change cannot clean every site, the rule carries a named list of the res
   lines is no finding, and raises no card on its own.
 - **Rejected:** folding the passes into the gate — it cannot judge a retired proof · an LLM step to gather the facts.
 - **Extends:** D66, D77 and D78.
+
+Fix note (2026-12-09, 0177-checks): the sections of `evidence.md` are the entries of `SECTIONS` in `evidence.py`, which `converge.py` builds the file from, per [D98](#d98--a-checkers-checks-are-one-table-in-its-script).
 
 ## The target repo
 
@@ -1033,6 +1037,20 @@ through git's environment config, never an argument or a file.**
 - **Amends:** [D86](#d86--one-line-of-mf-a-repository-at-a-time), whose *Why* pointed at a cloud machine's tags that never
   reach `origin`.
 
+### D98 · A checker's checks are one table in its script
+
+**A checker holds its checks as one ordered table in its own script — `ROWS` of `cut_check.py`, `CHECKS` of `cut_pre.py`,
+`SECTIONS` of `evidence.py` — and derives its run, its order and its counts from the table. The prose that lists the ids
+or the names, the cut skill and the living spec, keeps them, and a test holds each list equal to the table.**
+
+- **Why:** a new cut row was edited in the script, the skill, the spec and the tests, and nothing held them equal, so a row
+  could go missing from one unseen.
+- **Accepts:** the ids stay in prose the cut agent reads, held by a test, not generated · the spec names a row once in a
+  requirement of its own, which the test reads by its title.
+- **Rejected:** the skill naming the table in place of the ids · generating the prose · one table for every checker:
+  `plan_check.py` is one function a check, and the code kinds of `gate_integrity.py` are of another shape.
+- **Amends:** D77, D79 and D89, each edited where it lives.
+
 ### D86 · One line of MF a repository at a time
 
 **A repository runs one line of MF at a time, across machines: while one machine's run ships its versions, no other
@@ -1085,6 +1103,8 @@ person's phase is refused at the cut.**
   environment, and leaves out a command the plain-command row refuses (`cd`, a loop, an assignment), which that row halts · `K7` reads a rename's new name as removed.
 - **Rejected:** an amend by a second cutter · a third try · a reset of a rejoin's branch · a gate at the cut.
 - **Amends:** D7, D60 and D77, each edited where it lives.
+
+Fix note (2026-12-09, 0177-checks): the rows `cut_check.py` runs are the one ordered list `ROWS` of that script, a test holds the cut skill's and the spec's id lists to it, per [D98](#d98--a-checkers-checks-are-one-table-in-its-script).
 
 ### D90 · The run log carries a build's phase, the load, a halt's cause and each gate
 

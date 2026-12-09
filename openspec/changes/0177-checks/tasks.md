@@ -7,7 +7,7 @@ Pin today's tables and the cases of a mutation run, move each checker to one tab
 - [x] 1 — Pin the tables and the cases of the mutation run · moderate
 - [x] 2 — Move each checker to one table · hard
 - [x] 3 — Hold the prose and the spec to the tables · moderate
-- [ ] 4 — Record the rule · moderate
+- [x] 4 — Record the rule · moderate
 
 ## 1 — Pin the tables and the cases of the mutation run
 
@@ -67,13 +67,13 @@ Pin today's tables and the cases of a mutation run, move each checker to one tab
 
 ## 4 — Record the rule
 
-- [ ] 4.1 **HALT CHECK** `docs/decisions.md` holds no D98 before this phase adds it: no other version has taken the number.
+- [x] 4.1 **HALT CHECK** `docs/decisions.md` holds no D98 before this phase adds it: no other version has taken the number.
   Verify: `grep -c -F '### D98 ' docs/decisions.md` prints `0` and exits `1`.
-- [ ] 4.2 Add `### D98 · A checker's checks are one table in its script` to `docs/decisions.md` after D97, with the text of [D7](design.md#d7).
+- [x] 4.2 Add `### D98 · A checker's checks are one table in its script` to `docs/decisions.md` after D97, with the text of [D7](design.md#d7).
   Verify: `grep -c -F '### D98 · A checker' docs/decisions.md` prints `1`.
-- [ ] 4.3 Add a closing line `Fix note (<YYYY-MM-DD>, 0177-checks): <line>` to each of D77, D79 and D89 in `docs/decisions.md`, saying which table now holds the checks that decision names ([D7](design.md#d7)).
+- [x] 4.3 Add a closing line `Fix note (<YYYY-MM-DD>, 0177-checks): <line>` to each of D77, D79 and D89 in `docs/decisions.md`, saying which table now holds the checks that decision names ([D7](design.md#d7)).
   Verify: `grep -c -F ', 0177-checks): ' docs/decisions.md` prints `3`.
-- [ ] 4.4 Add *A cut check* to `docs/recipes.md`: a table of the files a new cut row or precondition edits, with its row and rules, in the form of the recipes there ([D7](design.md#d7)).
+- [x] 4.4 Add *A cut check* to `docs/recipes.md`: a table of the files a new cut row or precondition edits, with its row and rules, in the form of the recipes there ([D7](design.md#d7)).
   Verify: `git grep -n -e 'cut check' -- docs/recipes.md` exits `0`.
-- [ ] 4.5 Add *An evidence section* to `docs/recipes.md` in the same form, and name both recipes in its opening line ([D7](design.md#d7)).
+- [x] 4.5 Add *An evidence section* to `docs/recipes.md` in the same form, and name both recipes in its opening line ([D7](design.md#d7)).
   Verify: `git grep -n -e 'evidence section' -- docs/recipes.md` exits `0`.

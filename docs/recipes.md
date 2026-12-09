@@ -1,6 +1,6 @@
 # MinionsFactory — the recipes
 
-What an extension edits today: a station, a state file, a new fact on the board, an OS, an executor, a converge role. Each section names the files, the row it
+What an extension edits today: a station, a state file, a new fact on the board, an OS, an executor, a converge role, a cut check, an evidence section. Each section names the files, the row it
 adds to [the module map](modules.md) and the structure rule of `tests/test_structure.py` that holds it, per
 [D83](decisions.md#d83--the-code-is-layered-with-named-seams-held-by-the-gate).
 
@@ -138,3 +138,40 @@ A checker beside `conformance` and `adversarial`, whose cards a worker writes un
 - **Rules:** `check_lists` fails a literal list of the roles outside `skills/mflib/line.py`: each reader binds
   `ROLES` and names a card's role through `ROLE_OF`, per
   [D96](decisions.md#d96--the-lines-own-words-live-once-in-skillsmflibline-py).
+
+## A cut check
+
+A row of the self-check, or a precondition of the cut, per
+[D98](decisions.md#d98--a-checkers-checks-are-one-table-in-its-script).
+
+| file | edit |
+|---|---|
+| `skills/mf-cut-change/scripts/cut_check.py` | a row: its function, and a `Row(id, kind, call)` in `ROWS`, at its place in the order; a judged row is a `Row` of kind `judged` whose `call` gives the text and its candidate lines |
+| `skills/mf-cut-change/scripts/cut_pre.py` | a precondition: its function, and a `(name, call, unattended_too)` entry in `CHECKS`, before `after`, which stays last |
+| `skills/mf-cut-change/SKILL.md` | the row's id in its span of Step 8, or the check's name after `for each check:` in the first step |
+| `openspec/specs/sdd/spec.md` | the row's id in the id list of `A cut's mechanical steps are scripts`, or a requirement titled `Row V<n>` for a `V` row |
+| `tests/test_cut_check.py` | the literals `_ROWS` and `_JUDGED_TEXTS`, and the rows met and to judge of `test_the_ready_line_counts_rows_and_judged_ids` |
+| `tests/test_cut_pre.py` | the literal list of `test_the_checks_are_these_names_and_flags` |
+
+- **Row:** none, unless the extension adds a script; then a row as for a station.
+- **Rules:** the run, the failure order and the summary counts read the table, so no code edit follows the entry.
+  `test_the_skills_row_lists_hold_the_tables_ids`, `test_the_specs_row_lists_hold_the_tables_ids` and
+  `test_the_skills_check_names_hold_the_checks_table` fail on an id or a name the table and the prose do not share.
+
+## An evidence section
+
+A section of `evidence.md`, which converge writes at every freeze, per
+[D98](decisions.md#d98--a-checkers-checks-are-one-table-in-its-script).
+
+| file | edit |
+|---|---|
+| `skills/mf-converge/scripts/evidence.py` | the producer, an entry of `SECTIONS` over one `Facts`; a new fact it reads is a field of `Facts` |
+| `skills/mf-converge/scripts/converge.py` | `_evidence`, which fills a new field of `Facts` from what the freeze holds |
+| `skills/mf-converge/references/` | the section's name, in the file that tells a checker what the evidence holds |
+| `openspec/specs/sdd/spec.md` | the bold name, in order, and the count word of `Converge writes the evidence of each freeze` |
+| `tests/test_evidence.py` | a case of the section's lines, through `sections` or `_evidence` |
+
+- **Row:** none, unless the extension adds a script; then a row as for a station.
+- **Rules:** `render` prints each name of `SECTIONS` as a heading, so no code edit follows the entry.
+  `test_the_references_and_the_spec_name_the_evidence_sections` fails on a name a reference lacks and on a spec that
+  names other sections, or another count, than the table.
