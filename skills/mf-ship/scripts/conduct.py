@@ -835,7 +835,9 @@ def _cut_checked(primary: Path, change: str, tree: Path, bump: str) -> str | Non
     if code == 0:
         return _declared_checks(primary, tree) or _left(tree)
     # A crash exits 1 as a failed plan does: only a halt line is a plan's.
-    if code != 1 or not any(line.startswith(CUT_HALT) for line in output.splitlines()):
+    if code != 1 or not any(
+        mflib.halts.leads(CUT_HALT, line) for line in output.splitlines()
+    ):
         raise Stop(1, f"the cut check cannot run — {_last(output)}")
     return output
 
