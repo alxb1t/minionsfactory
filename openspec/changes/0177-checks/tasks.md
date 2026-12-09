@@ -6,7 +6,7 @@ Pin today's tables and the cases of a mutation run, move each checker to one tab
 
 - [x] 1 — Pin the tables and the cases of the mutation run · moderate
 - [x] 2 — Move each checker to one table · hard
-- [ ] 3 — Hold the prose and the spec to the tables · moderate
+- [x] 3 — Hold the prose and the spec to the tables · moderate
 - [ ] 4 — Record the rule · moderate
 
 ## 1 — Pin the tables and the cases of the mutation run
@@ -56,13 +56,13 @@ Pin today's tables and the cases of a mutation run, move each checker to one tab
 
 ## 3 — Hold the prose and the spec to the tables
 
-- [ ] 3.1 Add `test_the_skills_row_lists_hold_the_tables_ids` and `test_the_row_list_scan_reports_a_differing_id_and_a_gap` to `tests/test_cut_check.py`: the ids of the mechanical, judged and `V`-row spans of Step 8 of `skills/mf-cut-change/SKILL.md`, read between the anchors of [D6](design.md#d6), equal the table's ids by kind, and a planted text with an id too many and one too few names both ([D6](design.md#d6)).
+- [x] 3.1 Add `test_the_skills_row_lists_hold_the_tables_ids` and `test_the_row_list_scan_reports_a_differing_id_and_a_gap` to `tests/test_cut_check.py`: the ids of the mechanical, judged and `V`-row spans of Step 8 of `skills/mf-cut-change/SKILL.md`, read between the anchors of [D6](design.md#d6), equal the table's ids by kind, and a planted text with an id too many and one too few names both ([D6](design.md#d6)).
   Verify: `uv run pytest tests/test_cut_check.py -k "test_the_skills_row_lists_hold_the_tables_ids or test_the_row_list_scan_reports_a_differing_id_and_a_gap" -q` exits `0`.
-- [ ] 3.2 Add `test_the_specs_row_lists_hold_the_tables_ids` and `test_the_spec_scan_reports_a_differing_id_and_a_gap` to `tests/test_cut_check.py`: the ids `openspec/specs/sdd/spec.md` names in its mechanical-steps requirement before `to judgment` and in the titles `Row V<n>` (each title's `V` id alone), and those between `to judgment` and `and a summary line`, equal the table's ids by kind ([D6](design.md#d6)).
+- [x] 3.2 Add `test_the_specs_row_lists_hold_the_tables_ids` and `test_the_spec_scan_reports_a_differing_id_and_a_gap` to `tests/test_cut_check.py`: the ids `openspec/specs/sdd/spec.md` names in its mechanical-steps requirement before `to judgment` and in the titles `Row V<n>` (each title's `V` id alone), and those between `to judgment` and `and a summary line`, equal the table's ids by kind ([D6](design.md#d6)).
   Verify: `uv run pytest tests/test_cut_check.py -k "test_the_specs_row_lists_hold_the_tables_ids or test_the_spec_scan_reports_a_differing_id_and_a_gap" -q` exits `0`.
-- [ ] 3.3 Add `test_the_skills_check_names_hold_the_checks_table` and `test_the_check_name_scan_reports_a_differing_name_and_a_gap` to `tests/test_cut_pre.py`: the names that the first step of `skills/mf-cut-change/SKILL.md` gives after `for each check:` equal the names of `cut_pre.CHECKS`, in order ([D6](design.md#d6)).
+- [x] 3.3 Add `test_the_skills_check_names_hold_the_checks_table` and `test_the_check_name_scan_reports_a_differing_name_and_a_gap` to `tests/test_cut_pre.py`: the names that the first step of `skills/mf-cut-change/SKILL.md` gives after `for each check:` equal the names of `cut_pre.CHECKS`, in order ([D6](design.md#d6)).
   Verify: `uv run pytest tests/test_cut_pre.py -k "test_the_skills_check_names_hold_the_checks_table or test_the_check_name_scan_reports_a_differing_name_and_a_gap" -q` exits `0`.
-- [ ] 3.4 Add `test_the_references_and_the_spec_name_the_evidence_sections` and `test_the_section_scan_reports_a_missing_name_and_a_wrong_count` to `tests/test_evidence.py`: each name of `evidence.SECTIONS` stands in a file of `skills/mf-converge/references/`, case and line breaks folded, and the bold names and the count word that `openspec/specs/sdd/spec.md` gives before the first scenario of its evidence requirement equal the table ([D6](design.md#d6)).
+- [x] 3.4 Add `test_the_references_and_the_spec_name_the_evidence_sections` and `test_the_section_scan_reports_a_missing_name_and_a_wrong_count` to `tests/test_evidence.py`: each name of `evidence.SECTIONS` stands in a file of `skills/mf-converge/references/`, case and line breaks folded, and the bold names and the count word that `openspec/specs/sdd/spec.md` gives before the first scenario of its evidence requirement equal the table ([D6](design.md#d6)).
   Verify: `uv run pytest tests/test_evidence.py -k "test_the_references_and_the_spec_name_the_evidence_sections or test_the_section_scan_reports_a_missing_name_and_a_wrong_count" -q` exits `0`.
 
 ## 4 — Record the rule

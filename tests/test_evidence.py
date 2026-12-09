@@ -5,6 +5,7 @@ Why: 0110-gate-hardening design D6.
 """
 
 import importlib.util
+import re
 from pathlib import Path
 from types import ModuleType
 
@@ -426,3 +427,57 @@ def test_a_stale_claim_mention_inside_the_patch_is_left_out(
 
     text = (host.folder() / "evidence.md").read_text()
     assert "## Stale-claim candidates\nold_name · src/a.py:7: old_name()\n\n" in text
+
+
+_REFERENCES = _REPO / "skills" / "mf-converge" / "references"
+_LIVING_SPEC = _REPO / "openspec" / "specs" / "sdd" / "spec.md"
+_COUNT_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight"]
+
+
+def _unnamed(references: list[str]) -> list[str]:
+    folded = [" ".join(text.split()).lower() for text in references]
+    return [
+        f"the references do not name {name}"
+        for name in evidence.SECTIONS
+        if not any(name.lower() in text for text in folded)
+    ]
+
+
+def _spec_problems(spec: str) -> list[str]:
+    title = "### Requirement: Converge writes the evidence of each freeze"
+    start = spec.index(title)
+    head = " ".join(spec[start : spec.index("#### Scenario", start)].split())
+    names = re.findall(r"\*\*(.+?)\*\*", head)
+    said = re.findall(r"SHALL hold (\w+)", head)[:1]
+    held = _COUNT_WORDS[len(evidence.SECTIONS)]
+    problems = []
+    if names != list(evidence.SECTIONS):
+        problems.append(
+            f"the spec names {names}, the table holds {list(evidence.SECTIONS)}"
+        )
+    if said != [held]:
+        problems.append(f"the spec counts {said}, the table holds {held}")
+    return problems
+
+
+def test_the_references_and_the_spec_name_the_evidence_sections() -> None:
+    texts = [path.read_text(encoding="utf-8") for path in _REFERENCES.glob("*.md")]
+    assert _unnamed(texts) == []
+    assert _spec_problems(_LIVING_SPEC.read_text(encoding="utf-8")) == []
+
+
+def test_the_section_scan_reports_a_missing_name_and_a_wrong_count() -> None:
+    assert _unnamed(["*Gate integrity*, plan\ncheck", "stale-claim candidates"]) == [
+        "the references do not name Test cost"
+    ]
+    spec = _LIVING_SPEC.read_text(encoding="utf-8")
+    assert "**Test cost**" in spec
+    assert "SHALL hold four sections" in spec
+    planted = spec.replace("**Test cost**", "Test cost", 1)
+    assert _spec_problems(planted) == [
+        "the spec names ['Gate integrity', 'Plan check', 'Stale-claim candidates'], "
+        "the table holds ['Gate integrity', 'Plan check', 'Stale-claim candidates', "
+        "'Test cost']"
+    ]
+    planted = spec.replace("SHALL hold four sections", "SHALL hold five sections", 1)
+    assert _spec_problems(planted) == ["the spec counts ['five'], the table holds four"]

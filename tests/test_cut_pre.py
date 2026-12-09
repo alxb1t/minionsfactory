@@ -5,6 +5,7 @@ Why: 0106-cut-scripts design D5.
 
 import importlib.util
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -553,6 +554,65 @@ def test_a_change_id_with_trailing_text_is_refused_by_cut_pre(
     assert capsys.readouterr().out == (
         f"cut_pre: cannot check — `{_ID}!` is not <digits>-<slug>\n"
     )
+
+
+_SKILL = _REPO / "skills" / "mf-cut-change" / "SKILL.md"
+
+
+def _name_problems(text: str) -> list[str]:
+    folded = " ".join(text.split())
+    begin = folded.index("for each check:") + len("for each check:")
+    listed = re.findall(r"`([^`]+)`", folded[begin : folded.index(".", begin)])
+    wanted = [name for name, _, _ in cut_pre.CHECKS]
+    problems = [
+        *[
+            f"the skill names {n}, which the table lacks"
+            for n in listed
+            if n not in wanted
+        ],
+        *[
+            f"the skill lacks {n}, which the table holds"
+            for n in wanted
+            if n not in listed
+        ],
+    ]
+    if not problems and listed != wanted:
+        problems.append(f"the skill lists {listed}, the table holds {wanted}")
+    return problems
+
+
+def test_the_skills_check_names_hold_the_checks_table() -> None:
+    assert _name_problems(_SKILL.read_text(encoding="utf-8")) == []
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "problems"),
+    [
+        (
+            "`id` and `after`",
+            "`bogus` and `after`",
+            [
+                "the skill names bogus, which the table lacks",
+                "the skill lacks id, which the table holds",
+            ],
+        ),
+        (
+            "`tree`, `openspec`",
+            "`openspec`, `tree`",
+            [
+                "the skill lists ['agents', 'openspec', 'tree', 'gate', 'reserved', "
+                "'id', 'after'], the table holds ['agents', 'tree', 'openspec', "
+                "'gate', 'reserved', 'id', 'after']"
+            ],
+        ),
+    ],
+)
+def test_the_check_name_scan_reports_a_differing_name_and_a_gap(
+    old: str, new: str, problems: list[str]
+) -> None:
+    text = _SKILL.read_text(encoding="utf-8")
+    assert old in text
+    assert _name_problems(text.replace(old, new, 1)) == problems
 
 
 def test_the_script_runs_as_a_program(tmp_path: Path) -> None:

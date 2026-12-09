@@ -1478,3 +1478,124 @@ def test_a_change_id_with_trailing_text_is_refused_by_cut_check(
     assert capsys.readouterr().out == (
         f"cut_check: cannot check — `{_ID}!` is not <digits>-<slug>\n"
     )
+
+
+_SKILL = _REPO / "skills" / "mf-cut-change" / "SKILL.md"
+_LIVING_SPEC = _REPO / "openspec" / "specs" / "sdd" / "spec.md"
+_ID_LIST = re.compile(r"\b([A-Z])(\d+)(?: *(?:–| to ) *\1(\d+))?\b")
+_UNJUDGED = ("mechanical", "first", "folded")
+
+
+def _span(text: str, start: str, end: str) -> str:
+    folded = " ".join(text.replace("`", "").split())
+    begin = folded.index(start) + len(start)
+    return folded[begin : folded.index(end, begin)]
+
+
+def _ids(span: str, letter: str = "") -> set[str]:
+    found: set[str] = set()
+    for head, first, last in _ID_LIST.findall(span):
+        if head.startswith(letter):
+            found.update(
+                f"{head}{n}" for n in range(int(first), int(last or first) + 1)
+            )
+    return found
+
+
+def _table_ids(*kinds: str) -> set[str]:
+    return {row.id for row in cut_check.ROWS if row.kind in kinds}
+
+
+def _differences(where: str, found: set[str], wanted: set[str]) -> list[str]:
+    return [
+        *[f"{where} name {i}, which the table lacks" for i in sorted(found - wanted)],
+        *[f"{where} lack {i}, which the table holds" for i in sorted(wanted - found)],
+    ]
+
+
+def _skill_problems(text: str) -> list[str]:
+    mechanical = _table_ids(*_UNJUDGED)
+    return [
+        *_differences(
+            "the skill's mechanical rows",
+            _ids(_span(text, "decides the mechanical rows", "and the corpus check")),
+            mechanical,
+        ),
+        *_differences(
+            "the skill's judged rows",
+            _ids(_span(text, "- **Judge", "**")),
+            _table_ids("judged"),
+        ),
+        *_differences(
+            "the skill's V rows",
+            _ids(_span(text, "- **Read every", "read what"), "V"),
+            {i for i in mechanical if i.startswith("V")},
+        ),
+    ]
+
+
+def _requirement(spec: str, title: str) -> str:
+    start = spec.index(f"### Requirement: {title}\n")
+    end = spec.find("\n### Requirement:", start + 1)
+    return spec[start : end if end != -1 else len(spec)]
+
+
+def _spec_problems(spec: str) -> list[str]:
+    steps = _requirement(spec, "A cut's mechanical steps are scripts")
+    titled = set(re.findall(r"^### Requirement: Row (V\d+)\b", spec, re.MULTILINE))
+    return [
+        *_differences(
+            "the spec's mechanical rows",
+            _ids(_span(steps, "mechanical steps are scripts", "to judgment")) | titled,
+            _table_ids(*_UNJUDGED),
+        ),
+        *_differences(
+            "the spec's judged rows",
+            _ids(_span(steps, "to judgment", "and a summary line")),
+            _table_ids("judged"),
+        ),
+    ]
+
+
+_SKILL_PLANTS = [
+    ("`K1`–`K7`", "`K1`–`K6`, `X9`", "mechanical", "X9", "K7"),
+    ("`I16`, ", "`X9`, ", "judged", "X9", "I16"),
+    ("(`V9`)", "(`V10`)", "V", "V10", "V9"),
+]
+_SPEC_PLANTS = [
+    ("`K1` to `K7`", "`K1` to `K6`, `X9`", "mechanical", "X9", "K7"),
+    ("`I16`, ", "`X9`, ", "judged", "X9", "I16"),
+    ("Row V9 reads", "Row V10 reads", "mechanical", "V10", "V9"),
+]
+
+
+def test_the_skills_row_lists_hold_the_tables_ids() -> None:
+    assert _skill_problems(_SKILL.read_text(encoding="utf-8")) == []
+
+
+@pytest.mark.parametrize(("old", "new", "kind", "extra", "gap"), _SKILL_PLANTS)
+def test_the_row_list_scan_reports_a_differing_id_and_a_gap(
+    old: str, new: str, kind: str, extra: str, gap: str
+) -> None:
+    text = _SKILL.read_text(encoding="utf-8")
+    assert old in text
+    assert _skill_problems(text.replace(old, new, 1)) == [
+        f"the skill's {kind} rows name {extra}, which the table lacks",
+        f"the skill's {kind} rows lack {gap}, which the table holds",
+    ]
+
+
+def test_the_specs_row_lists_hold_the_tables_ids() -> None:
+    assert _spec_problems(_LIVING_SPEC.read_text(encoding="utf-8")) == []
+
+
+@pytest.mark.parametrize(("old", "new", "kind", "extra", "gap"), _SPEC_PLANTS)
+def test_the_spec_scan_reports_a_differing_id_and_a_gap(
+    old: str, new: str, kind: str, extra: str, gap: str
+) -> None:
+    text = _LIVING_SPEC.read_text(encoding="utf-8")
+    assert old in text
+    assert _spec_problems(text.replace(old, new, 1)) == [
+        f"the spec's {kind} rows name {extra}, which the table lacks",
+        f"the spec's {kind} rows lack {gap}, which the table holds",
+    ]
