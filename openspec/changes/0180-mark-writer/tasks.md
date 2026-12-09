@@ -6,7 +6,7 @@ Pin today's bytes, build them, write them through one command, point the prose a
 
 - [x] 1 — Pins · moderate
 - [x] 2 — Builders · moderate
-- [ ] 3 — The command · hard
+- [x] 3 — The command · hard
 - [ ] 4 — The prose · moderate
 - [ ] 5 — The record · moderate
 
@@ -38,15 +38,15 @@ Pin today's bytes, build them, write them through one command, point the prose a
 
 ## 3 — The command
 
-- [ ] 3.1 In `skills/mf-ship/scripts/conduct.py` add `MARK_FORMS`, the table of [D2](design.md#d2) keyed by the `mflib.marks` names, and the subparser `mark` with `change-id`, `name`, `--tree` and the options of the forms, `--keeps` repeatable.
+- [x] 3.1 In `skills/mf-ship/scripts/conduct.py` add `MARK_FORMS`, the table of [D2](design.md#d2) keyed by the `mflib.marks` names, and the subparser `mark` with `change-id`, `name`, `--tree` and the options of the forms, `--keeps` repeatable.
   Verify: `uv run --script skills/mf-ship/scripts/conduct.py mark --help` exits `0`.
-- [ ] 3.2 In `conduct.py` add `mark_command`, run from `main`: it refuses per [D5](design.md#d5), reads the head per [D4](design.md#d4), builds the text through the builders of [D3](design.md#d3) and writes it with `mflib.marks.write`, answering `Unwritten` as `mark: fail — <why>`.
+- [x] 3.2 In `conduct.py` add `mark_command`, run from `main`: it refuses per [D5](design.md#d5), reads the head per [D4](design.md#d4), builds the text through the builders of [D3](design.md#d3) and writes it with `mflib.marks.write`, answering `Unwritten` as `mark: fail — <why>`.
   Verify: `uv run --script skills/mf-ship/scripts/conduct.py mark 0001-todo no-such-mark` exits `2`, printing a line that starts `mark: cannot run`.
-- [ ] 3.3 Add `tests/test_mark_command.py`, over the helpers `_primary` and `_version` of `tests/test_mark_pins.py`: `test_the_command_writes_each_mark_as_its_builder_builds_it`, parametrized over each name and form of the table and an evidence that starts with `-`, and `test_the_head_comes_from_the_tree_given_or_the_cwd`.
+- [x] 3.3 Add `tests/test_mark_command.py`, over the helpers `_primary` and `_version` of `tests/test_mark_pins.py`: `test_the_command_writes_each_mark_as_its_builder_builds_it`, parametrized over each name and form of the table and an evidence that starts with `-`, and `test_the_head_comes_from_the_tree_given_or_the_cwd`.
   Verify: `uv run pytest tests/test_mark_command.py -k "writes_each_mark or head_comes_from" -q` exits `0`.
-- [ ] 3.4 Add to `tests/test_mark_command.py` `test_the_command_refuses_what_the_table_does_not_name`, parametrized over an unknown name, `build-notes.md`, `integrate.md`, options that are no form, an empty value and a change id that is no `<digits>-<slug>`; each exits 2 and writes nothing.
+- [x] 3.4 Add to `tests/test_mark_command.py` `test_the_command_refuses_what_the_table_does_not_name`, parametrized over an unknown name, `build-notes.md`, `integrate.md`, options that are no form, an empty value and a change id that is no `<digits>-<slug>`; each exits 2 and writes nothing.
   Verify: `uv run pytest tests/test_mark_command.py -k "refuses_what_the_table" -q` exits `0`.
-- [ ] 3.5 Add to `tests/test_mark_command.py` `test_the_command_fails_a_write_at_a_link` (exit 1), `test_the_command_refuses_the_old_layout` and `test_the_command_cannot_read_a_tree_that_is_no_repository` (exit 2).
+- [x] 3.5 Add to `tests/test_mark_command.py` `test_the_command_fails_a_write_at_a_link` (exit 1), `test_the_command_refuses_the_old_layout` and `test_the_command_cannot_read_a_tree_that_is_no_repository` (exit 2).
   Verify: `uv run pytest tests/test_mark_command.py -k "fails_a_write_at_a_link or the_old_layout or is_no_repository" -q` exits `0`.
 
 ## 4 — The prose
