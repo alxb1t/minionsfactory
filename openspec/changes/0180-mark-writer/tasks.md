@@ -4,7 +4,7 @@ Pin today's bytes, build them, write them through one command, point the prose a
 
 ## Progress
 
-- [ ] 1 — Pins · moderate
+- [x] 1 — Pins · moderate
 - [ ] 2 — Builders · moderate
 - [ ] 3 — The command · hard
 - [ ] 4 — The prose · moderate
@@ -12,17 +12,17 @@ Pin today's bytes, build them, write them through one command, point the prose a
 
 ## 1 — Pins
 
-- [ ] 1.1 **HALT CHECK** The command is not there yet: the plan adds it in phase 3.
+- [x] 1.1 **HALT CHECK** The command is not there yet: the plan adds it in phase 3.
   Verify: `uv run --script skills/mf-ship/scripts/conduct.py mark --help` exits `2`.
-- [ ] 1.2 Add to `tests/test_marks.py` the cases W1–W3 of [D6](design.md#d6): `test_head_of_reads_the_one_head_line_beside_a_header_line`, `test_stacked_head_refuses_a_word_of_41_hex_digits` and `test_note_lines_counts_a_note_by_bytes`, the last over a byte that is not UTF-8 and `\x0c`.
+- [x] 1.2 Add to `tests/test_marks.py` the cases W1–W3 of [D6](design.md#d6): `test_head_of_reads_the_one_head_line_beside_a_header_line`, `test_stacked_head_refuses_a_word_of_41_hex_digits` and `test_note_lines_counts_a_note_by_bytes`, the last over a byte that is not UTF-8 and `\x0c`.
   Verify: `uv run pytest tests/test_marks.py -k "header_line or 41_hex or counts_a_note_by_bytes" -q` exits `0`.
-- [ ] 1.3 Add to `tests/test_marks.py` the cases W4–W6: `test_record_keeps_a_record_without_a_last_newline_apart_from_the_next`, `test_a_record_line_with_trailing_text_is_passed_by` over a commit, a sha and a `cleared` line, and `test_two_commits_each_followed_by_a_sha_line_keep_both_shas`.
+- [x] 1.3 Add to `tests/test_marks.py` the cases W4–W6: `test_record_keeps_a_record_without_a_last_newline_apart_from_the_next`, `test_a_record_line_with_trailing_text_is_passed_by` over a commit, a sha and a `cleared` line, and `test_two_commits_each_followed_by_a_sha_line_keep_both_shas`.
   Verify: `uv run pytest tests/test_marks.py -k "without_a_last_newline or trailing_text or keep_both_shas" -q` exits `0`.
-- [ ] 1.4 Add to `tests/test_marks.py` the cases W7–W8: `test_append_makes_a_mark_of_mode_0644` and `test_open_notes_append_and_remove_leave_no_descriptor_open`, which counts the open descriptors of the process before and after.
+- [x] 1.4 Add to `tests/test_marks.py` the cases W7–W8: `test_append_makes_a_mark_of_mode_0644` and `test_open_notes_append_and_remove_leave_no_descriptor_open`, which counts the open descriptors of the process before and after.
   Verify: `uv run pytest tests/test_marks.py -k "mode_0644 or no_descriptor_open" -q` exits `0`.
-- [ ] 1.5 Add to `tests/test_mark_pins.py` the literal pins of `build.halt` and `integrate.red` per [D6](design.md#d6): `test_build_halt_literal_is_read_by_its_reader` over its keys with an evidence of more than 2000 characters, and `test_integrate_red_literal_is_read_by_its_head_reader` over `gate red`, a date line and `head: <sha>`.
+- [x] 1.5 Add to `tests/test_mark_pins.py` the literal pins of `build.halt` and `integrate.red` per [D6](design.md#d6): `test_build_halt_literal_is_read_by_its_reader` over its keys with an evidence of more than 2000 characters, and `test_integrate_red_literal_is_read_by_its_head_reader` over `gate red`, a date line and `head: <sha>`.
   Verify: `uv run pytest tests/test_mark_pins.py -k "build_halt_literal or integrate_red_literal" -q` exits `0`.
-- [ ] 1.6 Add to `tests/test_mark_pins.py` `test_cut_halt_literals_are_read_by_the_cutter_halt` over both forms, and `test_the_presence_and_time_marks_are_read_from_a_one_line_literal` over `integrate.settled` and `rescue.md` by `mtime`, `release.held` by `standing` and `release.flag` by `present`.
+- [x] 1.6 Add to `tests/test_mark_pins.py` `test_cut_halt_literals_are_read_by_the_cutter_halt` over both forms, and `test_the_presence_and_time_marks_are_read_from_a_one_line_literal` over `integrate.settled` and `rescue.md` by `mtime`, `release.held` by `standing` and `release.flag` by `present`.
   Verify: `uv run pytest tests/test_mark_pins.py -k "cut_halt_literals or one_line_literal" -q` exits `0`.
 
 ## 2 — Builders

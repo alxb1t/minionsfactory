@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- `tests/test_marks.py` and `tests/test_mark_pins.py` pin today's bytes of each mark an agent writes at its reader, with the cases W1–W8 of the mutation run, so the builders can move them without a change a reader would miss (0180-mark-writer, phase 1).
+
 ## [0.144.0] - 2026-12-09
 
 Gate: local 9m22s · CI not read under mf-ship · 0.143.0: local 10m39s · CI not read under mf-ship

@@ -146,6 +146,13 @@ def test_head_of_takes_7_to_40_hex_digits(text: str, head: str | None) -> None:
     assert marks.head_of(text) == head
 
 
+def test_head_of_reads_the_one_head_line_beside_a_header_line() -> None:
+    assert marks.head_of("gate red\n2026-12-09\nhead: abc1234\n") == "abc1234"
+    assert marks.head_of(f"sub-task: 1.2\nstop: 3\nevidence: x\nhead: {_SHA}\n") == _SHA
+    assert marks.head_of("# title\n\nhead: abc1234\n\nnote\n") == "abc1234"
+    assert marks.head_of("see head: abc1234\nhead: def5678\n") == "def5678"
+
+
 def test_done_head_reads_one_head_on_its_line(tmp_path: Path) -> None:
     assert marks.done_head(tmp_path, _CHANGE) is None
     path = _plant(tmp_path, marks.BUILD_DONE, "file", "head: abc1234\nsimplify: x\n")
@@ -214,6 +221,16 @@ def test_stacked_head_takes_a_full_sha_alone(tmp_path: Path) -> None:
     assert marks.stacked_head(tmp_path, _CHANGE) is None
     path.write_text("")
     assert marks.stacked_head(tmp_path, _CHANGE) is None
+
+
+@pytest.mark.parametrize("word", [f"{_SHA}0", _SHA[:-1]])
+def test_stacked_head_refuses_a_word_of_41_hex_digits(
+    tmp_path: Path, word: str
+) -> None:
+    path = _plant(tmp_path, marks.STACKED_ON, "file", f"{word}\n")
+    assert marks.stacked_head(tmp_path, _CHANGE) is None
+    path.write_text(f"{_SHA}\n")
+    assert marks.stacked_head(tmp_path, _CHANGE) == _SHA
 
 
 def test_cutter_halt_strips_and_cuts_its_first_line(tmp_path: Path) -> None:
@@ -379,6 +396,14 @@ def test_note_lines_counts_whole_lines(tmp_path: Path) -> None:
     assert marks.note_lines(tmp_path, _CHANGE) == 3
 
 
+def test_note_lines_counts_a_note_by_bytes(tmp_path: Path) -> None:
+    path = _plant(tmp_path, marks.BUILD_NOTES, "file")
+    path.write_bytes(b"a\xffb\nc\x0cd\ne")
+    assert marks.note_lines(tmp_path, _CHANGE) == 3
+    path.write_bytes(b"x\x0cy\n")
+    assert marks.note_lines(tmp_path, _CHANGE) == 1
+
+
 def test_text_writers_give_each_mark_its_form() -> None:
     assert marks.done_text("abc", "none") == "head: abc\nsimplify: none\n"
     assert marks.halt_text("close", "gate", "red\n  x", "abc") == (
@@ -522,6 +547,36 @@ def test_every_change_folders_record_counts(tmp_path: Path) -> None:
     assert [entry.script for entry in marks.commits(text)] == ["converge", "release"]
 
 
+def test_record_keeps_a_record_without_a_last_newline_apart_from_the_next(
+    tmp_path: Path,
+) -> None:
+    one = marks.record_commit("converge", _PARENT, _TREE, ["0001·R1"], [])
+    two = marks.record_commit("release", _TREE, _COMMIT_SHA, [], ["0002·R1"])
+    _record(tmp_path, one.rstrip("\n"), "0001-a")
+    _record(tmp_path, two, "0002-b")
+    text = marks.record(tmp_path)
+    assert text == f"{one}{two}"
+    assert [entry.script for entry in marks.commits(text)] == ["converge", "release"]
+
+
+def test_a_record_line_with_trailing_text_is_passed_by() -> None:
+    commit = marks.record_commit("converge", _PARENT, _TREE, ["0001·R1"], [])
+    held = marks.Commit("converge", _PARENT, _TREE, ("0001·R1",), (), None)
+    assert marks.commits(f"{commit.rstrip()} x\n") == []
+    assert marks.commits(f"x {commit}") == []
+    assert marks.commits(f"{commit}sha {_COMMIT_SHA} x\n") == [held]
+    cleared = marks.record_cleared("converge", ["0003·R1"])
+    assert marks.taken_out(f"{cleared.rstrip()} x\n", set()) == set()
+    assert marks.taken_out(cleared, set()) == {"0003·R1"}
+
+
+def test_two_commits_each_followed_by_a_sha_line_keep_both_shas() -> None:
+    first = marks.record_commit("converge", _PARENT, _TREE, [], [])
+    other = marks.record_commit("release", _TREE, _PARENT, [], [])
+    text = f"{first}sha {_COMMIT_SHA}\n{other}sha {_SHA}\n"
+    assert [entry.sha for entry in marks.commits(text)] == [_COMMIT_SHA, _SHA]
+
+
 def test_a_commit_line_is_read_whole_and_a_sha_line_closes_the_last_open_one() -> None:
     first = marks.record_commit("converge", _PARENT, _TREE, [], [])
     other = marks.record_commit("release", _TREE, _PARENT, [], ["0001·R1"])
@@ -575,6 +630,49 @@ def test_append_adds_a_line_and_refuses_a_link(tmp_path: Path) -> None:
     with pytest.raises(marks.Unwritten):
         marks.append(tmp_path, "0009-linked", marks.DEBT_RECORD, "x\n")
     assert list(other.iterdir()) == []
+
+
+def test_append_makes_a_mark_of_mode_0644(tmp_path: Path) -> None:
+    before = os.umask(0o022)
+    try:
+        marks.append(tmp_path, _CHANGE, marks.DEBT_RECORD, "one\n")
+    finally:
+        os.umask(before)
+    path = layout.change_dir(tmp_path, _CHANGE) / marks.DEBT_RECORD
+    assert stat.S_IMODE(path.stat().st_mode) == 0o644
+
+
+def _descriptors() -> int:
+    """Return how many descriptors this process holds open."""
+    return len(os.listdir("/dev/fd"))
+
+
+def test_open_notes_append_and_remove_leave_no_descriptor_open(tmp_path: Path) -> None:
+    held = _descriptors()
+    assert marks.open_notes(tmp_path, _CHANGE, os.O_RDONLY) is None
+    marks.append(tmp_path, _CHANGE, marks.BUILD_NOTES, "a\n")
+    fd = marks.open_notes(tmp_path, _CHANGE, os.O_RDONLY)
+    assert fd is not None
+    os.close(fd)
+    marks.remove(tmp_path, _CHANGE, marks.BUILD_NOTES)
+    assert _descriptors() == held
+    for shape, flags in (("link", os.O_RDONLY), ("hard", os.O_RDONLY)):
+        path = _plant(tmp_path, marks.BUILD_NOTES, shape, "a\n")
+        with pytest.raises(marks.Broken):
+            marks.open_notes(tmp_path, _CHANGE, flags)
+        path.unlink()
+    path = _plant(tmp_path, marks.BUILD_NOTES, "file", "x" * (marks.NOTES_BOUND + 1))
+    with pytest.raises(marks.Broken):
+        marks.open_notes(tmp_path, _CHANGE, os.O_RDONLY)
+    path.unlink()
+    _plant(tmp_path, marks.BUILD_NOTES, "link", "a\n")
+    with pytest.raises(marks.Unwritten):
+        marks.append(tmp_path, _CHANGE, marks.BUILD_NOTES, "b\n")
+    path.unlink()
+    path.mkdir()
+    with pytest.raises(OSError):  # noqa: PT011
+        marks.remove(tmp_path, _CHANGE, marks.BUILD_NOTES)
+    assert _descriptors() == held
 
 
 def test_remove_unlinks_by_name(tmp_path: Path) -> None:
