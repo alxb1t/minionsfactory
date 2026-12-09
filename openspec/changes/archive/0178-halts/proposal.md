@@ -1,5 +1,6 @@
 ---
 bump: minor
+version: v0.143
 beside: [0176-subjects]
 ---
 
