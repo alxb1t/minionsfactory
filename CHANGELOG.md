@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.142.0] - 2026-12-09
+
+Gate: local 9m49s · CI not read under mf-ship · 0.141.0: local 12m23s · CI not read under mf-ship
+
+- `tests/test_cut_check.py`, `tests/test_cut_pre.py` and `tests/test_evidence.py` pin the rows of `cut_check.ROWS` and `cut_check.JUDGED`, the entries of `cut_pre.CHECKS`, and each case a mutation run found in the cut check's run, `cut_pre.main` and converge's evidence assembly, so the move to one table a checker is proved against today's output (0177-checks, phase 1).
+- Each checker holds its checks as one table in its script: `cut_check.ROWS`, a list of `Row(id, kind, call)` with the judged texts among them; `cut_pre.CHECKS`, `after` included; and `evidence.SECTIONS`, from which `converge.py` builds `evidence.md`. A new check is now one entry, and the output is unchanged (0177-checks, phase 2).
+- `tests/test_cut_check.py`, `tests/test_cut_pre.py` and `tests/test_evidence.py` hold the id lists of the cut skill's Step 8 and the living spec, the check names of the cut skill's first step, and the section names and count of the converge references and the spec equal to the tables, each with a twin that plants a differing text (0177-checks, phase 3).
+- `docs/decisions.md` gains D99, a checker's checks are one table in its script, and a fix note on D77, D79 and D89 naming the table that holds the checks each decision names; `docs/recipes.md` adds *A cut check* and *An evidence section*, the files a new row, precondition or section edits (0177-checks, phase 4).
+
 ## [0.141.0] - 2026-12-09
 
 Gate: local 12m23s · CI not read under mf-ship · 0.140.0: local 8m6s · CI not read under mf-ship

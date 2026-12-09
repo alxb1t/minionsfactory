@@ -8,8 +8,9 @@ Why: 0110-gate-hardening design D6.
 """
 
 import re
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
+from typing import NamedTuple
 
 LIMIT = 40
 WIDTH = 120
@@ -318,6 +319,33 @@ def test_cost(patch: str, report: str, design: str) -> list[str]:
             for name in dict.fromkeys(name for _, name, _ in lost)
         ),
     ]
+
+
+class Facts(NamedTuple):
+    """What the sections read of one freeze; `gate` is `gate_integrity.py`'s lines."""
+
+    diff: str
+    gate: list[str]
+    plan: str
+    found: str
+    names: list[str]
+    report: str
+    design: str
+
+
+SECTIONS: dict[str, Callable[[Facts], list[str]]] = {
+    "Gate integrity": lambda f: f.gate,
+    "Plan check": lambda f: [
+        line.rstrip() for line in f.plan.splitlines() if line.strip()
+    ],
+    "Stale-claim candidates": lambda f: stale(f.names, f.found, touched(f.diff)),
+    "Test cost": lambda f: test_cost(f.diff, f.report, f.design),
+}
+
+
+def sections(facts: Facts) -> dict[str, list[str]]:
+    """Return each name of `SECTIONS` with the lines its producer gives, in order."""
+    return {name: produce(facts) for name, produce in SECTIONS.items()}
 
 
 def render(change: str, base: str, head: str, sections: dict[str, list[str]]) -> str:

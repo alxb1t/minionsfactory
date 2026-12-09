@@ -5,6 +5,7 @@ Why: 0106-cut-scripts design D5.
 
 import importlib.util
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -503,6 +504,115 @@ def test_what_cannot_be_checked_exits_2(
     code, lines = _run(root, monkeypatch, capsys, _ID)
     assert code == 2
     assert lines == ["cut_pre: cannot check — git rev-parse did not run"]
+
+
+def test_the_checks_are_these_names_and_flags() -> None:
+    assert [(name, flag) for name, _, flag in cut_pre.CHECKS] == [
+        ("agents", True),
+        ("tree", True),
+        ("openspec", True),
+        ("gate", True),
+        ("reserved", True),
+        ("id", False),
+        ("after", True),
+    ]
+
+
+def test_a_check_added_to_the_table_is_run_and_printed(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    root = _repo(tmp_path)
+    _tools(tmp_path, monkeypatch)
+    extra = ("extra", lambda _: "boom", True)
+    monkeypatch.setattr(cut_pre, "CHECKS", [*cut_pre.CHECKS, extra])
+    code, lines = _run(root, monkeypatch, capsys, _ID)
+    assert lines[-2:] == ["cut_pre: ok — after", "cut_pre: halt — extra: boom"]
+    assert code == 1
+
+
+def test_an_error_that_is_no_stop_propagates_from_cut_pre(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def boom() -> str:
+        raise RuntimeError("boom")
+
+    root = _repo(tmp_path)
+    _tools(tmp_path, monkeypatch)
+    monkeypatch.setattr(cut_pre, "default_branch", boom)
+    with pytest.raises(RuntimeError, match="boom"):
+        _run(root, monkeypatch, capsys, _ID)
+
+
+def test_a_change_id_with_trailing_text_is_refused_by_cut_pre(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert cut_pre.main([f"{_ID}!"]) == 2
+    assert capsys.readouterr().out == (
+        f"cut_pre: cannot check — `{_ID}!` is not <digits>-<slug>\n"
+    )
+
+
+_SKILL = _REPO / "skills" / "mf-cut-change" / "SKILL.md"
+
+
+def _name_problems(text: str) -> list[str]:
+    folded = " ".join(text.split())
+    begin = folded.index("for each check:") + len("for each check:")
+    listed = re.findall(r"`([^`]+)`", folded[begin : folded.index(".", begin)])
+    wanted = [name for name, _, _ in cut_pre.CHECKS]
+    problems = [
+        *[
+            f"the skill names {n}, which the table lacks"
+            for n in listed
+            if n not in wanted
+        ],
+        *[
+            f"the skill lacks {n}, which the table holds"
+            for n in wanted
+            if n not in listed
+        ],
+    ]
+    if not problems and listed != wanted:
+        problems.append(f"the skill lists {listed}, the table holds {wanted}")
+    return problems
+
+
+def test_the_skills_check_names_hold_the_checks_table() -> None:
+    assert _name_problems(_SKILL.read_text(encoding="utf-8")) == []
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "problems"),
+    [
+        (
+            "`id` and `after`",
+            "`bogus` and `after`",
+            [
+                "the skill names bogus, which the table lacks",
+                "the skill lacks id, which the table holds",
+            ],
+        ),
+        (
+            "`tree`, `openspec`",
+            "`openspec`, `tree`",
+            [
+                "the skill lists ['agents', 'openspec', 'tree', 'gate', 'reserved', "
+                "'id', 'after'], the table holds ['agents', 'tree', 'openspec', "
+                "'gate', 'reserved', 'id', 'after']"
+            ],
+        ),
+    ],
+)
+def test_the_check_name_scan_reports_a_differing_name_and_a_gap(
+    old: str, new: str, problems: list[str]
+) -> None:
+    text = _SKILL.read_text(encoding="utf-8")
+    assert old in text
+    assert _name_problems(text.replace(old, new, 1)) == problems
 
 
 def test_the_script_runs_as_a_program(tmp_path: Path) -> None:

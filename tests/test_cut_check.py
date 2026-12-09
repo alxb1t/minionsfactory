@@ -25,6 +25,51 @@ _FAKE = (
     "echo valid\n"
 )
 _JUDGED = ["I5", "I6", "I7", "I8", "I9", "I10", "I15", "I16", "P12", "P13"]
+_ROWS = [
+    "I2",
+    "I3",
+    "I4",
+    "I11",
+    "I12",
+    "I13",
+    "I14",
+    "I17",
+    "I18",
+    "I19",
+    "A1",
+    "A2",
+    "P9",
+    "P13",
+    "V1",
+    "V2",
+    "V3",
+    "V4",
+    "V5",
+    "V6",
+    "V7",
+    "V8",
+    "V9",
+    "K1",
+    "K2",
+    "K3",
+    "K4",
+    "K5",
+    "K6",
+    "K7",
+    "corpus",
+]
+_JUDGED_TEXTS = {
+    "I5": "each `Verify:` runs on this machine, or is a fact on disk",
+    "I6": "each task has one reading: files named, no `or`, things named not counted",
+    "I7": "each existing file the change turns red is named in a task",
+    "I8": "each phase ends on a green `make check`, the build on a green gate",
+    "I9": "a delta for each behaviour change; each MODIFIED title is a requirement",
+    "I10": "each file and symbol `design.md` names exists, or an `after:` adds it",
+    "I15": "`**HALT CHECK**` on each sub-task whose failure means the plan is wrong",
+    "I16": "each deleted or merged test is in `## Tests`, with the test that keeps it",
+    "P12": "no counts in prose: read each candidate",
+    "P13": "no paragraph past 3 sentences: read each candidate",
+}
 
 _PROPOSAL = """---
 bump: minor
@@ -195,11 +240,8 @@ def _halted(lines: list[str]) -> list[str]:
     return [head[1] for head in heads if len(head) > 2]
 
 
-def test_a_clean_change_prints_its_judgment_rows(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def _clean(tmp_path: Path) -> Path:
+    """Write the clean change, its `after:` naming an open version."""
     root = _repo(tmp_path)
     _git(root, "checkout", "-q", "-b", "0002-open")
     _put(root, "b.py", "x\n")
@@ -207,6 +249,15 @@ def test_a_clean_change_prints_its_judgment_rows(
     _git(root, "commit", "-q", "-m", "open")
     _git(root, "checkout", "-q", "main")
     _edit(root, "proposal.md", "bump: minor\n", "bump: minor\nafter: [0002-open]\n")
+    return root
+
+
+def test_a_clean_change_prints_its_judgment_rows(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    root = _clean(tmp_path)
     _tools(tmp_path, monkeypatch)
     code, lines = _run(root, monkeypatch, capsys, "--bump", "minor")
     assert code == 0
@@ -1283,3 +1334,304 @@ def test_an_unreadable_head_exits_2(
     code, lines = _run(root, monkeypatch, capsys)
     assert code == 2
     assert lines[0].startswith("cut_check: cannot check — git ls-tree failed")
+
+
+def test_the_rows_are_these_ids() -> None:
+    assert [row.id for row in cut_check.ROWS if row.kind != "judged"] == _ROWS
+
+
+def test_the_judged_rows_are_these_texts() -> None:
+    change = cut_check.Change("x", Path("x"), "", "", "")
+    inputs = cut_check.Inputs(change, None, {}, set(), {}, None)
+    judged = [
+        (row.id, row.call(inputs)[0]) for row in cut_check.ROWS if row.kind == "judged"
+    ]
+    assert judged == list(_JUDGED_TEXTS.items())
+
+
+@pytest.mark.slow
+def test_a_row_added_to_the_table_is_run_sorted_and_counted(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    rows = cut_check.ROWS
+    at = [row.id for row in rows].index("A1")
+    _tools(tmp_path, monkeypatch)
+    (tmp_path / "failing").mkdir()
+    root = _repo(tmp_path / "failing")
+    _headings_out_of_order(root)
+    failing = cut_check.Row("X1", "mechanical", lambda _: "planted")
+    monkeypatch.setattr(cut_check, "ROWS", [*rows[:at], failing, *rows[at:]])
+    code, lines = _run(root, monkeypatch, capsys)
+    assert code == 1
+    assert _halted(lines) == ["X1", "A1"]
+    assert "cut_check: halt — X1 — planted" in lines
+    (tmp_path / "passing").mkdir()
+    root = _clean(tmp_path / "passing")
+    passing = cut_check.Row("X1", "mechanical", lambda _: None)
+    monkeypatch.setattr(cut_check, "ROWS", [*rows[:at], passing, *rows[at:]])
+    code, lines = _run(root, monkeypatch, capsys, "--bump", "minor")
+    assert code == 0
+    assert lines[-1] == "cut_check: ready — 32 rows met, 10 to judge"
+
+
+def test_a_row_of_no_known_kind_stops_the_check(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    root = _clean(tmp_path)
+    _tools(tmp_path, monkeypatch)
+    typo = cut_check.Row("X1", "mechnical", lambda _: "never run")
+    monkeypatch.setattr(cut_check, "ROWS", [*cut_check.ROWS, typo])
+    code, lines = _run(root, monkeypatch, capsys)
+    assert code == 2
+    assert lines == ["cut_check: cannot check — row X1 has the kind `mechnical`"]
+
+
+def test_a_failure_of_folded_with_no_folded_row_stops_the_check(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    root = _clean(tmp_path)
+    _tools(tmp_path, monkeypatch)
+    rows = [row for row in cut_check.ROWS if row.id != "I18"]
+    monkeypatch.setattr(cut_check, "ROWS", rows)
+    monkeypatch.setattr(
+        cut_check, "folded", lambda change: ([cut_check.Failure("I18", "x", [])], [])
+    )
+    code, lines = _run(root, monkeypatch, capsys)
+    assert code == 2
+    assert lines == ["cut_check: cannot check — `folded` failed I18, which has no row"]
+
+
+def test_a_v3_failure_is_the_whole_output(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    root = _repo(tmp_path)
+    _git_grep_of_a_file_the_phase_adds(root)
+    _tools(tmp_path, monkeypatch)
+    code, lines = _run(root, monkeypatch, capsys)
+    assert code == 1
+    assert lines == [
+        "cut_check: halt — V3 — 1.1: `b.py` is no file of HEAD yet",
+        "cut_check: halt — 1 rows failed",
+    ]
+
+
+@pytest.mark.slow
+def test_failures_print_in_the_order_of_the_rows(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    root = _repo(tmp_path)
+    _no_spec(root)
+    _headings_out_of_order(root)
+    _tools(tmp_path, monkeypatch)
+    monkeypatch.setenv("FAKE_OPENSPEC_FAIL", "1")
+    code, lines = _run(root, monkeypatch, capsys)
+    assert code == 1
+    assert _halted(lines) == ["I2", "I3", "A1"]
+
+
+@pytest.mark.slow
+def test_a_halt_line_comes_before_its_stripped_detail_lines(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    root = _repo(tmp_path)
+    _tools(tmp_path, monkeypatch)
+    (tmp_path / "bin" / "openspec").write_text(
+        "#!/bin/sh\necho '  boom  ' >&2\nexit 1\n"
+    )
+    _, lines = _run(root, monkeypatch, capsys)
+    halt = f"cut_check: halt — I3 — `openspec validate {_ID} --strict` failed"
+    assert lines[lines.index(halt) + 1] == "  boom"
+
+
+@pytest.mark.slow
+def test_matches_print_before_judge_lines_and_p12_before_p13(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    root = _repo(tmp_path)
+    _tools(tmp_path, monkeypatch)
+    _edit(root, "design.md", "Goals.", "It adds three files and 12 tests.")
+    _edit(root, "design.md", "The thing.", "A. B. C. D.")
+    code, lines = _run(root, monkeypatch, capsys)
+    assert code == 0
+    printed = [
+        line for line in lines if line.startswith(("cut_check: m", "cut_check: j"))
+    ]
+    assert printed == [
+        "cut_check: match — 1.1: a.py:1: x",
+        *[f"cut_check: judge — {row} — {text}" for row, text in _JUDGED_TEXTS.items()],
+        "cut_check: judge — P12 — design.md:11: It adds three files and 12 tests.",
+        "cut_check: judge — P13 — design.md:21: A. B. C. D.",
+    ]
+
+
+@pytest.mark.slow
+def test_the_ready_line_counts_rows_and_judged_ids(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    root = _repo(tmp_path)
+    _tools(tmp_path, monkeypatch)
+    code, lines = _run(root, monkeypatch, capsys)
+    assert code == 0
+    assert lines[-1] == "cut_check: ready — 31 rows met, 10 to judge"
+
+
+@pytest.mark.slow
+def test_an_error_that_is_no_stop_propagates_from_cut_check(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def boom(change: object) -> str | None:
+        raise RuntimeError("boom")
+
+    root = _repo(tmp_path)
+    _tools(tmp_path, monkeypatch)
+    monkeypatch.setattr(cut_check, "row_i2", boom)
+    with pytest.raises(RuntimeError, match="boom"):
+        _run(root, monkeypatch, capsys)
+
+
+def test_a_change_id_with_trailing_text_is_refused_by_cut_check(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert cut_check.main([f"{_ID}!"]) == 2
+    assert capsys.readouterr().out == (
+        f"cut_check: cannot check — `{_ID}!` is not <digits>-<slug>\n"
+    )
+
+
+_SKILL = _REPO / "skills" / "mf-cut-change" / "SKILL.md"
+_LIVING_SPEC = _REPO / "openspec" / "specs" / "sdd" / "spec.md"
+_ID_LIST = re.compile(r"\b([A-Z])(\d+)(?: *(?:–| to ) *\1(\d+))?\b")
+_UNJUDGED = ("mechanical", "first", "folded")
+
+
+def _span(text: str, start: str, end: str) -> str:
+    folded = " ".join(text.replace("`", "").split())
+    begin = folded.index(start) + len(start)
+    return folded[begin : folded.index(end, begin)]
+
+
+def _ids(span: str, letter: str = "") -> set[str]:
+    found: set[str] = set()
+    for head, first, last in _ID_LIST.findall(span):
+        if head.startswith(letter):
+            found.update(
+                f"{head}{n}" for n in range(int(first), int(last or first) + 1)
+            )
+    return found
+
+
+def _table_ids(*kinds: str) -> set[str]:
+    return {row.id for row in cut_check.ROWS if row.kind in kinds}
+
+
+def _differences(where: str, found: set[str], wanted: set[str]) -> list[str]:
+    return [
+        *[f"{where} name {i}, which the table lacks" for i in sorted(found - wanted)],
+        *[f"{where} lack {i}, which the table holds" for i in sorted(wanted - found)],
+    ]
+
+
+def _skill_problems(text: str) -> list[str]:
+    mechanical = _table_ids(*_UNJUDGED)
+    return [
+        *_differences(
+            "the skill's mechanical rows",
+            _ids(_span(text, "decides the mechanical rows", "and the corpus check")),
+            mechanical,
+        ),
+        *_differences(
+            "the skill's judged rows",
+            _ids(_span(text, "- **Judge", "**")),
+            _table_ids("judged"),
+        ),
+        *_differences(
+            "the skill's V rows",
+            _ids(_span(text, "- **Read every", "read what"), "V"),
+            {i for i in mechanical if i.startswith("V")},
+        ),
+    ]
+
+
+def _requirement(spec: str, title: str) -> str:
+    start = spec.index(f"### Requirement: {title}\n")
+    end = spec.find("\n### Requirement:", start + 1)
+    return spec[start : end if end != -1 else len(spec)]
+
+
+def _spec_problems(spec: str) -> list[str]:
+    steps = _requirement(spec, "A cut's mechanical steps are scripts")
+    titled = set(re.findall(r"^### Requirement: Row (V\d+)\b", spec, re.MULTILINE))
+    return [
+        *_differences(
+            "the spec's mechanical rows",
+            _ids(_span(steps, "mechanical steps are scripts", "to judgment")) | titled,
+            _table_ids(*_UNJUDGED),
+        ),
+        *_differences(
+            "the spec's judged rows",
+            _ids(_span(steps, "to judgment", "and a summary line")),
+            _table_ids("judged"),
+        ),
+    ]
+
+
+_SKILL_PLANTS = [
+    ("`K1`–`K7`", "`K1`–`K6`, `X9`", "mechanical", "X9", "K7"),
+    ("`I16`, ", "`X9`, ", "judged", "X9", "I16"),
+    ("(`V9`)", "(`V10`)", "V", "V10", "V9"),
+]
+_SPEC_PLANTS = [
+    ("`K1` to `K7`", "`K1` to `K6`, `X9`", "mechanical", "X9", "K7"),
+    ("`I16`, ", "`X9`, ", "judged", "X9", "I16"),
+    ("Row V9 reads", "Row V10 reads", "mechanical", "V10", "V9"),
+]
+
+
+def test_the_skills_row_lists_hold_the_tables_ids() -> None:
+    assert _skill_problems(_SKILL.read_text(encoding="utf-8")) == []
+
+
+@pytest.mark.parametrize(("old", "new", "kind", "extra", "gap"), _SKILL_PLANTS)
+def test_the_row_list_scan_reports_a_differing_id_and_a_gap(
+    old: str, new: str, kind: str, extra: str, gap: str
+) -> None:
+    text = _SKILL.read_text(encoding="utf-8")
+    assert old in text
+    assert _skill_problems(text.replace(old, new, 1)) == [
+        f"the skill's {kind} rows name {extra}, which the table lacks",
+        f"the skill's {kind} rows lack {gap}, which the table holds",
+    ]
+
+
+def test_the_specs_row_lists_hold_the_tables_ids() -> None:
+    assert _spec_problems(_LIVING_SPEC.read_text(encoding="utf-8")) == []
+
+
+@pytest.mark.parametrize(("old", "new", "kind", "extra", "gap"), _SPEC_PLANTS)
+def test_the_spec_scan_reports_a_differing_id_and_a_gap(
+    old: str, new: str, kind: str, extra: str, gap: str
+) -> None:
+    text = _LIVING_SPEC.read_text(encoding="utf-8")
+    assert old in text
+    assert _spec_problems(text.replace(old, new, 1)) == [
+        f"the spec's {kind} rows name {extra}, which the table lacks",
+        f"the spec's {kind} rows lack {gap}, which the table holds",
+    ]

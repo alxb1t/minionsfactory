@@ -4,8 +4,8 @@
 # ///
 """Decide the self-check rows a script can, and list the rest for the cut to judge.
 
-    cut_check.py <id> [--bump <bump>]
-Exit 0 ready · 1 a row failed · 2 unrunnable. Why: 0106-cut-scripts design D6.
+    cut_check.py <id> [--bump <bump>] · exit 0 ready · 1 a row failed · 2 unrunnable
+Why: 0106-cut-scripts design D6; 0177-checks design D1.
 """
 
 import argparse
@@ -96,51 +96,6 @@ DESIGN_HEADINGS = [
     "Risks / Trade-offs",
     "Verdict",
 ]
-ROWS = [
-    "I2",
-    "I3",
-    "I4",
-    "I11",
-    "I12",
-    "I13",
-    "I14",
-    "I17",
-    "I18",
-    "I19",
-    "A1",
-    "A2",
-    "P9",
-    "P13",
-    "V1",
-    "V2",
-    "V3",
-    "V4",
-    "V5",
-    "V6",
-    "V7",
-    "V8",
-    "V9",
-    "K1",
-    "K2",
-    "K3",
-    "K4",
-    "K5",
-    "K6",
-    "K7",
-    "corpus",
-]
-JUDGED = {
-    "I5": "each `Verify:` runs on this machine, or is a fact on disk",
-    "I6": "each task has one reading: files named, no `or`, things named not counted",
-    "I7": "each existing file the change turns red is named in a task",
-    "I8": "each phase ends on a green `make check`, the build on a green gate",
-    "I9": "a delta for each behaviour change; each MODIFIED title is a requirement",
-    "I10": "each file and symbol `design.md` names exists, or an `after:` adds it",
-    "I15": "`**HALT CHECK**` on each sub-task whose failure means the plan is wrong",
-    "I16": "each deleted or merged test is in `## Tests`, with the test that keeps it",
-    "P12": "no counts in prose: read each candidate",
-    "P13": "no paragraph past 3 sentences: read each candidate",
-}
 
 
 class Stop(Exception):
@@ -163,6 +118,151 @@ class Change(NamedTuple):
     proposal: str
     design: str
     tasks: str
+
+
+class Inputs(NamedTuple):
+    """What a row reads; `folded` stays None until the `first` rows pass."""
+
+    change: Change
+    bump: str | None
+    plan: dict[str, Any]
+    tree: set[str]
+    pre: dict[str, Any]
+    folded: tuple[list[Failure], list[str]] | None
+
+
+class Row(NamedTuple):
+    """A self-check row: its id, its kind and what it gives over one `Inputs`."""
+
+    id: str
+    kind: str
+    call: Callable[[Inputs], Any]
+
+
+def _judged(text: str) -> Callable[[Inputs], tuple[str, list[str]]]:
+    """Return the call of a judged row that has a text and no candidate lines."""
+    return lambda _: (text, [])
+
+
+def _folded(inputs: Inputs, row: str) -> Failure | None:
+    """Return the failure `folded` gave a row, or None."""
+    failures, _ = inputs.folded or ([], [])
+    return next((failure for failure in failures if failure.row == row), None)
+
+
+ROWS = [
+    Row("I2", "mechanical", lambda c: row_i2(c.change)),
+    Row("I3", "folded", lambda c: _folded(c, "I3")),
+    Row("I4", "mechanical", lambda c: row_i4(c.change, c.plan)),
+    Row("I11", "mechanical", lambda c: row_i11(c.change)),
+    Row("I12", "mechanical", lambda c: row_i12(c.change, c.plan)),
+    Row("I13", "mechanical", lambda c: row_i13(c.change, c.bump)),
+    Row("I14", "mechanical", lambda c: row_i14(c.change)),
+    Row("I17", "mechanical", lambda c: row_i17(c.change, c.pre)),
+    Row("I18", "folded", lambda c: _folded(c, "I18")),
+    Row("I19", "folded", lambda c: _folded(c, "I19")),
+    Row("A1", "mechanical", lambda c: row_a1(c.change)),
+    Row("A2", "mechanical", lambda c: row_a2(c.change)),
+    Row("P9", "mechanical", lambda c: row_p9(c.change)),
+    Row("P13", "mechanical", lambda c: row_p13(c.change)),
+    Row("V1", "mechanical", lambda c: row_v1(c.change, c.plan)),
+    Row("V2", "mechanical", lambda c: row_v2(c.change, c.plan)),
+    Row("V3", "first", lambda c: row_v3(c.change, c.plan, c.tree)),
+    Row("V4", "mechanical", lambda c: row_v4(c.change, c.plan)),
+    Row("V5", "mechanical", lambda c: row_v5(c.change, c.plan)),
+    Row("V6", "mechanical", lambda c: row_v6(c.change, c.plan)),
+    Row("V7", "mechanical", lambda c: row_v7(c.change, c.plan, c.tree)),
+    Row("V8", "mechanical", lambda c: row_v8(c.change, c.plan, c.tree)),
+    Row("V9", "mechanical", lambda c: row_v9(c.change, c.plan)),
+    Row("K1", "mechanical", lambda c: row_k1(c.change, c.plan, c.tree)),
+    Row("K2", "mechanical", lambda c: row_k2(c.change, c.plan)),
+    Row("K3", "mechanical", lambda c: row_k3(c.change)),
+    Row("K4", "mechanical", lambda c: row_k4(c.change)),
+    Row("K5", "mechanical", lambda c: row_k5(c.change, c.plan)),
+    Row("K6", "mechanical", lambda c: row_k6(c.change, c.plan)),
+    Row("K7", "mechanical", lambda c: row_k7(c.change, c.plan)),
+    Row(
+        "corpus",
+        "corpus",
+        lambda c: [
+            line.removeprefix("plan: ")
+            for line in c.plan["check_corpus"](
+                c.plan["subtasks"](c.change.tasks), Path.cwd()
+            )
+        ],
+    ),
+    Row(
+        "I5",
+        "judged",
+        _judged("each `Verify:` runs on this machine, or is a fact on disk"),
+    ),
+    Row(
+        "I6",
+        "judged",
+        _judged(
+            "each task has one reading: files named, no `or`, things named not counted"
+        ),
+    ),
+    Row(
+        "I7",
+        "judged",
+        _judged("each existing file the change turns red is named in a task"),
+    ),
+    Row(
+        "I8",
+        "judged",
+        _judged("each phase ends on a green `make check`, the build on a green gate"),
+    ),
+    Row(
+        "I9",
+        "judged",
+        _judged(
+            "a delta for each behaviour change; each MODIFIED title is a requirement"
+        ),
+    ),
+    Row(
+        "I10",
+        "judged",
+        _judged(
+            "each file and symbol `design.md` names exists, or an `after:` adds it"
+        ),
+    ),
+    Row(
+        "I15",
+        "judged",
+        _judged(
+            "`**HALT CHECK**` on each sub-task whose failure means the plan is wrong"
+        ),
+    ),
+    Row(
+        "I16",
+        "judged",
+        _judged(
+            "each deleted or merged test is in `## Tests`, with the test that keeps it"
+        ),
+    ),
+    Row(
+        "P12",
+        "judged",
+        lambda c: ("no counts in prose: read each candidate", counted_lines(c.change)),
+    ),
+    Row(
+        "P13",
+        "judged",
+        lambda c: (
+            "no paragraph past 3 sentences: read each candidate",
+            long_paragraphs(c.change),
+        ),
+    ),
+]
+
+
+KINDS = ("first", "folded", "corpus", "mechanical", "judged")
+
+
+def _of_kind(kind: str) -> list[Row]:
+    """Return the rows of `ROWS` of one kind, in table order."""
+    return [row for row in ROWS if row.kind == kind]
 
 
 def _spawn(argv: list[str], name: str) -> tuple[int, list[str]]:
@@ -1260,48 +1360,38 @@ def check(
     pre = runpy.run_path(str(CUT_PRE))
     plan = _plan()
     tree = set(_git("ls-tree", "-r", "--name-only", "HEAD")[1])
-    if why := row_v3(change, plan, tree):
-        return [Failure("V3", why, [])], [], []
-    failures, matches = folded(change)
+    inputs = Inputs(change, bump, plan, tree, pre, None)
+    for row in _of_kind("first"):
+        if why := row.call(inputs):
+            return [Failure(row.id, why, [])], [], []
+    for row in ROWS:
+        if row.kind not in KINDS:
+            raise Stop(f"row {row.id} has the kind `{row.kind}`")
+    found = folded(change)
+    for failure in found[0]:
+        if failure.row not in (row.id for row in _of_kind("folded")):
+            raise Stop(f"`folded` failed {failure.row}, which has no row")
+    inputs = inputs._replace(folded=found)
+    failures = [f for row in _of_kind("folded") if (f := row.call(inputs))]
     try:
-        corpus = plan["check_corpus"](plan["subtasks"](tasks), Path.cwd())
-        rows = [
-            ("I2", row_i2(change)),
-            ("I4", row_i4(change, plan)),
-            ("I11", row_i11(change)),
-            ("I12", row_i12(change, plan)),
-            ("I13", row_i13(change, bump)),
-            ("I14", row_i14(change)),
-            ("I17", row_i17(change, pre)),
-            ("A1", row_a1(change)),
-            ("A2", row_a2(change)),
-            ("P9", row_p9(change)),
-            ("P13", row_p13(change)),
-            ("V1", row_v1(change, plan)),
-            ("V2", row_v2(change, plan)),
-            ("V4", row_v4(change, plan)),
-            ("V5", row_v5(change, plan)),
-            ("V6", row_v6(change, plan)),
-            ("V7", row_v7(change, plan, tree)),
-            ("V8", row_v8(change, plan, tree)),
-            ("V9", row_v9(change, plan)),
-            ("K1", row_k1(change, plan, tree)),
-            ("K2", row_k2(change, plan)),
-            ("K3", row_k3(change)),
-            ("K4", row_k4(change)),
-            ("K5", row_k5(change, plan)),
-            ("K6", row_k6(change, plan)),
-            ("K7", row_k7(change, plan)),
-            *[("corpus", line.removeprefix("plan: ")) for line in corpus],
+        failures += [
+            Failure(row.id, line, [])
+            for row in _of_kind("corpus")
+            for line in row.call(inputs)
+        ]
+        failures += [
+            Failure(row.id, why, [])
+            for row in _of_kind("mechanical")
+            if (why := row.call(inputs))
         ]
     except (pre["Stop"], plan["Stop"]) as error:
         raise Stop(str(error)) from None
-    failures += [Failure(row, why, []) for row, why in rows if why]
-    judge = [f"{row} — {what}" for row, what in JUDGED.items()]
-    judge += [f"P12 — {line}" for line in counted_lines(change)]
-    judge += [f"P13 — {line}" for line in long_paragraphs(change)]
-    failures.sort(key=lambda failure: ROWS.index(failure.row))
-    return failures, matches, judge
+    judged = [(row.id, *row.call(inputs)) for row in _of_kind("judged")]
+    judge = [f"{row} — {text}" for row, text, _ in judged]
+    judge += [f"{row} — {line}" for row, _, lines in judged for line in lines]
+    order = [row.id for row in ROWS if row.kind != "judged"]
+    failures.sort(key=lambda failure: order.index(failure.row))
+    return failures, found[1], judge
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1329,7 +1419,9 @@ def main(argv: list[str] | None = None) -> int:
     if failed:
         out.append(f"cut_check: halt — {len(failed)} rows failed")
     else:
-        out.append(f"cut_check: ready — {len(ROWS)} rows met, {len(JUDGED)} to judge")
+        judged = len(_of_kind("judged"))
+        met = len(ROWS) - judged
+        out.append(f"cut_check: ready — {met} rows met, {judged} to judge")
     print("\n".join(out))
     return 1 if failed else 0
 

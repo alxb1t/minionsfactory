@@ -530,7 +530,7 @@ def _evidence(context: Context, base: str, head: str, diff: str) -> None:
     """Write `evidence.md` for a frozen patch: facts tools found, never a verdict.
 
     Each command runs through `_captured`, and its exit halts nothing.
-    Why: 0110-gate-hardening design D6.
+    Why: 0110-gate-hardening design D6; 0177-checks design D5.
     """
     names = EVIDENCE["candidates"](diff)
     checked = _plan_output(context, head)
@@ -538,18 +538,18 @@ def _evidence(context: Context, base: str, head: str, diff: str) -> None:
     report = next((path for path in reports if os.path.lexists(path)), reports[0])
     grep = ["git", "grep", "-n", "-w", "-F", *(a for n in names for a in ("-e", n))]
     found = _captured(context, grep)[1] if names else ""
-    sections = {
-        "Gate integrity": GATE_INTEGRITY["lines"](diff),
-        "Plan check": [line.rstrip() for line in checked.splitlines() if line.strip()],
-        "Stale-claim candidates": EVIDENCE["stale"](
-            names, found, EVIDENCE["touched"](diff)
+    facts = EVIDENCE["Facts"](
+        diff=diff,
+        gate=GATE_INTEGRITY["lines"](diff),
+        plan=checked,
+        found=found,
+        names=names,
+        report=_read(report),
+        design=_read(
+            context.tree / "openspec" / "changes" / context.change / "design.md"
         ),
-        "Test cost": EVIDENCE["test_cost"](
-            diff,
-            _read(report),
-            _read(context.tree / "openspec" / "changes" / context.change / "design.md"),
-        ),
-    }
+    )
+    sections = EVIDENCE["sections"](facts)
     text = EVIDENCE["render"](context.change, base, head, sections)
     try:
         BUNDLE["write"](context.folder / "evidence.md", text)

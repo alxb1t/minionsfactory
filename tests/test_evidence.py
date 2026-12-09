@@ -5,6 +5,7 @@ Why: 0110-gate-hardening design D6.
 """
 
 import importlib.util
+import re
 from pathlib import Path
 from types import ModuleType
 
@@ -339,6 +340,27 @@ def test_a_section_is_capped() -> None:
     assert "more" not in exact
 
 
+def test_a_section_added_to_the_table_is_written(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    extra = {"Extra": lambda facts: [f"diff {facts.diff}"]}
+    monkeypatch.setattr(evidence, "SECTIONS", {**evidence.SECTIONS, **extra})
+    facts = evidence.Facts("x", ["gate: a"], "plan: b\n", "", [], "", "")
+
+    found = evidence.sections(facts)
+
+    assert list(found.items())[-1] == ("Extra", ["diff x"])
+    assert list(found) == [
+        "Gate integrity",
+        "Plan check",
+        "Stale-claim candidates",
+        "Test cost",
+        "Extra",
+    ]
+    text = evidence.render("c", "a", "b", found)
+    assert text.endswith("\n## Extra\ndiff x\n")
+
+
 def _timed(seconds: str) -> str:
     return (
         '<testsuites><testcase classname="tests.test_x" name="test_x"'
@@ -374,3 +396,88 @@ def test_report_read_converge_reads_the_new_name_first_then_the_old(
 
     text = (host.folder() / "evidence.md").read_text()
     assert f"added · tests/test_x.py:10 · test_x · {said}\n" in text
+
+
+def test_the_plan_checks_lines_are_right_stripped_in_the_evidence(
+    host: Host,  # noqa: F811
+) -> None:
+    converge = _converge()
+    host.printed["plan_check.py"] = "plan: a  \n\nplan: b\t\n   \n"
+    context = converge["Context"](host, _CHANGE, host.tree, {}, 1e12)
+    converge["open_run"](context)
+
+    converge["_evidence"](context, "base", "head", "")
+
+    text = (host.folder() / "evidence.md").read_text()
+    assert "## Plan check\nplan: a\nplan: b\n\n## Stale-claim candidates\n" in text
+
+
+def test_a_stale_claim_mention_inside_the_patch_is_left_out(
+    host: Host,  # noqa: F811
+) -> None:
+    converge = _converge()
+    host.printed["plan_check.py"] = "plan: clean\n"
+    host.printed["git"] = "docs/guide.md:3:call old_name\nsrc/a.py:7:old_name()\n"
+    context = converge["Context"](host, _CHANGE, host.tree, {}, 1e12)
+    converge["open_run"](context)
+    diff = _patch("skills/x/a.py", "-def old_name():")
+    diff += _patch("docs/guide.md", "-call old_name")
+
+    converge["_evidence"](context, "base", "head", diff)
+
+    text = (host.folder() / "evidence.md").read_text()
+    assert "## Stale-claim candidates\nold_name · src/a.py:7: old_name()\n\n" in text
+
+
+_REFERENCES = _REPO / "skills" / "mf-converge" / "references"
+_LIVING_SPEC = _REPO / "openspec" / "specs" / "sdd" / "spec.md"
+_COUNT_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight"]
+
+
+def _unnamed(references: list[str]) -> list[str]:
+    folded = [" ".join(text.split()).lower() for text in references]
+    return [
+        f"the references do not name {name}"
+        for name in evidence.SECTIONS
+        if not any(name.lower() in text for text in folded)
+    ]
+
+
+def _spec_problems(spec: str) -> list[str]:
+    title = "### Requirement: Converge writes the evidence of each freeze"
+    start = spec.index(title)
+    head = " ".join(spec[start : spec.index("#### Scenario", start)].split())
+    names = re.findall(r"\*\*(.+?)\*\*", head)
+    said = re.findall(r"SHALL hold (\w+)", head)[:1]
+    held = _COUNT_WORDS[len(evidence.SECTIONS)]
+    problems = []
+    if names != list(evidence.SECTIONS):
+        problems.append(
+            f"the spec names {names}, the table holds {list(evidence.SECTIONS)}"
+        )
+    if said != [held]:
+        problems.append(f"the spec counts {said}, the table holds {held}")
+    return problems
+
+
+def test_the_references_and_the_spec_name_the_evidence_sections() -> None:
+    texts = [path.read_text(encoding="utf-8") for path in _REFERENCES.glob("*.md")]
+    assert _unnamed(texts) == []
+    assert _spec_problems(_LIVING_SPEC.read_text(encoding="utf-8")) == []
+
+
+def test_the_section_scan_reports_a_missing_name_and_a_wrong_count() -> None:
+    assert _unnamed(["*Gate integrity*, plan\ncheck", "stale-claim candidates"]) == [
+        "the references do not name Test cost"
+    ]
+    spec = _LIVING_SPEC.read_text(encoding="utf-8")
+    assert "**Test cost**" in spec
+    assert "SHALL hold four sections" in spec
+    planted = spec.replace("**Test cost**", "Test cost", 1)
+    assert _spec_problems(planted) == [
+        "the spec names ['Gate integrity', 'Plan check', 'Stale-claim candidates'], "
+        "the table holds ['Gate integrity', 'Plan check', 'Stale-claim candidates', "
+        "'Test cost']"
+    ]
+    planted = spec.replace("SHALL hold four sections", "SHALL hold five sections", 1)
+    assert _spec_problems(planted) == ["the spec counts ['five'], the table holds four"]
