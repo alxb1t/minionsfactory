@@ -8,7 +8,7 @@ The phases: the reservation, its check, the reads of origin, the recovery, and t
 - [x] 2 — Check · moderate
 - [x] 3 — Reads · moderate
 - [x] 4 — Recover · moderate
-- [ ] 5 — Race · moderate
+- [x] 5 — Race · moderate
 
 ## 1 — Reserve
 
@@ -58,9 +58,9 @@ The phases: the reservation, its check, the reads of origin, the recovery, and t
 
 ## 5 — Race
 
-- [ ] 5.1 Add `test_race_two_lines_cut_and_release` to `tests/test_shared_main.py`, marked `slow` ([T1](../../../CODING_STANDARDS.md)): a bare origin and a clone for each line, each line cuts and takes its own number, one line pushes its release first, and the other recovers and releases under the next version.
+- [x] 5.1 Add `test_race_two_lines_cut_and_release` to `tests/test_shared_main.py`, marked `slow` ([T1](../../../CODING_STANDARDS.md)): a bare origin and a clone for each line, each line cuts and takes its own number, one line pushes its release first, and the other recovers and releases under the next version.
   Verify: `uv run pytest -q tests/test_shared_main.py -k test_race_two_lines` exits `0`.
-- [ ] 5.2 In `docs/decisions.md` add `### D101 · Any number of lines ship into one main` after D86, and add D101 to the index line at the top ([D1](design.md#d1)). Amend D86, D20, D47 and D100 where they live, each with an *Amends* line in D101.
+- [x] 5.2 In `docs/decisions.md` add `### D101 · Any number of lines ship into one main` after D86, and add D101 to the index line at the top ([D1](design.md#d1)). Amend D86, D20, D47 and D100 where they live, each with an *Amends* line in D101.
   Verify: `git grep -n "### D101" -- docs/decisions.md` prints a line.
-- [ ] 5.3 In `README.md` change the bullet *One line a repository at a time* to the rule of D101. In `THREAT_MODEL.md` add to the paragraph on what the conductor pushes the branches `mf/changes/<NNNN>`, their end, and the reset of the primary's default branch in a lost race.
+- [x] 5.3 In `README.md` change the bullet *One line a repository at a time* to the rule of D101. In `THREAT_MODEL.md` add to the paragraph on what the conductor pushes the branches `mf/changes/<NNNN>`, their end, and the reset of the primary's default branch in a lost race.
   Verify: `git grep -n "mf/changes/" -- README.md THREAT_MODEL.md` prints a line.

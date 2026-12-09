@@ -161,8 +161,9 @@ the lines the run's close wrote, `wait: ended` and `status`'s lines.
   job tags the release on `origin` once the gate passes on the merge
   ([D97](docs/decisions.md#d97--ci-tags-a-release-that-reaches-main-untagged)). The next run on a machine that pushes
   tags finds it listed.
-- **One line a repository at a time**, across machines: while a cloud session ships a repository, no other machine
-  runs MF's line on it ([D86](docs/decisions.md#d86--one-line-of-mf-a-repository-at-a-time)).
+- **Any number of lines ship into one `main`**, across machines: a cut reserves its number on `origin` as the branch
+  `mf/changes/<NNNN>`, a release reads `origin` before its merge, and a release that loses the race goes back through
+  integrate ([D101](docs/decisions.md#d101--any-number-of-lines-ship-into-one-main)).
 
 ## This repo's gate
 

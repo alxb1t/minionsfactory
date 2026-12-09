@@ -73,7 +73,12 @@ What a security review weighs MF's changes against. Read by the cut, build and c
   no tag for ([D97](docs/decisions.md#d97--ci-tags-a-release-that-reaches-main-untagged)): a merge shaped like a release,
   whoever made its branch, gets a tag, and a tag a person deletes while its merge stays comes back with the next push:
   a revert leaves the merge in the first-parent history, so only a rewrite of the default branch's history or a change
-  to the script stops it.
+  to the script stops it. It also pushes the branches `mf/changes/<NNNN>` that reserve a change number, create-only and at
+  a commit `origin` already holds, and ends each with the push that ships its change; a person who can push a branch can
+  squat a number, and `origin`'s write access is already the trust root
+  ([D101](docs/decisions.md#d101--any-number-of-lines-ship-into-one-main)). In a lost race it resets the primary's default
+  branch to `origin`'s with `reset --hard`, and only when local main is past `origin` by this run's one release merge and the
+  primary and the version's tree are clean.
 - **The viewer runs outside the sandbox** ([D82](docs/decisions.md#d82--the-viewer-is-an-operator-tool)): it reads files a
   worker wrote, each project in a child it kills past its bound, binds `127.0.0.1`, refuses a foreign `Host` and sets every
   string as text. It reads the status log, the run log, a findings file, the queue and `repos` through `skills/mflib/`

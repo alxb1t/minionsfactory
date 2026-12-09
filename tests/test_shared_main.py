@@ -398,11 +398,12 @@ def _driven(
     push: Callable[..., bool] | None = None,
     races: int = 0,
     halted: bool = False,
+    spawn: Callable[..., list[str]] | None = None,
 ) -> tuple[Any, list[str], str | None]:
     """Run `advance` over scripted `stages`; return the run, its steps and its answer.
 
-    Each step says `said`, so with none the release stops at `pre`.
-    `push` stands in for `push_left`; `races` preloads the count; `halted` allows one.
+    Each step says `said`, so with none the release stops at `pre`. `push` and
+    `spawn` stand in for `push_left` and the worker; `races` preloads the count.
     """
     run = conduct["Run"](root, "claude")
     run.races = {"0001-a": races} if races else {}
@@ -415,7 +416,7 @@ def _driven(
     run.stage = lambda version: next(script)
     run.planned_models = lambda change, station: ("model", None, None)
     run.workers = lambda change: {}
-    run.spawn = lambda *_, **__: []
+    run.spawn = spawn or (lambda *_, **__: [])
     run.released_by = lambda change, cwd, step, denied: steps.append(step) or said
     if finish is not None:
         run.finish_release = finish
@@ -802,3 +803,95 @@ def test_lost_race_at_the_second_read_counts(
             "lost the race 3 times in a row — v0.1.0: a person reads the version",
         )
     ]
+
+
+def _built(root: Path, change: str) -> Path:
+    """Return a worktree of branch `change` holding one build commit."""
+    tree = root.parent / change
+    _git(root, "worktree", "add", "-q", "-b", change, str(tree))
+    _commit(tree, {f"build-{change}.txt": ""}, f"build {change}")
+    return tree
+
+
+def _folded(tree: Path, change: str, tag: str) -> str:
+    """Commit and tag `change`'s release as `tag`, archiving it; return the commit."""
+    files = {
+        f"openspec/changes/archive/{change}/proposal.md": "",
+        f"release-{change}.txt": tag,
+    }
+    _commit(tree, files, f"chore(release): {tag}")
+    _git(tree, "tag", tag)
+    return _git(tree, "rev-parse", "HEAD")
+
+
+@pytest.mark.slow
+def test_race_two_lines_cut_and_release(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    conduct, root, origin = _line(tmp_path, monkeypatch)
+    other = _another(tmp_path, origin)
+    conduct["_keep_origin"](other)
+    cut_a = _cutter(conduct, root, tmp_path)
+    cut_b = _cutter(conduct, other, tmp_path)
+    # Each line takes a number of its own; B read 1 before A reserved it.
+    assert cut_a("a") == _QUEUED.format("0001-a")
+    _stale(conduct, monkeypatch, 1)
+    assert cut_b("b") == _QUEUED.format("0002-b")
+    assert _reserved(origin) == ["0001", "0002"]
+    tree_a = _built(root, "0001-a")
+    tree_b = _built(other, "0002-b")
+    run_b = conduct["Run"](other, "claude")
+    released: list[str] = []
+
+    def release_b() -> None:
+        """Release B as `v0.1.0` and push it, the end of its number with it."""
+        released.append(_folded(tree_b, "0002-b", "v0.1.0"))
+        _git(other, "merge", "-q", "--no-ff", "-m", "Merge branch '0002-b'", "0002-b")
+        tip = _git(other, "rev-parse", "main")
+        assert run_b.push([("refs/heads/main", tip)]) is True
+        assert _reserved(origin) == ["0001"]
+
+    def finish(change: str, cwd: Path, denied: list[str]) -> bool:
+        """Merge A's release; B pushes its own after A's last read of origin."""
+        _git(root, "merge", "-q", "--no-ff", "-m", f"Merge branch '{change}'", change)
+        if not released:
+            release_b()
+        return True
+
+    tags = iter(["v0.1.0", "v0.2.0"])
+
+    def spawn(change: str, stage: str, *_: object, **__: object) -> list[str]:
+        """Fold A's release, or merge main into A's branch for the integrate."""
+        if stage == "release":
+            _folded(tree_a, change, next(tags))
+        else:
+            _git(tree_a, "merge", "-q", "--no-edit", "main")
+        return []
+
+    stages = [("release", "clean"), ("integrate", "behind"), ("release", "clean")]
+    run, _, answer = _driven(
+        conduct,
+        monkeypatch,
+        root,
+        tree_a,
+        stages,
+        (),
+        finish=finish,
+        said="said",
+        spawn=spawn,
+    )
+    # mutant: leave the lost race to halt the run
+    assert (answer, run.halts, run.released) == (None, [], ["v0.2.0"])
+    assert _LOST in _events(run)
+    # Origin holds B's release first and A's after it; no reservation is left.
+    subjects = _git(origin, "log", "--first-parent", "--format=%s", "main")
+    assert subjects.splitlines()[:2] == [
+        "Merge branch '0001-a'",
+        "Merge branch '0002-b'",
+    ]
+    assert _git(root, "rev-parse", "main") == _git(origin, "rev-parse", "main")
+    assert _git(root, "rev-parse", "v0.1.0^{commit}") == released[0]
+    assert _git(root, "rev-parse", "v0.2.0^{commit}") == _git(
+        origin, "rev-parse", "main^2"
+    )
+    assert _reserved(origin) == []
