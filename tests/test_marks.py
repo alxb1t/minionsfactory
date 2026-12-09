@@ -399,6 +399,23 @@ def test_text_writers_give_each_mark_its_form() -> None:
     assert marks.plan_check_body("abc", "ok\n") == "base: abc\nok\n"
 
 
+def test_note_text_names_the_designs_or_the_missing_trailer() -> None:
+    proposed = (
+        "- **Proposed:** rewrite the delta's requirement over the default"
+        " branch's text, keeping both edits.\n"
+    )
+    own = f"- **The branch:** `openspec/changes/{_CHANGE}/design.md`\n"
+    assert marks.note_text(_CHANGE, "sdd: First", ["0003-b", "0002-a"]) == (
+        f"## sdd: First\n\n{own}- **The default branch:** "
+        "`openspec/changes/archive/0003-b/design.md`, "
+        f"`openspec/changes/archive/0002-a/design.md`\n{proposed}"
+    )
+    assert marks.note_text(_CHANGE, "line: Second", []) == (
+        f"## line: Second\n\n{own}- **The default branch:** no `Change:` trailer\n"
+        f"{proposed}"
+    )
+
+
 def test_write_stages_the_mark(tmp_path: Path) -> None:
     marks.write(tmp_path, _CHANGE, marks.BUILD_DONE, "head: a\n")
     folder = layout.change_dir(tmp_path, _CHANGE)

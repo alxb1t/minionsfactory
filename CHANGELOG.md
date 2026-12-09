@@ -10,7 +10,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `tests/test_cut_check.py`, `tests/test_cut_pre.py` and `tests/test_evidence.py` pin the rows of `cut_check.ROWS` and `cut_check.JUDGED`, the entries of `cut_pre.CHECKS`, and each case a mutation run found in the cut check's run, `cut_pre.main` and converge's evidence assembly, so the move to one table a checker is proved against today's output (0177-checks, phase 1).
 - Each checker holds its checks as one table in its script: `cut_check.ROWS`, a list of `Row(id, kind, call)` with the judged texts among them; `cut_pre.CHECKS`, `after` included; and `evidence.SECTIONS`, from which `converge.py` builds `evidence.md`. A new check is now one entry, and the output is unchanged (0177-checks, phase 2).
 - `tests/test_cut_check.py`, `tests/test_cut_pre.py` and `tests/test_evidence.py` hold the id lists of the cut skill's Step 8 and the living spec, the check names of the cut skill's first step, and the section names and count of the converge references and the spec equal to the tables, each with a twin that plants a differing text (0177-checks, phase 3).
-- `docs/decisions.md` gains D98, a checker's checks are one table in its script, and a fix note on D77, D79 and D89 naming the table that holds the checks each decision names; `docs/recipes.md` adds *A cut check* and *An evidence section*, the files a new row, precondition or section edits (0177-checks, phase 4).
+- `docs/decisions.md` gains D99, a checker's checks are one table in its script, and a fix note on D77, D79 and D89 naming the table that holds the checks each decision names; `docs/recipes.md` adds *A cut check* and *An evidence section*, the files a new row, precondition or section edits (0177-checks, phase 4).
+
+## [0.141.0] - 2026-12-09
+
+Gate: local 12m23s · CI not read under mf-ship · 0.140.0: local 8m6s · CI not read under mf-ship
+
+- `tests/test_subject_pins.py` pins each commit subject and trailer the scripts write and read by literal, through the code that does it: the amend, land, release, integrate, stack, debt, simplify and move subjects, the `Rescue:`, `Supervisor:`, `Decided-by:` and `Plan-text:` trailers, and the integrate note's join of designs, so a move of a subject to a home shows (0176-subjects, phase 1).
+- `skills/mflib/commits.py` holds a builder for each commit subject, the strict `RELEASE` pattern, `MOVE`, the trailer keys and `trailers(...)`; `marks.note_text` and `skills/mf-ship/assets/probe-spec.md` take the `- **` text out of the conductor, and `check_subjects` of `tests/test_structure.py` lists each script that still spells a head (0176-subjects, phase 2).
+- The conductor, `converge.py`, `gate_check.py`, `release.py`, `integrate.py` and the metric scripts `conformance.py` and `run.py` read and write each subject and trailer through `skills/mflib/commits.py`, so `SUBJECT_SITES` is empty and `layout.MOVE_SUBJECT` is gone. The release subject has one strict pattern: `chore(release): next` is no release commit to the conductor or `integrate.py` (0176-subjects, phase 3).
+- `tests/test_contracts.py` holds each skill file's commit subject and trailer prose equal to the builders of `skills/mflib/commits.py`, and fails naming the file and the text; `skills/mf-integrate/SKILL.md` writes `Change: <change-id>` where it said `<id>` (0176-subjects, phase 4).
+- `docs/decisions.md` gains D98, the home of the commit subjects and trailers, and a `Fix note (D98):` on D21, D42, D53, D60, D61 and D83; `docs/recipes.md` gains the recipe *A commit subject or trailer* (0176-subjects, phase 5).
 
 ## [0.140.0] - 2026-12-08
 

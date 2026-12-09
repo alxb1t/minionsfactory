@@ -9,11 +9,12 @@ import errno
 import os
 import re
 import stat
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Sequence
 from pathlib import Path
 from typing import NamedTuple
 
 from . import layout, statefile
+from .commits import amend
 
 BUILD_DONE = "build.done"
 BUILD_HALT = "build.halt"
@@ -312,8 +313,26 @@ def diagnosis_text(change: str, halt: str) -> str:
     return (
         f"# {change} — rescue diagnosis\n\nhalt: {halt}\nsub-task: none\n"
         "cause: a Verify: changed since the cut\n"
-        f"proposal: commit docs({change}): amend the change directory, then"
+        f"proposal: commit {amend(change)}, then"
         f" conduct.py rejoin {change}, or /mf-ship with no run live\n"
+    )
+
+
+def note_text(change: str, heading: str, designs: Sequence[str]) -> str:
+    """Return one section of the integrate note: its heading and bullets.
+
+    `designs` name the archived changes that moved the requirement; none says so.
+    Why: 0176-subjects design D5.
+    """
+    theirs = ", ".join(
+        f"`openspec/changes/archive/{name}/design.md`" for name in designs
+    )
+    return (
+        f"## {heading}\n\n"
+        f"- **The branch:** `openspec/changes/{change}/design.md`\n"
+        f"- **The default branch:** {theirs or 'no `Change:` trailer'}\n"
+        "- **Proposed:** rewrite the delta's requirement over the default"
+        " branch's text, keeping both edits.\n"
     )
 
 

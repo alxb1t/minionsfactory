@@ -21,7 +21,7 @@ Nothing holds the lists equal, so a row can go missing from one place unseen. Th
 - `cut_pre.py` holds `after` in `CHECKS`, beside the other checks; `main` no longer appends it by hand.
 - `evidence.py` holds `SECTIONS`, an ordered table of section name to producer; `converge.py` builds `evidence.md` from it, with no dict literal of names.
 - Tests pin each table's contents and the cases a mutation run found, then hold the cut skill's id lines, the living spec's id lists, the cut skill's precondition names, the converge references' section names and the spec's section count equal to the tables.
-- `docs/decisions.md` gains D98 and a fix note on D77, D79 and D89; `docs/recipes.md` gains *A cut check* and *An evidence section*.
+- `docs/decisions.md` gains D99 and a fix note on D77, D79 and D89; `docs/recipes.md` gains *A cut check* and *An evidence section*.
 - MODIFIED requirement `A cut's mechanical steps are scripts`: its rows are one table of `cut_check.py`, and a test holds its id lists to it.
 - MODIFIED requirement `Converge writes the evidence of each freeze`: its sections are one table of `evidence.py`, and a test holds their names and count to it.
 

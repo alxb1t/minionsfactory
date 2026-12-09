@@ -67,10 +67,10 @@ Pin today's tables and the cases of a mutation run, move each checker to one tab
 
 ## 4 — Record the rule
 
-- [x] 4.1 **HALT CHECK** `docs/decisions.md` holds no D98 before this phase adds it: no other version has taken the number.
-  Verify: `grep -c -F '### D98 ' docs/decisions.md` prints `0` and exits `1`.
-- [x] 4.2 Add `### D98 · A checker's checks are one table in its script` to `docs/decisions.md` after D97, with the text of [D7](design.md#d7).
-  Verify: `grep -c -F '### D98 · A checker' docs/decisions.md` prints `1`.
+- [x] 4.1 **HALT CHECK** `docs/decisions.md` holds no D99 before this phase adds it: no other version has taken the number.
+  Verify: `grep -c -F '### D99 ' docs/decisions.md` prints `0` and exits `1`.
+- [x] 4.2 Add `### D99 · A checker's checks are one table in its script` to `docs/decisions.md` after D97, with the text of [D7](design.md#d7).
+  Verify: `grep -c -F '### D99 · A checker' docs/decisions.md` prints `1`.
 - [x] 4.3 Add a closing line `Fix note (<YYYY-MM-DD>, 0177-checks): <line>` to each of D77, D79 and D89 in `docs/decisions.md`, saying which table now holds the checks that decision names ([D7](design.md#d7)).
   Verify: `grep -c -F ', 0177-checks): ' docs/decisions.md` prints `3`.
 - [x] 4.4 Add *A cut check* to `docs/recipes.md`: a table of the files a new cut row or precondition edits, with its row and rules, in the form of the recipes there ([D7](design.md#d7)).

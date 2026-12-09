@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import mflib.commits
 import mflib.kept
 import mflib.layout
 import mflib.line
@@ -261,7 +262,7 @@ def check_verify(change: str) -> str:
     """Return the passing verdict; a `Verify:` edited since the cut raises `Stop`."""
     cut = cut_commit(change)
     path = f"openspec/changes/{change}/tasks.md"
-    amend = f"docs({change}): amend the change directory"
+    amend = mflib.commits.amend(change)
     plan, planned = cut, checks(_git("show", f"{cut}:{path}"))
     walk = ["--topo-order", "--reverse", "--format=%h%x09%p%x09%s", f"{cut}..HEAD"]
     log = _git("log", *walk, "--", path)

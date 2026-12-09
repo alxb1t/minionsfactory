@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 from fake_worker import _commit, _git
-from mflib import layout, runlog
+from mflib import commits, layout, runlog
 from old_layout import ENTRIES, LOG, ROLES, plant
 
 
@@ -374,7 +374,7 @@ def test_move_layout_the_record_sits_beside_the_release_ledger(tmp_path: Path) -
 
 
 def test_move_layout_the_subject_names_the_new_folder() -> None:
-    assert layout.MOVE_SUBJECT == "chore(factory): move the run state to .factory/local"
+    assert commits.MOVE == "chore(factory): move the run state to .factory/local"
 
 
 @pytest.mark.parametrize(

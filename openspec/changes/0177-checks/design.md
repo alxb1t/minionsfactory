@@ -28,7 +28,7 @@ The cut skill lists the row ids and the check names by hand, and the living spec
 | [D4](#d4) | `cut_pre.CHECKS` takes `after`, its calls over one `Run` record | `main` then reads the table alone | a fourth field on each triple |
 | [D5](#d5) | `evidence.SECTIONS` is an ordered table of name to producer, and `converge.py` builds the file from it | a section is then one entry | the dict literal in `converge.py` |
 | [D6](#d6) | tests hold the prose's and the spec's lists to the tables, each with a planted twin | a list that drifts fails the gate | generating the prose, or the skill naming the table in place of the ids |
-| [D7](#d7) | D98 records the rule; fix notes, recipes and the spec delta carry it | A7: a decision is edited where it lives | a decision of its own for each checker |
+| [D7](#d7) | D99 records the rule; fix notes, recipes and the spec delta carry it | A7: a decision is edited where it lives | a decision of its own for each checker |
 | [D8](#d8) | the first phase pins the tables' contents and the cases of a mutation run before the tables move | the move is then proved against today's output | pins written after the move |
 
 ### D1
@@ -106,13 +106,13 @@ The tests read the living spec, which the release folds the delta into; the delt
 
 The record, edited where it lives:
 
-- `docs/decisions.md`: D98, after D97, and a closing line `Fix note (<YYYY-MM-DD>, 0177-checks): <what changed>` on each of D77, D79 and D89, the date that of the build. The form is that of the fixer's note in the converge worker reference, with the change id where a card id stands.
+- `docs/decisions.md`: D99, after D97, and a closing line `Fix note (<YYYY-MM-DD>, 0177-checks): <what changed>` on each of D77, D79 and D89, the date that of the build. The form is that of the fixer's note in the converge worker reference, with the change id where a card id stands.
 - `docs/recipes.md`: *A cut check* and *An evidence section*, each in the form of the recipes already there, and the opening line naming both.
 
-D98 reads:
+D99 reads:
 
 ```
-### D98 · A checker's checks are one table in its script
+### D99 · A checker's checks are one table in its script
 
 **A checker holds its checks as one ordered table in its own script — `ROWS` of `cut_check.py`, `CHECKS` of `cut_pre.py`,
 `SECTIONS` of `evidence.py` — and derives its run, its order and its counts from the table. The prose that lists the ids
