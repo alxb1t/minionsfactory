@@ -43,9 +43,10 @@ plan to it, and name the conflict in Step 9. Missing root `AGENTS.md` → **halt
 `## For the cut` item for this change.
 
 - **Under the switch** — an unplaced fact that fails (Step 3), and a plan-review doubt that changes a decision or survives
-  the second review (Step 8.5), take the recommended option. The cut adds
-  `| C<n> | decided by the cutter: <what> | <reason> |` to the brief's `## Decisions` table, `<n>` one above its last
-  `C` row, else 1.
+  the second review (Step 8.5), take the recommended option. Before the commit, the cut adds
+  `| C<n> | decided by the cutter: <what> | <reason> |` to the `## Decisions` table of
+  `openspec/changes/<change-id>/brief.md`, the brief's copy, `<n>` one above that copy's last `C` row, else 1. A row
+  names nothing outside the repository.
 - **Without the switch** — each of those is a halt.
 - **Always a halt** — a `## Dependencies` row the brief's `## Dependencies` does not list for this change, package and
   constraint as written, a self-check item the cut cannot meet, a doubt with no clear recommendation, a `debt:` id not
@@ -179,8 +180,10 @@ Unattended, the branch and its worktree stand, made by the run: skip this step. 
 In this order: `proposal.md` → the `specs/` delta and `design.md` → `tasks.md`. A `brief` → first run
 `uv run --script scripts/cut_context.py <brief> <change-id> --scaffold`, from the worktree root. It writes what the brief
 already says — `proposal.md`'s frontmatter, title, one line and `## Not in this change`, `design.md`'s `## Decisions`
-table and `## Dependencies`, `tasks.md`'s `## Progress` and phase headings — and writes none, exit 1, when one exists
-or a phase has no rating. Write the rest into those files by `Edit`, in the same order. Take each artifact's structure
+table and `## Dependencies`, `tasks.md`'s `## Progress` and phase headings — and `brief.md`, the brief's copy, its text as
+read, which ships and archives with the change. It writes none, exit 1, when one exists, a phase has no rating or
+`brief_check.py --outside` prints a line: the brief names a place outside the repository. Write the rest into
+`proposal.md`, `design.md` and `tasks.md` by `Edit`, in the same order. Take each artifact's structure
 from the pack's skeletons: run no `openspec instructions`, and read no archived change as an example. No `brief` →
 before each artifact, run `openspec instructions <artifact> --change <change-id>` and follow its structure. Write to the
 [input contract](#input-contract), the [prose rules](#prose-rules) and the
@@ -342,7 +345,8 @@ nothing there. Then suggest models, as [Suggesting models](references/models.md#
 
 Unattended, there is no hold to stop, and `conduct.py` wrote `.minions/changes/<change-id>/models.toml` when it queued
 the cut: write none, and leave it as it stands, which the run's check compares. After the commit, add
-`Cut <YYYY-MM-DD> as <change-id> at <short sha>.` on its own line after the brief's `## For the cut` list. The last line:
+`Cut <YYYY-MM-DD> as <change-id> at <short sha>.` on its own line after the `## For the cut` list of the brief it was
+given, never its copy: the line names the commit, which no file of that commit can hold. The last line:
 `Next: the run builds it.`
 
 ## Input contract
@@ -433,7 +437,8 @@ Rules for a change's artifacts only; `mf-build` does not carry them.
 ## Never
 
 - Never build, or edit anything outside `openspec/changes/<change-id>/` and `.minions/changes/<change-id>/`, save,
-  unattended, the brief's `Cut` line and `decided by the cutter` rows.
+  unattended, the `Cut` line in the brief it was given, after the commit. The `decided by the cutter` rows go to
+  `openspec/changes/<change-id>/brief.md`, before the commit, and name nothing outside the repository.
 - Never run `mf-simplify`, review, converge or release; never push or merge.
 - Never commit a `## Dependencies` that is not `None.` before the human's OK; unattended, before the brief's
   `## Dependencies` lists each row for this change, as written.

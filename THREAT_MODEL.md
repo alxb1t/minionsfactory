@@ -94,8 +94,8 @@ What a security review weighs MF's changes against. Read by the cut, build and c
 
 ## Entry points
 
-- A brief, and the change directory the cut writes from it; an unattended cutter also writes the brief's `Cut` line and
-  `decided by the cutter` rows back, through an edit rule for the whole file. No package's approval is read from the brief
+- A brief, and the change directory the cut writes from it, `brief.md` the brief's copy; an unattended cutter adds its
+  `decided by the cutter` rows to that copy and writes the brief's `Cut` line back, through an edit rule for the whole file. No package's approval is read from the brief
   after the person's act: `conduct.py cut` copies the item's `## Dependencies` rows into the home queue, a `rejoin` keeps the
   queued rows and takes a row they lack only with `--yes <hash>` of the new rows, a command the person runs, and the station
   compares the committed `design.md` with that copy

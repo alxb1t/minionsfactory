@@ -5,7 +5,7 @@ The phases: the pins and the check, the brief ships, the roadmap, the mutation b
 ## Progress
 
 - [x] 1 — pins and the check · moderate
-- [ ] 2 — the brief ships · hard
+- [x] 2 — the brief ships · hard
 - [ ] 3 — the roadmap · moderate
 - [ ] 4 — the mutation budget · moderate
 - [ ] 5 — the planner · hard
@@ -27,15 +27,15 @@ The phases: the pins and the check, the brief ships, the roadmap, the mutation b
 
 ## 2 — the brief ships
 
-- [ ] 2.1 In `skills/mf-cut-change/scripts/cut_context.py`, make `scaffold` write `brief.md`, the text of `brief` as read, beside the other files ([D24](design.md#d24)): refused with the others when it exists, named in the printed line, and in the module docstring. It first runs `brief_check.py --outside` and writes none, exit 1, when that prints a line.
+- [x] 2.1 In `skills/mf-cut-change/scripts/cut_context.py`, make `scaffold` write `brief.md`, the text of `brief` as read, beside the other files ([D24](design.md#d24)): refused with the others when it exists, named in the printed line, and in the module docstring. It first runs `brief_check.py --outside` and writes none, exit 1, when that prints a line.
   Verify: `git grep -n -F 'brief.md' -- skills/mf-cut-change/scripts/cut_context.py` prints a line.
-- [ ] 2.2 Add `test_the_scaffold_copies_the_brief` (byte for byte), `test_the_scaffold_refuses_a_brief_copy_that_exists` and `test_the_scaffold_refuses_a_brief_naming_a_place_outside` to `tests/test_cut_context.py`; its `test_the_scaffold_refuses_a_file_that_exists` and `test_the_tasks_scaffold_lists_each_phase` take `brief.md` into what they expect.
+- [x] 2.2 Add `test_the_scaffold_copies_the_brief` (byte for byte), `test_the_scaffold_refuses_a_brief_copy_that_exists` and `test_the_scaffold_refuses_a_brief_naming_a_place_outside` to `tests/test_cut_context.py`; its `test_the_scaffold_refuses_a_file_that_exists` and `test_the_tasks_scaffold_lists_each_phase` take `brief.md` into what they expect.
   Verify: `uv run pytest tests/test_cut_context.py -n auto -q` exits `0`.
-- [ ] 2.3 In `skills/mf-cut-change/SKILL.md`: Step 6 names the files the scaffold writes, `brief.md` as the brief's copy; the unattended switch adds its `C<n>` rows to `openspec/changes/<change-id>/brief.md` before the commit, `<n>` one above that copy's last `C` row, naming nothing outside the repository; the `Cut` line stays in the brief it was given, after the commit; *Never* names each.
+- [x] 2.3 In `skills/mf-cut-change/SKILL.md`: Step 6 names the files the scaffold writes, `brief.md` as the brief's copy; the unattended switch adds its `C<n>` rows to `openspec/changes/<change-id>/brief.md` before the commit, `<n>` one above that copy's last `C` row, naming nothing outside the repository; the `Cut` line stays in the brief it was given, after the commit; *Never* names each.
   Verify: `git grep -n -F 'openspec/changes/<change-id>/brief.md' -- skills/mf-cut-change/SKILL.md` prints a line.
-- [ ] 2.4 In `skills/mf-supervise/SKILL.md` add to the table of what the supervisor may not do: edit the change's `brief.md`, which is the cut's record, read as evidence.
+- [x] 2.4 In `skills/mf-supervise/SKILL.md` add to the table of what the supervisor may not do: edit the change's `brief.md`, which is the cut's record, read as evidence.
   Verify: `git grep -n -F 'brief.md' -- skills/mf-supervise/SKILL.md` prints a line.
-- [ ] 2.5 Run the skill tests, which read both skills' text.
+- [x] 2.5 Run the skill tests, which read both skills' text.
   Verify: `uv run pytest tests/test_skills.py tests/test_cut_context.py -n auto -q` exits `0`.
 
 ## 3 — the roadmap
