@@ -1515,6 +1515,14 @@ def test_s_a_tags_that_is_no_bool_stops(value: str) -> None:
     _stopped(conduct, "_pushes_tags", f"{path}: `tags` is not true or false")
 
 
+@pytest.mark.parametrize("value", ["0", "-1", '"2"', "true"])
+def test_s_a_run_usd_that_is_no_positive_number_stops(value: str) -> None:
+    conduct = _conduct()
+    path = _toml(f"[budget]\nrun_usd = {value}\n")
+
+    _stopped(conduct, "_budget", f"{path}: `run_usd` is not a number above 0")
+
+
 @pytest.mark.parametrize(
     "text",
     [

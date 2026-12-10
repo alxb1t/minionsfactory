@@ -210,6 +210,37 @@ def test_three_refusals_write_a_failed_line(
 
 
 @pytest.mark.slow
+def test_a_failed_fetch_of_the_log_is_unreachable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    conduct, root, origin = _line(tmp_path)
+    other = tmp_path / "other"
+    _git(tmp_path, "clone", "-q", str(origin), str(other))
+    _git(other, "switch", "-q", "--orphan", "log")
+    (other / "runs").mkdir()
+    (other / "runs" / "20261101-090000.md").write_text("# Ship run 20261101-090000\n")
+    _git(other, "add", "runs")
+    _git(other, "commit", "-q", "-m", "another line's log")
+    _git(other, "push", "-q", "origin", f"HEAD:{_LOG}")
+    refs = _git(root, "for-each-ref")
+    names = conduct["main"].__globals__
+    real = names["_remote"]
+
+    def failing(primary: Path, *args: str, **kwargs: Any) -> Any:  # noqa: ANN401
+        if args[0] == "fetch":
+            return subprocess.CompletedProcess(args, 1, "", "fatal: no route\n")
+        return real(primary, *args, **kwargs)
+
+    monkeypatch.setitem(names, "_remote", failing)
+
+    with pytest.raises(conduct["Unreachable"]):
+        conduct["_fetch_log"](root, str(origin))
+
+    assert _git(root, "for-each-ref") == refs
+    assert not (root / ".git" / "FETCH_HEAD").exists()
+
+
+@pytest.mark.slow
 def test_no_opt_in_pushes_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
