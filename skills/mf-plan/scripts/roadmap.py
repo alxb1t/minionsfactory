@@ -111,17 +111,8 @@ def archived(ref: str) -> list[str]:
     return [name for name in listing.split("\0") if name]
 
 
-def open_versions() -> list[str]:
-    """Return the last part of each branch name, local and remote: a version open.
-
-    e.g. "0183-brief" for `refs/heads/0183-brief`
-    """
-    refs = git("for-each-ref", "--format=%(refname)", "refs/heads", "refs/remotes")
-    return [Path(name).name for name in refs.splitlines() if name]
-
-
 def done(slug: str, names: list[str]) -> bool:
-    """Return whether `names` hold `<digits>-<slug>`, the slug whole: archived or open.
+    """Return whether `names` hold `<digits>-<slug>`, the slug whole: archived.
 
     e.g. "queues", ["0083-plan-queues"] → False
     """
@@ -129,14 +120,14 @@ def done(slug: str, names: list[str]) -> bool:
 
 
 def next_row(ref: str) -> str:
-    """Return the first row not archived at `ref` nor on a branch, as a line, or `done`.
+    """Return the first row not archived at `ref`, as a line, or `done`.
 
     e.g. "brief minor · the brief's one schema · draft docs/refactoring/drafts/b.md"
     """
     if ref.startswith("-"):
         raise Refused(f"{ref} is no revision")
     table = rows(git("show", f"{ref}:{ROADMAP}"))
-    names = archived(ref) + open_versions()
+    names = archived(ref)
     for row in table:
         if not done(row.slug, names):
             text = f"{row.slug} {row.bump} · {row.what}"

@@ -10,7 +10,7 @@ The phases: the pins and the check, the brief ships, the roadmap, the mutation b
 - [x] 4 — the mutation budget · moderate
 - [x] 5 — the planner · hard
 - [x] 6 — the package stop · moderate
-- [ ] 7 — the archive alone · moderate
+- [x] 7 — the archive alone · moderate
 
 ## 1 — pins and the check
 
@@ -98,11 +98,11 @@ The phases: the pins and the check, the brief ships, the roadmap, the mutation b
 
 ## 7 — the archive alone
 
-- [ ] 7.1 In `skills/mf-plan/scripts/roadmap.py` take `open_versions` out: `next_row` reads `archived(ref)` alone, as [D5](design.md#d5), [D25](design.md#d25) and [D26](design.md#d26) say, and the docstrings of `done` and `next_row` say "archived" and no longer "or open" or "nor on a branch". Delete `test_a_version_open_on_a_branch_is_no_next_row` from `tests/test_roadmap.py`, the test the round-1 fix added and the `## Tests` table never named.
+- [x] 7.1 In `skills/mf-plan/scripts/roadmap.py` take `open_versions` out: `next_row` reads `archived(ref)` alone, as [D5](design.md#d5), [D25](design.md#d25) and [D26](design.md#d26) say, and the docstrings of `done` and `next_row` say "archived" and no longer "or open" or "nor on a branch". Delete `test_a_version_open_on_a_branch_is_no_next_row` from `tests/test_roadmap.py`, the test the round-1 fix added and the `## Tests` table never named.
   Verify: `grep -c open_versions skills/mf-plan/scripts/roadmap.py` prints `0`.
-- [ ] 7.2 In `skills/mf-plan/SKILL.md`, Step 6's item 3 runs `conduct.py status` under `decide=recommended` too and asks nothing there: when it names a version or a queued cut whose id is `<digits>-<slug>` for the slug of a `## For the cut` item, that is the same slug stop ([D6](design.md#d6)): queue nothing, leave the row under `## Open` and name the entry in the close-out.
+- [x] 7.2 In `skills/mf-plan/SKILL.md`, Step 6's item 3 runs `conduct.py status` under `decide=recommended` too and asks nothing there: when it names a version or a queued cut whose id is `<digits>-<slug>` for the slug of a `## For the cut` item, that is the same slug stop ([D6](design.md#d6)): queue nothing, leave the row under `## Open` and name the entry in the close-out.
   Verify: `git grep -n -F 'same slug' -- skills/mf-plan/SKILL.md` prints a line.
-- [ ] 7.3 In `THREAT_MODEL.md`, *Surfaces* adds the same slug stop to the stops of `skills/mf-plan/SKILL.md` held by prose, beside the premise conflict and the surface of the threat model.
+- [x] 7.3 In `THREAT_MODEL.md`, *Surfaces* adds the same slug stop to the stops of `skills/mf-plan/SKILL.md` held by prose, beside the premise conflict and the surface of the threat model.
   Verify: `git grep -n -F 'same slug' -- THREAT_MODEL.md` prints a line.
-- [ ] 7.4 Run the tests this phase reaches: the roadmap, the skills' text, the structure rules and the guardrails.
+- [x] 7.4 Run the tests this phase reaches: the roadmap, the skills' text, the structure rules and the guardrails.
   Verify: `uv run pytest tests/test_roadmap.py tests/test_skills.py tests/test_structure.py tests/test_guardrails.py -n auto -q` exits `0`.

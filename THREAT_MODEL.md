@@ -191,8 +191,8 @@ hooks reshape the whole run, is on it.
 - `skills/mf-rescue/SKILL.md` — the rescue's bounds, which never take a security `critical` or `high` card.
 - `skills/mf-supervise/SKILL.md` — the supervisor's bounds, which never take a security `critical` or `high` card.
 - `skills/mf-plan/SKILL.md` — its close, the one shell command a planning session runs outside the sandbox, and the stops
-  of `decide=recommended`: the package stop, held by `brief_check.py --decided`, and the premise conflict, no clear
-  recommendation and a surface of this list, held by prose.
+  of `decide=recommended`: the package stop, held by `brief_check.py --decided`, and the premise conflict, the
+  same slug stop, no clear recommendation and a surface of this list, held by prose.
 - `skills/mf-bootstrap/SKILL.md` — how the templates become a new repo's gate and ignore list.
 - `Makefile` — the gate's recipe.
 - `GNUmakefile` — make reads it before `Makefile`.

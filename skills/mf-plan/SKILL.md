@@ -163,7 +163,11 @@ A hard close then queues the cut:
    that exit 1 is the package stop ([D103](../../docs/decisions.md#d103--the-planner-decides-by-its-recommendations-and-a-mutation-run-has-a-wall-budget)) — queue
    nothing, leave the row under `## Open` and name the package in the close-out.
 3. **The question,** once, unless `then=ship` or `decide=recommended` was given. First run `uv run --script ../mf-ship/scripts/conduct.py status`
-   in the primary checkout. Show each `## For the cut` item as the brief now holds it, its `models:` line and
+   in the primary checkout, under `decide=recommended` too. Under it, ask nothing: when `status` names a version or a
+   queued cut whose id is `<digits>-<slug>` for the slug of a `## For the cut` item, that is the same slug stop
+   ([D103](../../docs/decisions.md#d103--the-planner-decides-by-its-recommendations-and-a-mutation-run-has-a-wall-budget)) — queue
+   nothing, leave the row under `## Open` and name the entry in the close-out. Where the question is asked, show each
+   `## For the cut` item as the brief now holds it, its `models:` line and
    Acceptance included, each `## Dependencies` row, and what `status` prints: each open version or queued cut it names that is not at a halt,
    the run the yes joins or starts takes too. Then ask "confirm, and queue it?".
 4. **Yes, `then=ship` or `decide=recommended`:** the executor from runtime evidence — Claude Code → `claude`; Codex → `codex`. For each

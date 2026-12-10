@@ -97,17 +97,6 @@ def test_next_prints_the_first_row_not_archived(
     assert _next(tmp_path, capsys) == (0, "plan-files minor · the plan files\n", "")
 
 
-def test_a_version_open_on_a_branch_is_no_next_row(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    _repo(tmp_path, _table("brief", "plan-files"))
-    _git(tmp_path, "branch", "0183-brief")
-    monkeypatch.chdir(tmp_path)
-    assert _next(tmp_path, capsys) == (0, "plan-files minor · the plan files\n", "")
-
-
 def test_a_suffix_is_no_archive_of_a_slug(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
