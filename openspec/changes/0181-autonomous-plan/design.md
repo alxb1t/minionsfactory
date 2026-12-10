@@ -142,7 +142,7 @@ Built by `cloud-line`.
 
 ### D21
 
-`docs/decisions.md` takes D103 and D104 in its *Planning* group, and the delta its requirements.
+`docs/decisions.md` takes D103 and D104 in its *Planning* group, and the delta its requirements. D104 amends [D6](../../../docs/decisions.md#d6--a-changes-artifacts-are-its-record) with D58: `brief.md`, copied into the change by the cut, is part of its record, the one planning document D6 lets stand beside the four.
 
 ### D22
 

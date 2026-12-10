@@ -76,7 +76,7 @@ The phases: the pins and the check, the brief ships, the roadmap, the mutation b
   Verify: `git grep -n -F 'brief.md' -- docs/decisions.md` prints a line.
 - [ ] 5.5 Edit D59 in `docs/decisions.md` where it lives: under `decide=recommended` the person's yes at the close is the planner's own confirm, and the planner queues as `then=ship` does.
   Verify: `git grep -n -F 'own confirm' -- docs/decisions.md` prints a line.
-- [ ] 5.6 In `docs/decisions.md` add `### D103`, the planner decides by its recommendations and a mutation run has a wall budget, and `### D104`, the line's plan is tracked and the brief ships with its change, in *Planning* after D80, each with *Why*, *Accepts*, *Rejected* and *Amends* (D59 for D103, D58 for D104), and add both ids to the index lines of the page's head.
+- [ ] 5.6 In `docs/decisions.md` add `### D103`, the planner decides by its recommendations and a mutation run has a wall budget, and `### D104`, the line's plan is tracked and the brief ships with its change, in *Planning* after D80, each with *Why*, *Accepts*, *Rejected* and *Amends* (D59 for D103, D58 and D6 for D104), and add both ids to the index lines of the page's head. Edit D6 in `docs/decisions.md` where it lives, as D58 is: a change's record is `proposal.md`, `design.md`, `tasks.md`, the spec delta and `brief.md`, the brief the cut copied into it; no other planning document is kept beside them.
   Verify: `git grep -n -F '### D104' -- docs/decisions.md` prints a line.
 - [ ] 5.7 Run the record's tests: the skills' text, the structure rules and the guardrails.
   Verify: `uv run pytest tests/test_skills.py tests/test_structure.py tests/test_guardrails.py -n auto -q` exits `0`.
