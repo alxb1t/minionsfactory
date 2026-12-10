@@ -637,6 +637,20 @@ def ship_tags(data: dict[str, Any]) -> bool:
     return value
 
 
+def ship_log(data: dict[str, Any]) -> bool:
+    """Return `log` of `[push]` in `data`, False when none is set.
+
+    A value that is no boolean raises `Broken`. Why: 0182-cloud-line design D24.
+    """
+    table = data.get("push")
+    if not isinstance(table, dict) or "log" not in table:
+        return False
+    value = table["log"]
+    if not isinstance(value, bool):
+        raise Broken(layout.ship_file(), "`log` is not true or false")
+    return value
+
+
 def probe_executor(mark: Path) -> str:
     """Return the executor a probe mark's name holds.
 

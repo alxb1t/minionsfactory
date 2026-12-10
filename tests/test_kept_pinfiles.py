@@ -495,3 +495,28 @@ def test_ship_tags_a_value_that_is_no_boolean_is_broken(value: object) -> None:
     assert raised.value.path == layout.ship_file()
     assert raised.value.phrase == "`tags` is not true or false"
     assert str(raised.value) == f"{layout.ship_file()}: `tags` is not true or false"
+
+
+@pytest.mark.parametrize(
+    ("data", "log"),
+    [
+        ({}, False),
+        ({"push": 1}, False),
+        ({"push": {}}, False),
+        ({"push": {"tags": True}}, False),
+        ({"push": {"log": True}}, True),
+        ({"push": {"log": False, "tags": True}}, False),
+    ],
+)
+def test_ship_log_reads_the_push_table(data: dict[str, Any], log: bool) -> None:
+    assert kept.ship_log(data) is log
+
+
+@pytest.mark.parametrize("value", ["true", "yes", 1, 0, 1.0, [True], {"a": 1}])
+def test_ship_log_refuses_a_non_boolean(value: object) -> None:
+    with pytest.raises(kept.Broken) as raised:
+        kept.ship_log({"push": {"log": value}})
+
+    assert raised.value.path == layout.ship_file()
+    assert raised.value.phrase == "`log` is not true or false"
+    assert str(raised.value) == f"{layout.ship_file()}: `log` is not true or false"

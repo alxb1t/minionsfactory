@@ -73,6 +73,10 @@ PUSH_RETRIES = (0, 10)
 # number. Why: 0179-shared-main design D2.
 RESERVE = "refs/heads/mf/changes/"
 RESERVE_TRIES = 8
+# The run log's branch on origin, and the tries at a push it refuses.
+# Why: 0182-cloud-line design D26.
+LOG_REF = "refs/heads/mf/log"
+LOG_TRIES = 3
 # The lost races in a row that halt a version. Why: 0179-shared-main design D5.
 RACES = 3
 REJOIN_POLL = 10
@@ -2531,6 +2535,108 @@ def _fetch_default(
         notes.append(f"fast-forwarded {default} to {base[:7]}")
 
 
+def _fetch_log(primary: Path, url: str) -> str | None:
+    """Return the tip of origin's `mf/log`, its objects in the primary; None for none.
+
+    The fetch writes no ref and no `FETCH_HEAD`; a listing or fetch that fails is
+    `Unreachable`. Why: 0182-cloud-line design D26, D38.
+    """
+    done = _remote(primary, "ls-remote", "--", url, LOG_REF)
+    if done.returncode != 0:
+        raise Unreachable(1, _why(done))
+    listed = (line.partition("\t") for line in done.stdout.splitlines())
+    tip = next((sha for sha, _, ref in listed if ref == LOG_REF), None)
+    if tip is None:
+        return None
+    if _outside(primary, "cat-file", "-e", f"{tip}^{{commit}}").returncode == 0:
+        return tip
+    done = _remote(
+        primary,
+        *("fetch", "--no-tags", "--no-write-fetch-head", "--", url, LOG_REF),
+        timeout=PUSH_TIMEOUT,
+        keep=True,
+    )
+    if done.returncode != 0:
+        raise Unreachable(1, _why(done))
+    return tip
+
+
+def _log_commit(
+    primary: Path, tip: str | None, files: dict[str, str], message: str
+) -> str:
+    """Return a commit of `files` over `tip`, its parent; built in a scratch index.
+
+    No `tip` starts from an empty index, with no parent. Nothing is pushed.
+    Why: 0182-cloud-line design D26.
+    """
+    with mflib.layout.scratch() as scratch:
+        env = {**os.environ, "GIT_INDEX_FILE": str(Path(scratch) / "index")}
+        index = functools.partial(_run, primary, env=env)
+        steps = [index("read-tree", tip)] if tip else []
+        for path, text in files.items():
+            blob = _git_input(
+                primary, text, "hash-object", "-w", "--no-filters", "--stdin"
+            )
+            info = f"100644,{blob.strip()},{path}"
+            steps.append(index("update-index", "--add", "--cacheinfo", info))
+        steps.append(tree := index("write-tree"))
+        if failed := next((done for done in steps if done.returncode != 0), None):
+            raise Stop(2, f"conduct: cannot run — the log's index: {_why(failed)}")
+    parent = ("-p", tip) if tip else ()
+    return _git(
+        primary,
+        *STEP_OPTIONS,
+        *("commit-tree", tree.stdout.strip(), *parent, "-m", message),
+    ).strip()
+
+
+def _push_branch(
+    primary: Path,
+    url: str,
+    files: dict[str, str],
+    appends: dict[str, str],
+    message: str,
+) -> str | None:
+    """Commit onto origin's `mf/log` tip and push it; None once pushed, else why not.
+
+    `files` maps a path to its text, `appends` a path to a line added to the tip's
+    text; a tip that holds the line already is no change. Why: 0182-cloud-line D26.
+    """
+    push = (_kept_origin(primary) or _urls(primary))[1][0]
+    why = ""
+    for _ in range(LOG_TRIES):
+        try:
+            tip = _fetch_log(primary, url)
+        except Unreachable as down:
+            why = str(down)
+            continue
+        written = dict(files)
+        for path, line in appends.items():
+            held = (_show(primary, tip, path) if tip else None) or ""
+            if line not in held.splitlines():
+                ended = held if not held or held.endswith("\n") else f"{held}\n"
+                written[path] = f"{ended}{line}\n"
+        if not written:
+            return None
+        commit = _log_commit(primary, tip, written, message)
+        try:
+            _scan(primary, tip, commit)
+        except Stop as stop:
+            secret = "holds a secret" in str(stop)
+            return "held · cause secret" if secret else "held · cause scan"
+        done = _remote(
+            primary,
+            *("push", "--no-verify", "--porcelain"),
+            *(f"--force-with-lease={LOG_REF}:{tip or ''}", "--", push),
+            f"{commit}:{LOG_REF}",
+            timeout=PUSH_TIMEOUT,
+        )
+        if done.returncode == 0:
+            return None
+        why = _why(done)
+    return f"failed · {why}"
+
+
 def _unpushed(
     primary: Path,
     first_read: bool = False,
@@ -4615,6 +4721,10 @@ class Run:
         self.cap: int | None = None
         # Whether this machine pushes tags. Why: 0132-cloud-run design D1.
         self.tags: bool = True
+        # Whether this machine pushes its run log, and the lock its pushes take.
+        # Why: 0182-cloud-line design D24, D28.
+        self.log_push: bool = False
+        self.log_lock = threading.Lock()
         # Whether `push_left` reads at the run's start. Why: 0132-cloud-run design D3.
         self.fresh: bool = False
         # Whether the log said a checker on a missing Codex runs on Claude.
@@ -4699,6 +4809,29 @@ class Run:
                 self.seen_halts[who] = seen
         cause = mflib.runlog.cause_suffix(cause_of(who, reason))
         self.log.event(who, "halt", f"{reason}{cause}")
+
+    def push_log(self, who: str, event: str) -> None:
+        """Push the run log to origin's `mf/log` after a `PUSHED` event; halt nothing.
+
+        A push held or failed writes the event `log` of `run`; `who` is the hook's.
+        Why: 0182-cloud-line design D25, D27, D28.
+        """
+        if event not in mflib.runlog.PUSHED or self.offline:
+            return
+        try:
+            if (url := _read_url(self.primary, first_read=False)) is None:
+                return
+            with self.log_lock:
+                files = {
+                    f"runs/{self.log.path.name}": mflib.statefile.read(self.log.path)
+                }
+                message = f"log: {self.log.stamp} · {event}"
+                detail = _push_branch(self.primary, url, files, {}, message)
+        except (Stop, OSError) as error:
+            detail = f"failed · {error}"
+        if detail is not None:
+            with contextlib.suppress(OSError):
+                self.log.event("run", "log", detail)
 
     def logged(self, change: str, event: str, detail: str) -> None:
         """Write one run-log line for `change`.
@@ -7434,6 +7567,8 @@ class Run:
         worker = " · worker MF_SHIP_AGENT" if os.environ.get("MF_SHIP_AGENT") else ""
         names = " ".join(version.change for version in versions) or "none"
         names += f" · cuts {' '.join(cuts)}" if cuts else ""
+        if self.log_push:
+            self.log.after = self.push_log
         self.log.held = []
         self.fresh = True
         self.push_left(RETRIES)
@@ -8223,6 +8358,7 @@ def run(cwd: Path, executor: str, detach: bool) -> int:
         primary = preconditions(cwd, executor)
         cap = _cap()
         tags = _pushes_tags()
+        log_push = _pushes_log()
         if not (started := mflib.platform.process(os.getpid(), "lstart")):
             raise Stop(2, "run: cannot run — ps cannot read this run's start time")
         moving = _is_folder(primary / mflib.layout.MINIONS)
@@ -8266,6 +8402,7 @@ def run(cwd: Path, executor: str, detach: bool) -> int:
         conductor.upgrade_notes = notes
         conductor.cap = cap
         conductor.tags = tags
+        conductor.log_push = log_push
         try:
             code = conductor.ship()
         # why: a conductor failure is logged as the run's halt, never a traceback.
@@ -8452,6 +8589,18 @@ def _pushes_tags() -> bool:
     path, data = _ship_file()
     try:
         return mflib.kept.ship_tags(data)
+    except mflib.kept.Broken as error:
+        raise Stop(2, f"{path}: {error.phrase}") from None
+
+
+def _pushes_log() -> bool:
+    """Return whether this machine pushes its run log: `log` under `[push]`.
+
+    No table and no key give False. Why: 0182-cloud-line design D24.
+    """
+    path, data = _ship_file()
+    try:
+        return mflib.kept.ship_log(data)
     except mflib.kept.Broken as error:
         raise Stop(2, f"{path}: {error.phrase}") from None
 

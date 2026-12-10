@@ -44,6 +44,7 @@ def test_case_a_the_event_list_is_exactly_its_names() -> None:
         *("rescue", "move", "cut", "supervise", "wait", "stacked", "reset", "notes"),
         *("limited", "sync", "codex"),
         "converge skipped",
+        "log",
     )
 
 
@@ -342,6 +343,40 @@ def test_case_d_an_append_waits_for_the_process_lock(tmp_path: Path) -> None:
     child.join(timeout=10)
 
     assert log.path.read_text() == f"{title}10:20:30 · run · start — x\n"
+
+
+def test_the_after_hook_runs_for_pushed_events_only(tmp_path: Path) -> None:
+    log = _log(tmp_path / "runs", "20261101-100000")
+    called: list[tuple[str, str, bool, int]] = []
+    log.after = lambda who, event: called.append(
+        (who, event, log.lock.locked(), len(log.path.read_text().splitlines()))
+    )
+
+    assert runlog.PUSHED == ("finish", "halt", "done")
+    for name in runlog.EVENTS:
+        log.event("0001-a", name, "x")
+
+    # The hook runs after the line is written, outside the log's lock: the title,
+    # the blank line, then one line an event, its own the last.
+    assert called == [
+        ("0001-a", name, False, 3 + runlog.EVENTS.index(name)) for name in runlog.PUSHED
+    ]
+
+
+def test_a_held_event_reaches_the_hook_when_written(tmp_path: Path) -> None:
+    log = _log(tmp_path / "runs", "20261101-100000")
+    called: list[tuple[str, str]] = []
+    log.after = lambda who, event: called.append((who, event))
+
+    log.held = []
+    log.event("run", "halt", "x")
+    assert called == []
+    # mutant: call the hook before the `held` check
+    held, log.held = log.held, None
+    for event in held:
+        log.event(*event)
+
+    assert called == [("run", "halt")]
 
 
 @pytest.mark.usefixtures("clock")

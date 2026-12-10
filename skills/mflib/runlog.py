@@ -8,7 +8,7 @@ import os
 import re
 import threading
 import time
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import NamedTuple
@@ -25,7 +25,10 @@ EVENTS = (
     *("rescue", "move", "cut", "supervise", "wait", "stacked", "reset", "notes"),
     *("limited", "sync", "codex"),
     "converge skipped",
+    "log",
 )
+# The events after which the log reaches origin. Why: 0182-cloud-line design D25.
+PUSHED = ("finish", "halt", "done")
 # Why: 0148-run-fields design D3.
 CAUSES = (
     *("plan-text", "gate-red", "check-red", "worker", "limit", "probe", "merge"),
@@ -277,6 +280,8 @@ class RunLog:
         self.runs = runs
         self.lock = threading.Lock()
         self.held: list[tuple[str, str, str]] | None = None
+        # Called with `(who, event)` after a `PUSHED` event is written.
+        self.after: Callable[[str, str], None] | None = None
         flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
         folder = _runs_fd(runs)
         try:
@@ -296,10 +301,10 @@ class RunLog:
             os.close(folder)
 
     def event(self, who: str, event: str, detail: str) -> None:
-        """Append the event's line; while `held` is a list, the event waits there.
+        """Append the event's line, then run `after` unlocked for a `PUSHED` event.
 
-        A link, a hard link or a pipe at the log raises `OSError`, and nothing is
-        written. Why: 0140-run-log's converge card S2.
+        While `held` is a list, the event waits there. A link, a hard link or a pipe at
+        the log raises `OSError`, nothing written. Why: 0140 card S2; 0182 design D25.
         """
         if self.held is not None:
             self.held.append((who, event, detail))
@@ -311,6 +316,8 @@ class RunLog:
                 statefile.append(self.path.name, text, folder, one_name=True)
             finally:
                 os.close(folder)
+        if self.after is not None and event in PUSHED:
+            self.after(who, event)
 
 
 class Tail:
