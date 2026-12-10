@@ -5,7 +5,7 @@ The phases, each green on its own: the log on origin, the reader, the budget, th
 ## Progress
 
 - [x] 1 — the log on origin · hard
-- [ ] 2 — the reader · moderate
+- [x] 2 — the reader · moderate
 - [ ] 3 — the budget · hard
 - [ ] 4 — the loop · moderate
 
@@ -30,17 +30,17 @@ The phases, each green on its own: the log on origin, the reader, the budget, th
 
 ## 2 — the reader
 
-- [ ] 2.1 **HALT CHECK** `skills/mf-plan/scripts/roadmap.py`, which [0181-autonomous-plan](../0181-autonomous-plan/design.md) built, runs: the reader below calls it.
+- [x] 2.1 **HALT CHECK** `skills/mf-plan/scripts/roadmap.py`, which [0181-autonomous-plan](../0181-autonomous-plan/design.md) built, runs: the reader below calls it.
   Verify: `uv run --script skills/mf-plan/scripts/roadmap.py --help` exits `0`.
-- [ ] 2.2 In `skills/mf-ship/scripts/conduct.py` add `ROADMAP` beside `BRIEF_CHECK`, the function `line_of(cwd)` by [D31](design.md#d31) and [D32](design.md#d32), the subcommand `line` and its branch in `main`. It stops with exit 2 and `line: cannot run — no origin this repo kept` where `_read_url` gives none, and with exit 2 and `line: cannot run — origin cannot be read: <why>` on an `Unreachable` ([D38](design.md#d38)); else it fetches `mf/log` with `_fetch_log` and origin's default branch with `_fetch_tip`, lists `refs/heads/mf/changes/*` as `_origin_numbers` does, and writes nothing to origin.
+- [x] 2.2 In `skills/mf-ship/scripts/conduct.py` add `ROADMAP` beside `BRIEF_CHECK`, the function `line_of(cwd)` by [D31](design.md#d31) and [D32](design.md#d32), the subcommand `line` and its branch in `main`. It stops with exit 2 and `line: cannot run — no origin this repo kept` where `_read_url` gives none, and with exit 2 and `line: cannot run — origin cannot be read: <why>` on an `Unreachable` ([D38](design.md#d38)); else it fetches `mf/log` with `_fetch_log` and origin's default branch with `_fetch_tip`, lists `refs/heads/mf/changes/*` as `_origin_numbers` does, and writes nothing to origin.
   Verify: `uv run --script skills/mf-ship/scripts/conduct.py line --help` exits `0`.
-- [ ] 2.3 Add `tests/test_line.py` over a bare origin and a clone: `test_line_prints_the_reservations_and_the_log`, `test_line_names_the_closing_line_of_a_finished_run`, `test_line_says_the_run_is_live`, `test_line_with_no_log`, `test_line_prints_the_next_row` and `test_line_without_origin_exits_two`.
+- [x] 2.3 Add `tests/test_line.py` over a bare origin and a clone: `test_line_prints_the_reservations_and_the_log`, `test_line_names_the_closing_line_of_a_finished_run`, `test_line_says_the_run_is_live`, `test_line_with_no_log`, `test_line_prints_the_next_row` and `test_line_without_origin_exits_two`.
   Verify: `uv run pytest tests/test_line.py -n auto -q` exits `0`.
-- [ ] 2.4 In `docs/modules.md` make the names of the conductor's row read `releases.py, roadmap.py, runlog.py` where they read `releases.py, runlog.py`; `tests/test_structure.py` fails without it.
+- [x] 2.4 In `docs/modules.md` make the names of the conductor's row read `releases.py, roadmap.py, runlog.py` where they read `releases.py, runlog.py`; `tests/test_structure.py` fails without it.
   Verify: `git grep -n -F 'releases.py, roadmap.py, runlog.py' -- docs/modules.md` prints a line.
-- [ ] 2.5 In `skills/mf-ship/SKILL.md` add a row for `line` to the commands table, after `wait`: the parts it prints, that it reads `mf/log` and `origin` and writes nothing to them.
+- [x] 2.5 In `skills/mf-ship/SKILL.md` add a row for `line` to the commands table, after `wait`: the parts it prints, that it reads `mf/log` and `origin` and writes nothing to them.
   Verify: `git grep -n -F 'mf/log' -- skills/mf-ship/SKILL.md` prints a line.
-- [ ] 2.6 Run the files this phase edits, the structure rules and the skills' text.
+- [x] 2.6 Run the files this phase edits, the structure rules and the skills' text.
   Verify: `uv run pytest tests/test_line.py tests/test_structure.py tests/test_skills.py -n auto -q` exits `0`.
 
 ## 3 — the budget

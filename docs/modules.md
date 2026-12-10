@@ -59,7 +59,7 @@ name `integrate.py`, `"run integrate.py"` names nothing. The `names` cell lists 
 | `skills/mf-release/scripts/next_tag.py` | station | line.py |
 | `skills/mf-release/scripts/release.py` | station | commits.py, debtfile.py, findings.py, gate_check.py, gate_run.py, halts.py, judged.py, layout.py, line.py, marks.py, metrics.py, modelsfile.py, next_tag.py, statefile.py |
 | `skills/mf-review-metrics/scripts/review_metrics.py` | reader | conduct.py, eras.py, findings.py, kept.py, layout.py, line.py, metrics.py, overlap.py, prices.py, runlog.py, statuslog.py |
-| `skills/mf-ship/scripts/conduct.py` | conductor | brief_check.py, claim.py, commits.py, converge.py, cut_check.py, debtfile.py, findings.py, gate_run.py, halts.py, integrate.py, judged.py, kept.py, layout.py, line.py, marks.py, metrics.py, modelsfile.py, pin.py, plan_check.py, platform.py, queue.py, release.py, releases.py, runlog.py, statefile.py, statuslog.py |
+| `skills/mf-ship/scripts/conduct.py` | conductor | brief_check.py, claim.py, commits.py, converge.py, cut_check.py, debtfile.py, findings.py, gate_run.py, halts.py, integrate.py, judged.py, kept.py, layout.py, line.py, marks.py, metrics.py, modelsfile.py, pin.py, plan_check.py, platform.py, queue.py, release.py, releases.py, roadmap.py, runlog.py, statefile.py, statuslog.py |
 | `skills/mf-ship/scripts/pin.py` | conductor | kept.py, layout.py, line.py |
 | `skills/mf-ui/scripts/viewer.py` | reader | conduct.py, converge.py, findings.py, halts.py, kept.py, layout.py, line.py, platform.py, queue.py, runlog.py, statefile.py, statuslog.py |
 | `skills/mflib/__init__.py` | home | — |

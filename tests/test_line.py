@@ -1,12 +1,23 @@
-"""The line's own words, pinned by literal.
+"""The line's own words, pinned by literal, and `conduct.py line`, read from origin.
 
-Why: 0174-names design D1.
+The `line` command's cases run over a bare origin and a clone, as `test_origin_log.py`
+builds them. Why: 0174-names design D1; 0182-cloud-line design D31, D32, D38, Tests.
 """
 
+import subprocess
 import types
+from pathlib import Path
+from typing import Any
 
 import pytest
-from mflib import line
+from conduct_load import conduct as _conduct
+from fake_worker import _commit, _git
+from mflib import layout, line
+from test_conduct import (
+    _main,
+    _with_origin,
+    fake,  # noqa: F401  (a fixture)
+)
 
 _CHECKERS = (
     "converge-conformance",
@@ -102,3 +113,225 @@ def test_the_slug_and_the_change_id_take_a_name_and_refuse_the_rest() -> None:
 def test_the_remote_call_settings_hold() -> None:
     assert line.GIT_TIMEOUT == 60
     assert line.SSH_COMMAND == "ssh -o ConnectTimeout=15 -o BatchMode=yes"
+
+
+_LOG = "refs/heads/mf/log"
+_FIRST = "| 1 | first | minor | the first row | — |"
+_SECOND = "| 2 | second | patch | the second row | — |"
+_CLOSING_HALT = "10:30:00 · run · halt — halted 0001-a · blocked none · released none"
+_CLOSING_DONE = "10:30:00 · run · done — nothing to ship"
+# Each worker is the fake, and each remote call's scratch stands in its home.
+_FAKE = pytest.mark.usefixtures("fake")
+
+
+def _origin(tmp_path: Path) -> tuple[dict[str, Any], Path, Path]:
+    """Return the conductor, a primary that kept its bare `origin`, and that repo."""
+    conduct = _conduct()
+    root, origin = _with_origin(tmp_path)
+    conduct["_keep_origin"](root)
+    return conduct, root, origin
+
+
+def _publish(
+    tmp_path: Path, origin: Path, files: dict[str, str], name: str = "publisher"
+) -> None:
+    """Push a commit of `files` to origin's `main` from a clone `name` of its own."""
+    other = tmp_path / name
+    _git(tmp_path, "clone", "-q", str(origin), str(other))
+    _commit(other, files, "publish")
+    _git(other, "push", "-q", "origin", "main")
+
+
+def _roadmap(*rows: str, archived: tuple[str, ...] = ()) -> dict[str, str]:
+    """Return the files of a roadmap of `rows`, and an archive folder for each name."""
+    table = ["| # | slug | bump | what | draft |", "|---|---|---|---|---|", *rows]
+    files = {f"{layout.refactoring_rel()}/roadmap.md": "\n".join(table) + "\n"}
+    return files | {f"openspec/changes/archive/{name}/a.md": "x\n" for name in archived}
+
+
+def _on_log(tmp_path: Path, origin: Path, files: dict[str, str]) -> None:
+    """Push a branch of `files` to origin as its `mf/log`, from a clone of its own."""
+    other = tmp_path / "logger"
+    _git(tmp_path, "clone", "-q", str(origin), str(other))
+    _git(other, "switch", "-q", "--orphan", "log")
+    _commit(other, files, "log")
+    _git(other, "push", "-q", "origin", f"HEAD:{_LOG}")
+
+
+def _run_text(stamp: str, *lines: str) -> str:
+    """Return a run log's text: its title, a blank line and `lines`."""
+    return "\n".join([f"# Ship run {stamp}", "", *lines]) + "\n"
+
+
+def _read_line(
+    conduct: dict[str, Any],
+    root: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> tuple[int, list[str]]:
+    """Return the exit code of `line` and the lines it printed."""
+    capsys.readouterr()
+    code = _main(conduct, root, "line", monkeypatch=monkeypatch)
+    return code, capsys.readouterr().out.splitlines()
+
+
+@_FAKE
+@pytest.mark.slow
+def test_line_prints_the_reservations_and_the_log(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    conduct, root, origin = _origin(tmp_path)
+    _publish(tmp_path, origin, _roadmap(_FIRST))
+    _git(origin, "branch", "mf/changes/0182", "main")
+    _git(origin, "branch", "mf/changes/0099", "main")
+    events = [f"10:{n:02d}:00 · 0001-a · finish — build · exit 0" for n in range(25)]
+    # The stamp with a suffix is the newest, though its file name sorts first.
+    files = {
+        "runs/20261209-090000.md": _run_text("20261209-090000", _CLOSING_DONE),
+        "runs/20261210-101500.md": _run_text("20261210-101500", _CLOSING_DONE),
+        "runs/20261210-101500-2.md": _run_text("20261210-101500-2", *events),
+    }
+    _on_log(tmp_path, origin, files)
+    before = _git(origin, "for-each-ref")
+
+    code, out = _read_line(conduct, root, monkeypatch, capsys)
+
+    assert code == 0
+    assert out == [
+        "reservations: 0099 0182",
+        "log: 20261210-101500-2",
+        *events[-20:],
+        "final: none — the run is live",
+        "next: first minor · the first row",
+    ]
+    # Nothing was written to origin, and no ref or `FETCH_HEAD` of the primary's moved.
+    assert _git(origin, "for-each-ref") == before
+    assert _git(root, "for-each-ref", "refs/heads/mf") == ""
+    assert not (root / ".git" / "FETCH_HEAD").exists()
+
+
+@_FAKE
+@pytest.mark.slow
+@pytest.mark.parametrize("closing", [_CLOSING_HALT, _CLOSING_DONE])
+def test_line_names_the_closing_line_of_a_finished_run(
+    closing: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    conduct, root, origin = _origin(tmp_path)
+    _publish(tmp_path, origin, _roadmap(_FIRST))
+    run = _run_text("20261210-101500", "10:00:00 · 0001-a · finish — build", closing)
+    _on_log(tmp_path, origin, {"runs/20261210-101500.md": run})
+
+    code, out = _read_line(conduct, root, monkeypatch, capsys)
+
+    assert code == 0
+    assert out[-3:] == [
+        closing,
+        f"final: {closing}",
+        "next: first minor · the first row",
+    ]
+
+
+@_FAKE
+@pytest.mark.slow
+def test_line_says_the_run_is_live(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    conduct, root, origin = _origin(tmp_path)
+    _publish(tmp_path, origin, _roadmap(_FIRST))
+    # A version's halt is no closing line: the run goes on, or a rescue is up.
+    halt = "10:00:00 · 0001-a · halt — x · cause other"
+    run = _run_text("20261210-101500", "10:00:00 · run · start — go", halt)
+    _on_log(tmp_path, origin, {"runs/20261210-101500.md": run})
+
+    code, out = _read_line(conduct, root, monkeypatch, capsys)
+
+    assert code == 0
+    assert out[-3:-1] == [halt, "final: none — the run is live"]
+
+
+@_FAKE
+@pytest.mark.slow
+def test_line_with_no_log(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    conduct, root, origin = _origin(tmp_path)
+    _publish(tmp_path, origin, _roadmap(_FIRST))
+    nothing = ["reservations: none", "log: none", "next: first minor · the first row"]
+
+    assert _read_line(conduct, root, monkeypatch, capsys) == (0, nothing)
+    # A branch with no run on it is no log either.
+    _on_log(tmp_path, origin, {"loop.md": "loop · stalled — 0182\n"})
+    assert _read_line(conduct, root, monkeypatch, capsys) == (0, nothing)
+
+
+@_FAKE
+@pytest.mark.slow
+def test_line_prints_the_next_row(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    conduct, root, origin = _origin(tmp_path)
+    # The roadmap and the archive are read at origin's tip, which the primary lacks.
+    _publish(tmp_path, origin, _roadmap(_FIRST, _SECOND, archived=("0001-first",)))
+
+    _, out = _read_line(conduct, root, monkeypatch, capsys)
+
+    assert out[-1] == "next: second patch · the second row"
+    assert _git(root, "cat-file", "-t", "refs/remotes/origin/main") == "commit"
+    archive = {"openspec/changes/archive/0002-second/a.md": "x\n"}
+    _publish(tmp_path, origin, archive, name="second")
+    _, out = _read_line(conduct, root, monkeypatch, capsys)
+    assert out[-1] == "next: done"
+
+
+@_FAKE
+@pytest.mark.slow
+def test_line_without_origin_exits_two(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    conduct = _conduct()
+    root, origin = _with_origin(tmp_path)
+    no_origin = "line: cannot run — no origin this repo kept"
+
+    # An origin no run kept is none.
+    assert _read_line(conduct, root, monkeypatch, capsys) == (2, [no_origin])
+    conduct["_keep_origin"](root)
+    # Origin without its default branch, and origin gone, cannot be read.
+    _git(origin, "update-ref", "-d", "refs/heads/main")
+    code, out = _read_line(conduct, root, monkeypatch, capsys)
+    assert (code, out) == (
+        2,
+        ["line: cannot run — origin cannot be read: main is not listed"],
+    )
+    away = tmp_path / "origin.away"
+    origin.rename(away)
+    code, out = _read_line(conduct, root, monkeypatch, capsys)
+    assert code == 2
+    assert out[0].startswith("line: cannot run — origin cannot be read: ")
+
+
+@_FAKE
+@pytest.mark.slow
+def test_line_stops_on_a_roadmap_it_cannot_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    conduct, root, _ = _origin(tmp_path)
+
+    code, out = _read_line(conduct, root, monkeypatch, capsys)
+
+    assert code == 2
+    assert out[0].startswith("line: cannot run — roadmap: refused — ")
+    # A reader that does not run stops it too.
+    real = subprocess.run
+
+    def broken(command: list[str], *args: Any, **kwargs: Any) -> Any:  # noqa: ANN401
+        if command[0] == "uv":
+            raise subprocess.TimeoutExpired(command, 1)
+        return real(command, *args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", broken)
+    code, out = _read_line(conduct, root, monkeypatch, capsys)
+    assert code == 2
+    assert out[0].startswith("line: cannot run — roadmap.py: Command ")

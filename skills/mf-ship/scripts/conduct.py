@@ -117,6 +117,10 @@ CATALOGUE = "metrics/catalogue.toml"
 # The brief's checker, and the runner of its `--models`.
 # Why: 0106-cut-scripts design D7.
 BRIEF_CHECK = Path(__file__).resolve().parents[2] / "mf-plan/scripts/brief_check.py"
+# The line's roadmap reader, and the lines of a run `line` prints.
+# Why: 0182-cloud-line design D31.
+ROADMAP = Path(__file__).resolve().parents[2] / "mf-plan/scripts/roadmap.py"
+LINE_TAIL = 20
 UV_RUN = ("uv", "run", "--script")
 PIN = Path(__file__).resolve().with_name("pin.py")
 MOVED = "delta: changed on the default branch: "
@@ -9139,12 +9143,24 @@ def _origin_numbers(primary: Path) -> list[int]:
     url = _read_url(primary, first_read=False)
     if url is None:
         return []
+    try:
+        return [int(name) for name in _reserved(primary, url)]
+    except Unreachable as down:
+        raise Stop(2, f"conduct: cannot run — origin cannot be read: {down}") from None
+
+
+def _reserved(primary: Path, url: str) -> list[str]:
+    """Return the numbers origin reserves, as it names them, in order.
+
+    A read that fails is `Unreachable`.
+    e.g. `refs/heads/mf/changes/0176` → ["0176"]. Why: 0182-cloud-line design D31.
+    """
     done = _remote(primary, "ls-remote", "--heads", "--", url, f"{RESERVE}*")
     if done.returncode != 0:
-        raise Stop(2, f"conduct: cannot run — origin cannot be read: {_why(done)}")
+        raise Unreachable(1, _why(done))
     refs = (line.partition("\t")[2] for line in done.stdout.splitlines())
-    names = [ref.removeprefix(RESERVE) for ref in refs]
-    return [int(name) for name in names if re.fullmatch(r"[0-9]+", name)]
+    names = (ref.removeprefix(RESERVE) for ref in refs)
+    return sorted((name for name in names if re.fullmatch(r"[0-9]+", name)), key=int)
 
 
 def _listed_tip(primary: Path, url: str, default: str) -> str | None:
@@ -10402,6 +10418,81 @@ def report(cwd: Path) -> str:
     return "\n".join(lines)
 
 
+def _newest_stamp(primary: Path, tip: str) -> str | None:
+    """Return the greatest run stamp of `runs/` at `tip`, or None with no run.
+
+    e.g. `runs/20261210-101500.md` → "20261210-101500". Why: 0182-cloud-line D32.
+    """
+    listing = _git(primary, "ls-tree", "--full-tree", "--name-only", tip, "runs/")
+    logs = [Path(name) for name in listing.splitlines() if name.endswith(".md")]
+    return max(logs, key=mflib.runlog.order).stem if logs else None
+
+
+def _next_row(primary: Path, default: str) -> str:
+    """Return the line `roadmap.py next` prints for origin's `default`.
+
+    A roadmap it cannot read stops with 2. Why: 0182-cloud-line design D32.
+    """
+    ref = f"refs/remotes/origin/{default}"
+    command = [*UV_RUN, str(ROADMAP), "next", "--ref", ref]
+    try:
+        done = subprocess.run(
+            command,
+            cwd=primary,
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=GIT_TIMEOUT,
+        )
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise Stop(2, f"line: cannot run — roadmap.py: {error}") from None
+    if done.returncode != 0:
+        why = (done.stderr.strip().splitlines() or [f"exit {done.returncode}"])[-1]
+        raise Stop(2, f"line: cannot run — {why}")
+    return done.stdout.strip()
+
+
+def line_of(cwd: Path) -> str:
+    """Return what origin shows of the line: reservations, newest run, next row.
+
+    It fetches into the primary's store and writes nothing to origin.
+    Why: 0182-cloud-line design D31, D32, D38.
+    """
+    primary = primary_of(cwd, kept=False)
+    if (url := _read_url(primary, first_read=False)) is None:
+        raise Stop(2, "line: cannot run — no origin this repo kept")
+    default = default_branch(primary)
+    try:
+        reserved = _reserved(primary, url)
+        tip = _fetch_log(primary, url)
+        if (base := _origin_tip(primary, url, default)) is None:
+            raise Unreachable(1, f"{default} is not listed")
+        _fetch_tip(primary, url, default, base, [])
+    except Unreachable as down:
+        raise Stop(2, f"line: cannot run — origin cannot be read: {down}") from None
+    stamp = _newest_stamp(primary, tip) if tip else None
+    lines = [f"reservations: {' '.join(reserved) or 'none'}"]
+    lines += _run_lines(primary, tip, stamp) if tip and stamp else ["log: none"]
+    lines.append(f"next: {_next_row(primary, default)}")
+    return "\n".join(lines)
+
+
+def _run_lines(primary: Path, tip: str, stamp: str) -> list[str]:
+    """Return `line`'s `log:` part: the stamp, the run's last lines and its `final:`.
+
+    Why: 0182-cloud-line design D32.
+    """
+    text = _show(primary, tip, f"runs/{stamp}.md") or ""
+    run = [line for line in text.splitlines() if line.strip()]
+    last = mflib.runlog.parse(run[-1]) if run else None
+    closed = last is not None and (last.who, last.name) in {
+        ("run", "done"),
+        ("run", "halt"),
+    }
+    final = run[-1] if closed else "none — the run is live"
+    return [f"log: {stamp}", *run[-LINE_TAIL:], f"final: {final}"]
+
+
 def main(argv_: list[str] | None = None) -> int:
     """Run one command; return its exit code."""
     parser = argparse.ArgumentParser(
@@ -10469,6 +10560,9 @@ def main(argv_: list[str] | None = None) -> int:
     waiting = commands.add_parser("wait", help="block until the live run ends")
     waiting.add_argument(
         "--halt", action="store_true", help="end at a halt nothing answers, exit 1"
+    )
+    commands.add_parser(
+        "line", help="print the line's state from origin: reservations, run, next row"
     )
     approving = commands.add_parser("approve-gate", help="the person's yes to a gate")
     approving.add_argument("change_id", metavar="change-id")
@@ -10538,6 +10632,8 @@ def main(argv_: list[str] | None = None) -> int:
             return mark_command(cwd, args.change_id, args.name, given, args.tree)
         elif args.command == "wait":
             return wait_run(cwd, args.halt)
+        elif args.command == "line":
+            print(line_of(cwd))
         elif args.command == "approve-gate":
             print(approve_gate(cwd, args.change_id, args.yes))
         elif args.command == "anchor":
