@@ -4,7 +4,7 @@ bump: minor
 
 # Autonomous plan
 
-The first of two versions that run the refactoring line unattended: a planner that answers its own rounds by its recommendations, the line's plan and roadmap tracked under `.factory/refactoring/`, the brief shipped with its change, and a wall-clock budget for mutation runs.
+The first of two versions that run the refactoring line unattended: a planner that answers its own rounds by its recommendations, the line's plan and roadmap tracked under `docs/refactoring/`, the brief shipped with its change, and a wall-clock budget for mutation runs.
 
 Reading map: [design](design.md) holds the decisions, the tracked files' text and the tests, [tasks](tasks.md) holds the phases.
 
@@ -15,7 +15,7 @@ The refactoring line is one version after another, each planned by a person who 
 ## What Changes
 
 - `mf-plan decide=recommended`: the planner answers each question by its recommendation, confirms its own settled table, implies `then=ship`, and stops, queuing nothing, on a package, a premise conflict, a `**HUMAN` phase, a question with no clear recommendation or a change to the threat model's surfaces.
-- `.factory/refactoring/plan.md`, `roadmap.md` and `drafts/brief.md` are tracked; `skills/mf-plan/scripts/roadmap.py next` prints the first roadmap row whose change is not archived, or `done`; `layout.REFACTORING` names the folder.
+- `docs/refactoring/plan.md`, `roadmap.md` and `drafts/brief.md` are tracked; `skills/mf-plan/scripts/roadmap.py next` prints the first roadmap row whose change is not archived, or `done`; `layout.REFACTORING` names the folder.
 - `cut_context.py --scaffold` copies the brief into the change as `brief.md`; the unattended cut adds its `C<n>` rows to the copy; the copy ships and archives with the change.
 - `brief_check.py` fails a link or path of a brief that points outside the repository.
 - `mutate.py --budget <seconds>` stops a run at the budget, lists the survivors so far and exits 3, its line saying `budget`.
@@ -44,7 +44,7 @@ None.
 
 - Code: `skills/mflib/layout.py`, `skills/mf-plan/scripts/brief_check.py`, `skills/mf-plan/scripts/roadmap.py` (new), `skills/mf-cut-change/scripts/cut_context.py`, `skills/mf-mutate/scripts/mutate.py`.
 - Skill text: `skills/mf-plan/SKILL.md`, `skills/mf-cut-change/SKILL.md`, `skills/mf-mutate/SKILL.md`, `skills/mf-supervise/SKILL.md`.
-- Tracked record: `.factory/refactoring/`, `docs/decisions.md`, `docs/modules.md`, `docs/README.md`; the release folds the delta into the living spec.
+- Tracked record: `docs/refactoring/`, `docs/decisions.md`, `docs/modules.md`, `docs/README.md`; the release folds the delta into the living spec.
 - Tests: `tests/test_brief_check.py`, `tests/test_cut_context.py`, `tests/test_mutate.py`, `tests/test_layout.py`, `tests/test_structure.py`, `tests/test_skills.py`, `tests/test_roadmap.py` (new).
 - No new package.
 

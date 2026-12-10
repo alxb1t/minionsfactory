@@ -27,18 +27,18 @@ D1 to D23 are the brief's rows in order, each as its `Q` row of the brief number
 | id | decision | because | rejected |
 |---|---|---|---|
 | [D1](#d1) | Two versions: `autonomous-plan`, then `cloud-line`; the brief module's Round 1 (Q370–Q377) parks and becomes the first row the cloud line takes | The person, 2026-12-10: "Agree, let us have those versions" | — |
-| [D2](#d2) | The line's plan lives tracked under `.factory/refactoring/` | The person, 2026-12-10 | — |
+| [D2](#d2) | The line's plan lives tracked under `docs/refactoring/` | The person, 2026-12-10, moved from `.factory/refactoring/` after the foreign-commit guard halted converge | — |
 | [D3](#d3) | No notifier: a halt is a message in the cloud session; "how is it going in the cloud" is answered from this machine by reading the line's state from origin (`cloud-line`) | The person, 2026-12-10 | — |
-| [D4](#d4) | Two homes. The line's plan is tracked on main under `.factory/refactoring/`: `plan.md`, the series and its rules, and `roadmap.md`, its versions in order, a row each of slug, bump and what. The planner writes a brief outside the tree, in the session's `mf-tmp`; the cut copies it into the change as `openspec/changes/<id>/brief.md`, which the cutter edits and which ships and archives with the change. Nothing reaches main outside a release; "never the brief's path" stays for briefs outside the repository | The person, 2026-12-10: "Yes to all questions" — the premise conflict: a tracked brief the cutter edits leaves the primary dirty, and `run` refuses it | — |
+| [D4](#d4) | Two homes. The line's plan is tracked on main under `docs/refactoring/`: `plan.md`, the series and its rules, and `roadmap.md`, its versions in order, a row each of slug, bump and what. The planner writes a brief outside the tree, in the session's `mf-tmp`; the cut copies it into the change as `openspec/changes/<id>/brief.md`, which the cutter edits and which ships and archives with the change. Nothing reaches main outside a release; "never the brief's path" stays for briefs outside the repository | The person, 2026-12-10: "Yes to all questions" — the premise conflict: a tracked brief the cutter edits leaves the primary dirty, and `run` refuses it | — |
 | [D5](#d5) | A row's state is derived from origin, never written: done when `openspec/changes/archive/*-<slug>` stands on main; the next row is the first not done | The person, 2026-12-10 | — |
 | [D6](#d6) | `mf-plan decide=recommended`: the planner answers each frontier question by its recommendation, the row reading "Mine, recommended", confirms its own settled table, and implies `then=ship`. It stops — the question left open, nothing queued — on a package, a premise conflict, a `**HUMAN` phase, a question with no clear recommendation, and a change to the threat model's surfaces | The person, 2026-12-10: the stops match what the cut and the rescue already refuse | — |
-| [D7](#d7) | Mutation testing in the autonomous plan: the session runs `mf-mutate` as operator — D91 holds, no station or worker calls it — on a 3-hour wall budget a plan; a group refused or out of time is held by literal pins, on Q300's terms; the series' rules (pin, then move, then fix; Q300; Q306) are written into `.factory/refactoring/plan.md` | The person, 2026-12-10 | — |
+| [D7](#d7) | Mutation testing in the autonomous plan: the session runs `mf-mutate` as operator — D91 holds, no station or worker calls it — on a 3-hour wall budget a plan; a group refused or out of time is held by literal pins, on Q300's terms; the series' rules (pin, then move, then fix; Q300; Q306) are written into `docs/refactoring/plan.md` | The person, 2026-12-10 | — |
 | [D8](#d8) | `autonomous-plan`'s diff carries `plan.md`, the series' rules and its versions table with every outside reference taken out, and `roadmap.md`'s rows in order: 7a `brief` (from the parked Q370–Q377), 7b `plan-files`, 8 git runner, 9 executor adapter, 10 station table, 11 release scripts, 12 shared tools, the `0000·U1` version, the small-cards paydown | The person, 2026-12-10 | — |
 | [D9](#d9) | `cloud-line`: the conductor pushes its run log to its own origin branch, `mf/log`, at each stage's end, each halt and the run's end, a lease-guarded commit each; "how is it going" fetches that branch and reads it | The person, 2026-12-10: halts are the one thing origin does not show today | — |
 | [D10](#d10) | `cloud-line`: `ship.toml` gains `[budget] run_usd`, summed from each spawn's `total_cost_usd`; past it the run spawns no new worker and halts | The person, 2026-12-10: no cap exists today | — |
 | [D11](#d11) | `cloud-line`, after `autonomous-plan`: a scheduled routine starts one cloud session a version; it exits while any `mf/changes/*` reservation stands on origin, else takes the next roadmap row, runs `mf-plan decide=recommended`, then `wait`, then `make install-skills TAG=<new tag>` | The person, 2026-12-10: sessions stay stateless, so one that dies loses nothing | — |
 | [D12](#d12) | `brief_check` fails a link or path in a brief that does not resolve inside the repository, an `http(s)` URL apart: a brief copied into the change names nothing outside it | The person, 2026-12-10: "Yes to all, looks good" | — |
-| [D13](#d13) | `roadmap.md` is a table `# · slug · bump · what · draft`; `skills/mf-plan/scripts/roadmap.py next` prints the first row not archived, or `done`; parked drafts live in `.factory/refactoring/drafts/<slug>.md`, read by `from=`; `layout.py` gains `REFACTORING` (rule 6) | The person, 2026-12-10: a mechanical step is a script (D77) | — |
+| [D13](#d13) | `roadmap.md` is a table `# · slug · bump · what · draft`; `skills/mf-plan/scripts/roadmap.py next` prints the first row not archived, or `done`; parked drafts live in `docs/refactoring/drafts/<slug>.md`, read by `from=`; `layout.py` gains `REFACTORING` (rule 6) | The person, 2026-12-10: a mechanical step is a script (D77) | — |
 | [D14](#d14) | `mf-mutate --budget <seconds>`: at the budget it lists the survivors so far and exits 3, its line saying `budget`; the plan's survivors go into the brief's `## Facts` with their lines, raw data stays in `mf-tmp` | The person, 2026-12-10 | — |
 | [D15](#d15) | `cloud-line`: `mf/log` is opt-in by `ship.toml` `[push] log = true`, which `cloud_setup.py` writes; one file a run, `runs/<stamp>.md`; each push commits onto the fetched tip, three tries; a failed push writes a local line and never halts the run | The person, 2026-12-10: a local run pushes nothing unless asked | — |
 | [D16](#d16) | `cloud-line`: `betterleaks` scans the log file before each push; a finding means no push and a local line `log held · cause secret` | The person, 2026-12-10: the log carries workers' error text, and origin is outward-facing | — |
@@ -66,7 +66,7 @@ Settled with the brief. `cloud-line` is the second version.
 
 ### D2
 
-`.factory/refactoring/` is tracked. `layout.REFACTORING` names it ([D13](#d13)).
+`docs/refactoring/` is tracked. `layout.REFACTORING` names it ([D13](#d13)). The person moved it from `.factory/refactoring/` on 2026-12-10, after converge round 1 halted: the foreign-commit guard (`skills/mflib/judged.py`, `foreign`) stops a run on any commit under `.factory/` no script made, so `.factory/` holds only what the scripts write.
 
 ### D3
 
@@ -110,7 +110,7 @@ See [D27](#d27) for what *outside* means.
 
 ### D13
 
-`REFACTORING` joins `FACTORY`, `LOCAL` and `DEBT` in `skills/mflib/layout.py`, and `layout.refactoring_dir(tree)` and `layout.refactoring_rel()` give the folder as `debt_dir` and `debt_rel` give theirs.
+`REFACTORING` and `DOCS` join `FACTORY`, `LOCAL` and `DEBT` in `skills/mflib/layout.py`, and `layout.refactoring_dir(tree)` and `layout.refactoring_rel()` give the folder as `debt_dir` and `debt_rel` give theirs.
 
 ### D14
 
@@ -160,7 +160,7 @@ No card is paid. `0000·U1` fires on the files this change edits and is the road
 
 ```
 $ roadmap.py next
-brief minor · the brief's one schema … · draft .factory/refactoring/drafts/brief.md
+brief minor · the brief's one schema … · draft docs/refactoring/drafts/brief.md
 $ roadmap.py next --ref origin/main
 done
 ```
@@ -228,7 +228,7 @@ No test is deleted or merged, so there is no `I16` table.
 
 The text the build writes, as it is to stand on main. These files name nothing outside the repository.
 
-`.factory/refactoring/plan.md`:
+`docs/refactoring/plan.md`:
 
 ~~~~markdown
 # The refactoring line — the plan
@@ -292,7 +292,7 @@ Versions up to 6 have shipped, each in `openspec/changes/archive/`.
 Feature versions run beside the series. A feature is `beside:` by default, and `after:` the refactoring version when it edits the region in flight. The structure rules stop a feature adding a new breach.
 ~~~~
 
-`.factory/refactoring/roadmap.md`:
+`docs/refactoring/roadmap.md`:
 
 ~~~~markdown
 # The refactoring line — the roadmap
@@ -301,7 +301,7 @@ The versions still to ship, in order. A row is done when `openspec/changes/archi
 
 | # | slug | bump | what | draft |
 |---|---|---|---|---|
-| 7a | brief | minor | the brief's one schema in one home module: its sections, item head, models line, phases, dependency rows and facts, parsed once; the plan check checks every part the cut reads; cycle B broken | `.factory/refactoring/drafts/brief.md` |
+| 7a | brief | minor | the brief's one schema in one home module: its sections, item head, models line, phases, dependency rows and facts, parsed once; the plan check checks every part the cut reads; cycle B broken | `docs/refactoring/drafts/brief.md` |
 | 7b | plan-files | minor | `tasks.md`'s `## Progress` and the proposal's frontmatter, each read and written by one module | — |
 | 8 | git-runner | minor | one hardened runner for git in place of fifteen | — |
 | 9 | executor-adapter | minor | claude and codex behind one interface; the worker host out of the conductor | — |
@@ -312,7 +312,7 @@ The versions still to ship, in order. A row is done when `openspec/changes/archi
 | 14 | small-cards | patch | the debt cards of one fix each, paid in one patch | — |
 ~~~~
 
-`.factory/refactoring/drafts/brief.md`, the parked brief of row 7a, its facts cut to the readers, the cycle and the gap:
+`docs/refactoring/drafts/brief.md`, the parked brief of row 7a, its facts cut to the readers, the cycle and the gap:
 
 ~~~~markdown
 # brief module · a minor · hard · 2026-12-09

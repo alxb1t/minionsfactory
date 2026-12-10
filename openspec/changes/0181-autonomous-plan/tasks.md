@@ -46,10 +46,10 @@ The phases: the pins and the check, the brief ships, the roadmap, the mutation b
   Verify: `uv run pytest tests/test_roadmap.py -n auto -q` exits `0`.
 - [x] 3.3 Add the row of `skills/mf-plan/scripts/roadmap.py` to `docs/modules.md`, layer `station`, the files it names after the table's rule; `tests/test_structure.py` fails without it.
   Verify: `git grep -n -F 'skills/mf-plan/scripts/roadmap.py' -- docs/modules.md` prints a line.
-- [x] 3.4 Write `.factory/refactoring/plan.md`, `.factory/refactoring/roadmap.md` and `.factory/refactoring/drafts/brief.md` as the blocks of [the tracked files](design.md#the-tracked-files), word for word, and add `test_the_tracked_plan_files_name_nothing_outside` to `tests/test_roadmap.py`, which runs the outside check of `brief_check.py` over `plan.md`, `roadmap.md` and each file of `drafts/`.
-  Verify: `grep -n -F 'drafts/brief.md' .factory/refactoring/roadmap.md` prints a line.
-- [x] 3.5 Add to the table of `docs/README.md` a row for `.factory/refactoring/`, the line's plan, its roadmap and its parked drafts.
-  Verify: `git grep -n -F '.factory/refactoring' -- docs/README.md` prints a line.
+- [x] 3.4 Write `docs/refactoring/plan.md`, `docs/refactoring/roadmap.md` and `docs/refactoring/drafts/brief.md` as the blocks of [the tracked files](design.md#the-tracked-files), word for word, and add `test_the_tracked_plan_files_name_nothing_outside` to `tests/test_roadmap.py`, which runs the outside check of `brief_check.py` over `plan.md`, `roadmap.md` and each file of `drafts/`.
+  Verify: `grep -n -F 'drafts/brief.md' docs/refactoring/roadmap.md` prints a line.
+- [x] 3.5 Add to the table of `docs/README.md` a row for `docs/refactoring/`, the line's plan, its roadmap and its parked drafts.
+  Verify: `git grep -n -F 'docs/refactoring' -- docs/README.md` prints a line.
 - [x] 3.6 Run the tests the phase touches, with the structure rules and the guardrails over the new tracked files.
   Verify: `uv run pytest tests/test_roadmap.py tests/test_structure.py tests/test_guardrails.py -n auto -q` exits `0`.
 
