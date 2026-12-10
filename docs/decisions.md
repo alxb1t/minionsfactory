@@ -1332,7 +1332,7 @@ runs under `sandboxed()`: macOS Seatbelt or Linux bubblewrap, writes inside the 
 no OS sandbox ends it with exit 2. The converge script runs at the conductor's rights and runs each command of a builder's
 code under the sandbox runner. A Claude worker whose sandbox cannot start does not run, and each run's probe proves a write out
 refused, and on Codex one checker. `conduct.py` holds the push: its remote calls read no repo's config, and go only to the URLs a run kept in the home folder.
-It pushes only a release a run took to its release, by a ledger there. The threat is a confused or prompt-injected agent; a
+It pushes only a release a run took to its release, by a ledger there, save the opt-in, scanned push of the run log to `mf/log`. The threat is a confused or prompt-injected agent; a
 hostile repo needs a container.**
 
 - **Why:** measured, a script deleted a file in `~` under the allowlist and under auto mode, and the sandbox refused it. The

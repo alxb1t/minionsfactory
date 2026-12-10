@@ -228,9 +228,13 @@ def verify(log: Path) -> str | None:
     spawned: dict[tuple[str, str], int] = {}
     last: Event | None = None
     for text in lines:
-        last = parse(text)
-        if last is None or last.name not in EVENTS:
+        event = parse(text)
+        if event is None or event.name not in EVENTS:
             return f"unknown event: {text}"
+        if (event.who, event.name) == ("run", "log"):
+            # A push held or failed after the close is no end of the run.
+            continue
+        last = event
         station = last.detail.split(" · ")[0]
         if last.name == "spawn":
             spawned[last.who, station] = spawned.get((last.who, station), 0) + 1

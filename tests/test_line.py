@@ -249,13 +249,23 @@ def test_line_names_the_closing_line_of_a_finished_run(
 
 @_FAKE
 @pytest.mark.slow
+@pytest.mark.parametrize(
+    "halt",
+    [
+        "10:00:00 · 0001-a · halt — x · cause other",
+        # The budget's first refusal is the run's, and a worker may still run.
+        "10:00:00 · run · halt — budget — spent $41 of run_usd $40 · cause budget",
+    ],
+)
 def test_line_says_the_run_is_live(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    halt: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     conduct, root, origin = _origin(tmp_path)
     _publish(tmp_path, origin, _roadmap(_FIRST))
     # A version's halt is no closing line: the run goes on, or a rescue is up.
-    halt = "10:00:00 · 0001-a · halt — x · cause other"
     run = _run_text("20261210-101500", "10:00:00 · run · start — go", halt)
     _on_log(tmp_path, origin, {"runs/20261210-101500.md": run})
 

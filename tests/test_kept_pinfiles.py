@@ -539,7 +539,10 @@ def test_ship_budget_reads_run_usd(data: dict[str, Any], cap: float | None) -> N
 
 @pytest.mark.parametrize(
     "value",
-    [True, False, "40", 0, 0.0, -1, -0.5, float("nan"), float("inf"), [40], {"a": 1}],
+    [
+        *(True, False, "40", 0, 0.0, -1, -0.5, float("nan"), float("inf")),
+        *([40], {"a": 1}, 10**400, -(10**400)),
+    ],
 )
 def test_ship_budget_refuses_a_bad_value(value: object) -> None:
     with pytest.raises(kept.Broken) as raised:

@@ -49,6 +49,9 @@ def test_cost_of_reads_the_last_result_event(tmp_path: Path) -> None:
         more.write('{"type": "result", "total_cost_usd": "7"}\n')
         more.write('{"type": "result", "total_cost_usd": NaN}\n')
         more.write('["total_cost_usd"]\n')
+        # A negative cost lowers no sum, and an integer past a float's range is no cost.
+        more.write('{"type": "result", "total_cost_usd": -1000000000}\n')
+        more.write('{"type": "result", "total_cost_usd": ' + "9" * 400 + "}\n")
 
     # mutant: take the first `result` event, or any event's cost
     assert cost_of(log) == 1.5

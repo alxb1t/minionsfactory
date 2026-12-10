@@ -661,14 +661,18 @@ def ship_budget(data: dict[str, Any]) -> float | None:
     if not isinstance(table, dict) or "run_usd" not in table:
         return None
     value = table["run_usd"]
+    broken = Broken(layout.ship_file(), "`run_usd` is not a number above 0")
+    # By comparison, as `math.isfinite` raises on an integer past a float.
     if (
         isinstance(value, bool)
         or not isinstance(value, int | float)
-        or not math.isfinite(value)
-        or value <= 0
+        or not 0 < value < math.inf
     ):
-        raise Broken(layout.ship_file(), "`run_usd` is not a number above 0")
-    return float(value)
+        raise broken
+    try:
+        return float(value)
+    except OverflowError:
+        raise broken from None
 
 
 def probe_executor(mark: Path) -> str:

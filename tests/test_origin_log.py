@@ -207,6 +207,8 @@ def test_three_refusals_write_a_failed_line(
     assert len(pushes) == conduct["LOG_TRIES"] == 3
     assert _git(origin, "for-each-ref", _LOG) == ""
     assert _events(run)[-1] == "run · log — failed · ! [rejected] stale info"
+    # The failed line is no close: the report ends on the halt it followed.
+    assert conduct["report"](root).splitlines()[-1].endswith("run · halt — x")
 
 
 @pytest.mark.slow
@@ -302,6 +304,7 @@ def test_a_failed_push_halts_nothing(
     assert _git(origin, "for-each-ref", _LOG) == ""
 
 
+@pytest.mark.slow
 def test_a_push_runs_outside_the_guard(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

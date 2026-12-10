@@ -4432,8 +4432,14 @@ def cost_of(log: Path) -> float:
             if not isinstance(event, dict) or event.get("type") != "result":
                 continue
             value = event.get("total_cost_usd")
-            if isinstance(value, int | float) and not isinstance(value, bool):
-                cost = float(value) if math.isfinite(value) else cost
+            # By comparison, as `math.isfinite` raises on an integer past a float.
+            if (
+                isinstance(value, int | float)
+                and not isinstance(value, bool)
+                and 0 <= value < math.inf
+            ):
+                with contextlib.suppress(OverflowError):
+                    cost = float(value)
     return cost
 
 
@@ -10402,7 +10408,12 @@ def report(cwd: Path) -> str:
     push_tags = _pushes_tags()
     if (log := last_log(mflib.layout.runs_dir(primary))) is None:
         return "report: none — no run yet"
-    events = mflib.runlog.events(log)
+    # A `run · log` line is a push held or failed after the close, never the close.
+    events = [
+        event
+        for event in mflib.runlog.events(log)
+        if (event.who, event.name) != ("run", "log")
+    ]
     closing = events[-1].line if events else f"{log.name}: no event"
     blocked = {event.who: event.detail for event in events if event.name == "blocked"}
     touched = dict.fromkeys(event.who for event in events if event.who != "run")
@@ -10601,10 +10612,17 @@ def _run_lines(primary: Path, tip: str, stamp: str) -> list[str]:
     text = _show(primary, tip, f"runs/{stamp}.md") or ""
     run = [line for line in text.splitlines() if line.strip()]
     last = mflib.runlog.parse(run[-1]) if run else None
-    closed = last is not None and (last.who, last.name) in {
-        ("run", "done"),
-        ("run", "halt"),
-    }
+    # A run's halt closes it only as `Run.closing` words it, or the person's stop;
+    # the budget's first refusal and the rest are halts of a run still winding down.
+    closed = last is not None and (
+        (last.who, last.name) == ("run", "done")
+        or (
+            (last.who, last.name) == ("run", "halt")
+            and (
+                last.detail.startswith("halted ") or last.detail == mflib.runlog.STOPPED
+            )
+        )
+    )
     final = run[-1] if closed else "none — the run is live"
     return [f"log: {stamp}", *run[-LINE_TAIL:], f"final: {final}"]
 

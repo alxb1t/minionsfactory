@@ -94,6 +94,17 @@ def test_case_c_the_verify_skips_blank_and_title_lines_alone(tmp_path: Path) -> 
         assert _verify(tmp_path, _START, line, _DONE) == f"unknown event: {line}"
 
 
+def test_a_log_line_after_the_close_ends_nothing(tmp_path: Path) -> None:
+    held = "10:09:01 · run · log — held · cause secret"
+    failed = "10:09:02 · run · log — failed · no route"
+    halt = "10:09:00 · run · halt — halted x"
+
+    assert _verify(tmp_path, _START, _DONE, held, failed) is None
+    assert _verify(tmp_path, _START, halt, failed) is None
+    # A log with no close still ends on neither, whatever follows.
+    assert _verify(tmp_path, _START, held) == "the run ends on neither halt nor done"
+
+
 def test_case_c_a_finish_with_no_spawn_passes_and_banks_nothing(
     tmp_path: Path,
 ) -> None:
