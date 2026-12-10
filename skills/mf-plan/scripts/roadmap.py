@@ -104,12 +104,24 @@ def archived(ref: str) -> list[str]:
 
     e.g. "0083-plan-queues" for `openspec/changes/archive/0083-plan-queues`
     """
-    listing = git("ls-tree", "-z", "--name-only", ref, f"{ARCHIVE}/")
-    return [Path(name).name for name in listing.split("\0") if name]
+    try:
+        listing = git("ls-tree", "--full-tree", "-z", "--name-only", f"{ref}:{ARCHIVE}")
+    except Refused:
+        listing = ""
+    return [name for name in listing.split("\0") if name]
+
+
+def open_versions() -> list[str]:
+    """Return the last part of each branch name, local and remote: a version open.
+
+    e.g. "0183-brief" for `refs/heads/0183-brief`
+    """
+    refs = git("for-each-ref", "--format=%(refname)", "refs/heads", "refs/remotes")
+    return [Path(name).name for name in refs.splitlines() if name]
 
 
 def done(slug: str, names: list[str]) -> bool:
-    """Return whether the archive holds a folder `<digits>-<slug>`, the slug whole.
+    """Return whether `names` hold `<digits>-<slug>`, the slug whole: archived or open.
 
     e.g. "queues", ["0083-plan-queues"] → False
     """
@@ -117,14 +129,14 @@ def done(slug: str, names: list[str]) -> bool:
 
 
 def next_row(ref: str) -> str:
-    """Return the first row not archived at `ref` as a line, or `done`.
+    """Return the first row not archived at `ref` nor on a branch, as a line, or `done`.
 
     e.g. "brief minor · the brief's one schema · draft docs/refactoring/drafts/b.md"
     """
     if ref.startswith("-"):
         raise Refused(f"{ref} is no revision")
     table = rows(git("show", f"{ref}:{ROADMAP}"))
-    names = archived(ref)
+    names = archived(ref) + open_versions()
     for row in table:
         if not done(row.slug, names):
             text = f"{row.slug} {row.bump} · {row.what}"

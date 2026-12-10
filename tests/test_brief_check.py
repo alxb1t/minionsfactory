@@ -209,6 +209,7 @@ def test_a_slash_command_and_a_gitignore_line_are_no_path(
     assert capsys.readouterr().out == "brief: ready for the cut\n"
 
 
+@pytest.mark.slow
 def test_a_brief_naming_a_place_outside_halts(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

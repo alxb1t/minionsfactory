@@ -20,7 +20,7 @@ mf-plan ──▶ mf-cut-change ──▶ mf-build ──▶ mf-converge or a ha
 
 ## The evidence a change carries
 
-- **Its change directory** under `openspec/changes/`: proposal, design, tasks and spec delta.
+- **Its change directory** under `openspec/changes/`: proposal, design, tasks, spec delta and `brief.md`, the brief's copy.
 - **Each `Verify:`**, run by the build before its box is ticked.
 - **A green `make check`** at every phase's commit, and a green `make gate` at the last.
 - **A rule for a repeat card** — a card of a syntactic class that comes back becomes a rule of `sg-rules/` at the next
