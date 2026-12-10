@@ -86,6 +86,8 @@ The planner's stops are the cut's and the rescue's: a package, a premise conflic
 
 The package stop is held by a script, not prose: under the switch the close runs `brief_check.py --decided`, which exits 1 on any `## Dependencies` row, so a package the planner writes is never queued as approved (converge round 1, S1: a `high` security card; the person, 2026-12-10, amended D6 and folded S2's threat-model lines into phase 6). The planner's own confirm is the yes for its queue and the run's merges and pushes, never for a package (D62, D81).
 
+A row already open is a stop of the close, not a read of `roadmap.py`: `roadmap.py next` reads the archive alone ([D5](#d5)), and under the switch Step 6 runs `conduct.py status` and queues nothing when it names a version or a queued cut of the same slug (converge round 2, R5, taking S3's second fix; rescue, under `decide=recommended`, 2026-12-10). A queued cut with no branch is caught there, where a branch name was not.
+
 ### D7
 
 The series' rules are in `plan.md` ([the tracked files](#the-tracked-files)). A 3-hour budget is `--budget 10800`.
@@ -215,7 +217,7 @@ The tests added are unit tests at the lowest layer, each a function of a test fi
 | file | tests added, by name | layer |
 |---|---|---|
 | `tests/test_layout.py` | `test_the_refactoring_folder_is_named_in_layout` | unit |
-| `tests/test_brief_check.py` | `test_a_brief_with_inside_links_stays_ready`, `test_a_brief_naming_a_place_outside_halts`, `test_a_slash_command_and_a_gitignore_line_are_no_path`, `test_the_outside_flag_prints_those_lines_alone` | unit |
+| `tests/test_brief_check.py` | `test_a_brief_with_inside_links_stays_ready`, `test_a_brief_naming_a_place_outside_halts`, `test_a_slash_command_and_a_gitignore_line_are_no_path`, `test_the_outside_flag_prints_those_lines_alone`, `test_decided_halts_on_a_dependencies_row` | unit |
 | `tests/test_cut_context.py` | `test_the_scaffold_copies_the_brief`, `test_the_scaffold_refuses_a_brief_copy_that_exists`, `test_the_scaffold_refuses_a_brief_naming_a_place_outside` | unit |
 | `tests/test_roadmap.py` (new) | `test_next_prints_the_first_row_not_archived`, `test_a_suffix_is_no_archive_of_a_slug`, `test_next_prints_done`, `test_a_draft_is_printed`, `test_a_malformed_roadmap_is_refused`, `test_ref_names_the_revision`, `test_the_tracked_plan_files_name_nothing_outside` | unit |
 | `tests/test_mutate.py` | `test_the_budget_stops_a_run_and_exits_three`, `test_a_budget_with_a_survivor_still_exits_three`, `test_the_replay_and_the_turns_refuse_the_budget`, `test_a_budget_of_zero_or_less_is_refused`, `test_the_settings_file_refuses_a_budget_key` | unit |
