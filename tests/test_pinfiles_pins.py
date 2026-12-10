@@ -1622,7 +1622,7 @@ def test_sc_report_reads_the_file_once_and_stops_as_status_does(
 
 
 @pytest.mark.slow
-def test_sc_run_reads_the_file_twice_and_a_deep_file_starts_nothing(
+def test_sc_run_reads_the_file_for_each_key_and_a_deep_file_starts_nothing(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
@@ -1635,7 +1635,8 @@ def test_sc_run_reads_the_file_twice_and_a_deep_file_starts_nothing(
     reads = _counted(conduct)
 
     assert test_conduct._run_claude(conduct, root, monkeypatch) == 0
-    assert len(reads) == 2
+    # The cap, the budget, the tags and the log push each read it.
+    assert len(reads) == 4
     path = _toml(_NESTED["arrays"])
     capsys.readouterr()
     assert test_conduct._run_claude(conduct, root, monkeypatch) == 2
