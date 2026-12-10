@@ -119,7 +119,7 @@ def done(slug: str, names: list[str]) -> bool:
 def next_row(ref: str) -> str:
     """Return the first row not archived at `ref` as a line, or `done`.
 
-    e.g. "brief minor · the brief's one schema · draft .factory/refactoring/drafts/b.md"
+    e.g. "brief minor · the brief's one schema · draft docs/refactoring/drafts/b.md"
     """
     if ref.startswith("-"):
         raise Refused(f"{ref} is no revision")

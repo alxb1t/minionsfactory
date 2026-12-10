@@ -58,7 +58,7 @@ def _write(root: Path, name: str, text: str) -> None:
 def _repo(root: Path, text: str | None, archive: tuple[str, ...] = ()) -> str:
     _git(root, "init", "-q", "-b", "main")
     if text is not None:
-        _write(root, ".factory/refactoring/roadmap.md", text)
+        _write(root, "docs/refactoring/roadmap.md", text)
     for name in archive:
         _write(root, f"openspec/changes/archive/{name}/tasks.md", "x\n")
     _git(root, "add", "-A")

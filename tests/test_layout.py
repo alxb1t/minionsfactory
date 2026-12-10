@@ -91,8 +91,8 @@ def test_debt_rel_is_the_folders_relative_path(tmp_path: Path) -> None:
 
 def test_the_refactoring_folder_is_named_in_layout(tmp_path: Path) -> None:
     assert layout.REFACTORING == "refactoring"
-    assert layout.refactoring_dir(tmp_path) == tmp_path / ".factory" / "refactoring"
-    assert layout.refactoring_rel() == ".factory/refactoring"
+    assert layout.refactoring_dir(tmp_path) == tmp_path / "docs" / "refactoring"
+    assert layout.refactoring_rel() == "docs/refactoring"
     assert layout.refactoring_dir(tmp_path) == tmp_path / layout.refactoring_rel()
 
 

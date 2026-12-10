@@ -387,7 +387,7 @@ and writes each survivor to `## Facts`.**
 
 ### D104 · The line's plan is tracked and the brief ships with its change
 
-**The refactoring line's plan is tracked under `.factory/refactoring/`, named by `layout.REFACTORING`: `plan.md`, the
+**The refactoring line's plan is tracked under `docs/refactoring/`, named by `layout.REFACTORING`: `plan.md`, the
 series and its rules; `roadmap.md`, its versions in order; `drafts/`, the parked briefs. A row is done when the archive
 holds `<digits>-<slug>` at the revision read, and `roadmap.py next` prints the first row not done; the state is derived
 and never written. The planner writes a brief outside the tree; `cut_context.py --scaffold` copies its bytes into the

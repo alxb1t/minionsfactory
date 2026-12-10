@@ -4,7 +4,7 @@ The versions still to ship, in order. A row is done when `openspec/changes/archi
 
 | # | slug | bump | what | draft |
 |---|---|---|---|---|
-| 7a | brief | minor | the brief's one schema in one home module: its sections, item head, models line, phases, dependency rows and facts, parsed once; the plan check checks every part the cut reads; cycle B broken | `.factory/refactoring/drafts/brief.md` |
+| 7a | brief | minor | the brief's one schema in one home module: its sections, item head, models line, phases, dependency rows and facts, parsed once; the plan check checks every part the cut reads; cycle B broken | `docs/refactoring/drafts/brief.md` |
 | 7b | plan-files | minor | `tasks.md`'s `## Progress` and the proposal's frontmatter, each read and written by one module | — |
 | 8 | git-runner | minor | one hardened runner for git in place of fifteen | — |
 | 9 | executor-adapter | minor | claude and codex behind one interface; the worker host out of the conductor | — |

@@ -52,7 +52,7 @@ Every fact below is read at `<ref>` and cited at `<sha>`.
 **No `what`, under `decide=recommended`:** run `uv run --script scripts/roadmap.py next --ref <ref>`, `scripts/`
 resolved from this skill's package. It prints `<slug> <bump> · <what>`, then ` · draft <path>` when the row has one:
 its slug, bump and what are the plan's, and its draft, read with `git show <ref>:<path>`, is the `from=`. It prints
-`done` → **halt**, naming `.factory/refactoring/roadmap.md`: no row is left to plan. Exit 2 → **halt**, naming its line.
+`done` → **halt**, naming `docs/refactoring/roadmap.md`: no row is left to plan. Exit 2 → **halt**, naming its line.
 
 The **run directory** is `.factory/local/` beside the primary where `.factory/.gitignore` stands there, else
 `.minions/`: `git rev-parse --path-format=absolute --git-common-dir`, then its parent, the same from every worktree.
