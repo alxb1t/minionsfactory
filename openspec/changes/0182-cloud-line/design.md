@@ -294,7 +294,7 @@ The tests the change adds, by layer, with the command that counts them once buil
 | `tests/test_cloud_setup.py` | the written `ship.toml` | unit | one function's text |
 | `tests/test_conduct.py` | none; its `_with_origin` helper, which the new files import | — | no second origin builder |
 
-Existing tests the change turns red, each named in a task: `tests/test_cloud_setup.py` (the text it expects of `ship.toml`), `tests/test_runlog.py` (the lists of events and causes), `tests/test_structure.py` (the conductor's row of the module map), and `tests/fake_worker.py` (a worker that can cost).
+Existing tests the change turns red, each named in a task: `tests/test_cloud_setup.py` (the text it expects of `ship.toml`), `tests/test_runlog.py` (the lists of events and causes), `tests/test_structure.py` (the conductor's row of the module map), and `tests/fake_worker.py` (a worker that can cost). One of them is renamed with its count: `test_sc_run_reads_the_file_twice_and_a_deep_file_starts_nothing` in `tests/test_pinfiles_pins.py` becomes `test_sc_run_reads_the_file_for_each_key_and_a_deep_file_starts_nothing`, because the run now reads `ship.toml` four times, for the cap, the budget, the tags and the log push, and no longer twice.
 
 Count, after the build: `git grep -c -E '^def test_' -- tests/test_origin_log.py tests/test_line.py tests/test_budget.py`.
 
