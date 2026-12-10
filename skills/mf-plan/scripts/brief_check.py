@@ -389,6 +389,19 @@ def packages(brief: str, lines: list[str], conduct: dict[str, Any]) -> list[str]
     return found
 
 
+def unapproved(brief: str, conduct: dict[str, Any]) -> list[str]:
+    """Return a halt for each `## Dependencies` row: a package needs the person.
+
+    e.g. a row `x · left-pad` → ["a package needs the person: x left-pad"]
+    Why: 0181-autonomous-plan design D6.
+    """
+    rows = conduct["_rows"](brief, conduct["DEPENDENCIES"]) or []
+    return [
+        f"a package needs the person: {item} {package}"
+        for item, package, *_ in rows[1:]
+    ]
+
+
 def grammar(lines: list[str]) -> list[str]:
     """Return a halt for each `## For the cut` line outside the item grammar.
 
@@ -632,6 +645,11 @@ def main(argv: list[str] | None = None) -> int:
         "--models", action="store_true", help="print the item's models file as TOML"
     )
     parser.add_argument(
+        "--decided",
+        action="store_true",
+        help="with the full check, halt on each ## Dependencies row",
+    )
+    parser.add_argument(
         "--write",
         metavar="CHANGE_ID",
         help="with --models, write the item's models file for the change",
@@ -701,6 +719,8 @@ def main(argv: list[str] | None = None) -> int:
         found.append("no ## Dependencies section")
     else:
         found += packages(brief, parts.get("## For the cut", []), conduct)
+        if args.decided:
+            found += unapproved(brief, conduct)
     for heading in HEADINGS:
         found += printable(heading, parts.get(heading, []))
     found += grammar(parts.get("## For the cut", []))

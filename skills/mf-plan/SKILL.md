@@ -158,7 +158,10 @@ A hard close then queues the cut:
 2. **The check:** run `uv run --script scripts/brief_check.py <brief>`, `scripts/` resolved from this skill's
    package; it holds the `## Facts` citations, the commands, each item's slug, bump, `after`, `beside` and models, `## For the cut`'s grammar and the
    `## Dependencies` table. Exit 1 → fix each line it prints
-   in the brief and run it again; exit 2 → **halt**, naming it.
+   in the brief and run it again; exit 2 → **halt**, naming it. Under `decide=recommended` run
+   `uv run --script scripts/brief_check.py --decided <brief>` instead: it halts on each `## Dependencies` row, and
+   that exit 1 is the package stop ([D103](../../docs/decisions.md#d103--the-planner-decides-by-its-recommendations-and-a-mutation-run-has-a-wall-budget)) — queue
+   nothing, leave the row under `## Open` and name the package in the close-out.
 3. **The question,** once, unless `then=ship` or `decide=recommended` was given. First run `uv run --script ../mf-ship/scripts/conduct.py status`
    in the primary checkout. Show each `## For the cut` item as the brief now holds it, its `models:` line and
    Acceptance included, each `## Dependencies` row, and what `status` prints: each open version or queued cut it names that is not at a halt,

@@ -267,6 +267,25 @@ def test_the_outside_flag_prints_those_lines_alone(
 
 
 @pytest.mark.slow
+def test_decided_halts_on_a_dependencies_row(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    row = _READY.replace(
+        "None.", _TABLE + "| 0083-plan-queues | left-pad | 1.3.0 | a pad |"
+    )
+    brief = str(_write(tmp_path, row))
+    assert brief_check.main([brief]) == 0
+    assert capsys.readouterr().out == "brief: ready for the cut\n"
+    assert brief_check.main(["--decided", brief]) == 1
+    assert capsys.readouterr().out == (
+        "brief: halt — a package needs the person: 0083-plan-queues left-pad\n"
+    )
+    none = str(_write(tmp_path, _READY))
+    assert brief_check.main(["--decided", none]) == 0
+    assert capsys.readouterr().out == "brief: ready for the cut\n"
+
+
+@pytest.mark.slow
 def test_models_prints_the_items_toml(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
