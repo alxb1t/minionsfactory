@@ -89,6 +89,13 @@ def test_debt_rel_is_the_folders_relative_path(tmp_path: Path) -> None:
     assert layout.debt_dir(tmp_path) == tmp_path / layout.debt_rel()
 
 
+def test_the_refactoring_folder_is_named_in_layout(tmp_path: Path) -> None:
+    assert layout.REFACTORING == "refactoring"
+    assert layout.refactoring_dir(tmp_path) == tmp_path / "docs" / "refactoring"
+    assert layout.refactoring_rel() == "docs/refactoring"
+    assert layout.refactoring_dir(tmp_path) == tmp_path / layout.refactoring_rel()
+
+
 def test_old_locks_equal_the_paths_an_old_lock_halt_names() -> None:
     assert layout.OLD_LOCKS == (".minions/debt.lock", ".minions/backlog.lock")
 

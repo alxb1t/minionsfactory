@@ -16,6 +16,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Protocol
 
 import pytest
@@ -1384,6 +1385,106 @@ def test_the_cap_stops_a_run_and_exits_three(
         "mutate: the cap of 1 is reached: 1 left out, first calc.py:2 not reached"
         in found[1]
     )
+
+
+def tick_clock(monkeypatch: pytest.MonkeyPatch, step: float) -> None:
+    """Make the script's clock move `step` seconds on each reading, with no sleep."""
+    now = [0.0]
+
+    def monotonic() -> float:
+        now[0] += step
+        return now[0]
+
+    monkeypatch.setitem(main.__globals__, "time", SimpleNamespace(monotonic=monotonic))
+
+
+@pytest.mark.slow
+def test_the_budget_stops_a_run_and_exits_three(
+    small_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    tick_clock(monkeypatch, 100)
+
+    status, printed, _ = run(
+        capsys,
+        small_repo,
+        f"calc.py:{ADD_LINE}",
+        *("--tests", "tests/test_calc.py"),
+        *("--budget", "150"),
+    )
+
+    assert status == 3
+    assert printed[-2:] == [
+        "mutate: the budget of 150 s is reached: 4 left out, "
+        "first calc.py:2 not reached",
+        "mutate: 0 killed, 0 survived, 0 invalid, 0 timeout, 0 skipped",
+    ]
+
+
+@pytest.mark.slow
+def test_a_budget_with_a_survivor_still_exits_three(
+    small_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    tick_clock(monkeypatch, 1)
+
+    status, printed, _ = run(
+        capsys,
+        small_repo,
+        f"calc.py:{LABEL_LINE}",
+        f"calc.py:{ADD_LINE}",
+        *("--tests", "tests/test_calc.py"),
+        *("--operators", "const,arith"),
+        *("--budget", "5"),
+    )
+
+    assert status == 3
+    assert printed[-3:] == [
+        "mutate: the budget of 5 s is reached: 1 left out, first calc.py:2 not reached",
+        "mutate: 0 killed, 1 survived, 0 invalid, 0 timeout, 0 skipped",
+        "survivor calc.py:6 const/plus1",
+    ]
+
+
+def test_the_replay_and_the_turns_refuse_the_budget(
+    small_repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    edits = edits_file(tmp_path, entry())
+
+    replay = run(capsys, small_repo, "--edits", edits, "--budget", "5")
+    turns = run(
+        capsys,
+        small_repo,
+        *("--turns", str(tmp_path / "p.patch"), "--tests", "tests/test_calc.py"),
+        *("--budget", "5"),
+    )
+
+    assert replay[:2] == turns[:2] == (2, [])
+    assert replay[2] == "mutate: refused: --edits takes no --budget\n"
+    assert turns[2] == "mutate: refused: --turns takes no --budget\n"
+
+
+@pytest.mark.parametrize("given", ["0", "-1", "nan", "inf", "-inf"])
+def test_a_budget_of_zero_or_less_is_refused(
+    given: str, small_repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    status, printed, refusal = run(capsys, small_repo, *ON_ADD, f"--budget={given}")
+    unread = run(capsys, small_repo, *ON_ADD, "--budget", "soon")
+
+    assert (status, printed) == (2, [])
+    assert f"argument --budget: {given} is not a finite number over 0" in refusal
+    assert unread[:2] == (2, [])
+    assert "argument --budget: invalid seconds_over_zero value: 'soon'" in unread[2]
+
+
+def test_the_settings_file_refuses_a_budget_key(
+    small_repo: Path, settings_file: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    settings(settings_file, row("budget = 5").replace("REPO", str(small_repo)))
+
+    refused_by(capsys, small_repo, settings_file, "repo 1: key budget is not known")
 
 
 TEXT_TESTS = """\

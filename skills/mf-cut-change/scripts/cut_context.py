@@ -2,7 +2,7 @@
 # requires-python = ">=3.12"
 # dependencies = []
 # ///
-"""Write the cut's context pack, or with --scaffold its artifacts, from a brief.
+"""Write the cut's context pack, or with --scaffold its artifacts and `brief.md`.
 
     cut_context.py <brief> <change-id> [--scaffold]
 Exit 0 done · 1 a fact unplaced or a scaffold refused · 2 unreadable. Why: 0116 D4, D5.
@@ -199,10 +199,14 @@ def _load(path: Path) -> ModuleType:
     return module
 
 
-def _read(path: Path) -> str:
-    """Return a file's text; one that cannot be read stops with exit 2."""
+def _read(path: Path, newline: str | None = None) -> str:
+    """Return a file's text, its line ends read by `open`'s `newline`.
+
+    One that cannot be read stops with exit 2.
+    """
     try:
-        return path.read_text()
+        with path.open(newline=newline) as handle:
+            return handle.read()
     except (OSError, UnicodeDecodeError) as error:
         why = error.strerror if isinstance(error, OSError) else error.reason
         raise Stop(2, f"cut_context: cannot write — {path}: {why}") from None
@@ -223,6 +227,18 @@ def brief_sections(brief: Path) -> dict[str, list[str]]:
             2, "cut_context: cannot write — brief_check.py printed no JSON"
         ) from None
     return found
+
+
+def outside_lines(brief: Path) -> list[str]:
+    """Return the lines `brief_check.py --outside` prints, a place outside each.
+
+    A run that exits neither 0 nor 1 stops with exit 2, naming the child's error.
+    Why: 0181-autonomous-plan design D24, D27.
+    """
+    done = _run([*RUNNER, str(BRIEF_CHECK), "--outside", str(brief)], "brief_check.py")
+    if done.returncode not in {0, 1}:
+        raise Stop(2, f"cut_context: cannot write — {_named(done)}")
+    return done.stdout.splitlines()
 
 
 def item_parts(sections: dict[str, list[str]], slug: str) -> list[str] | None:
@@ -633,17 +649,20 @@ def tasks_text(sections: dict[str, list[str]]) -> str:
 
 
 def scaffold(brief: Path, change: str) -> int:
-    """Write the proposal, design and tasks scaffold of `change`; return 0.
+    """Write the proposal, design, tasks and `brief.md` of `change`; return 0.
 
-    One that exists, a malformed id or a brief that cannot be read stops the run
-    before any file is written.
+    One that exists, a malformed id, a brief naming a place outside the repository
+    or one that cannot be read stops the run before any file is written.
     """
     slug = _slug(change)
+    if found := outside_lines(brief):
+        raise Stop(1, "\n".join([*found, "cut_context: scaffold — none written"]))
     sections = brief_sections(brief)
     texts = {
         "proposal.md": proposal_text(sections, slug),
         "design.md": design_text(sections, slug),
         "tasks.md": f"# {title_of(slug)} — tasks\n\n{tasks_text(sections)}",
+        "brief.md": _read(brief, newline=""),
     }
     folder = Path("openspec") / "changes" / change
     for name in texts:

@@ -836,7 +836,7 @@ def test_the_scaffold_refuses_a_file_that_exists(
     monkeypatch.chdir(root)
     _runner(monkeypatch)
     folder = root / "openspec" / "changes" / "0116-cut-diet"
-    names = ("proposal.md", "design.md", "tasks.md")
+    names = ("proposal.md", "design.md", "tasks.md", "brief.md")
 
     def scaffold(*extra: str) -> tuple[int, str]:
         code = cut_context.main([str(brief), "0116-cut-diet", "--scaffold", *extra])
@@ -855,13 +855,14 @@ def test_the_scaffold_refuses_a_file_that_exists(
     assert scaffold() == (
         0,
         "cut_context: scaffold — openspec/changes/0116-cut-diet"
-        " · proposal.md, design.md, tasks.md\n",
+        " · proposal.md, design.md, tasks.md, brief.md\n",
     )
     written = {name: (folder / name).read_text() for name in names}
     assert written["tasks.md"].startswith("# Cut diet — tasks\n\n## Progress\n")
     assert written["design.md"].startswith("# Cut diet — design\n")
     assert written["proposal.md"].startswith("---\nbump: minor\n")
-    assert str(brief) not in "".join(written.values())
+    assert written["brief.md"] == _SCAFFOLD_BRIEF
+    assert str(brief) not in "".join(written[name] for name in names[:3])
     code, out = scaffold()
     assert (code, "proposal.md exists, none written" in out) == (1, True)
     assert {name: (folder / name).read_text() for name in names} == written
@@ -874,3 +875,64 @@ def test_the_scaffold_refuses_a_file_that_exists(
     assert "`other`" in capsys.readouterr().out
     assert cut_context.main([str(brief), "cut-diet", "--scaffold"]) == 2
     assert "no change id" in capsys.readouterr().out
+
+
+def _scaffold_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, text: str
+) -> tuple[Path, Path]:
+    """Return a brief holding `text` and the change folder its scaffold writes."""
+    root = tmp_path / "repo"
+    root.mkdir()
+    brief = root / "brief.md"
+    brief.write_bytes(text.encode())
+    monkeypatch.chdir(root)
+    _runner(monkeypatch)
+    return brief, root / "openspec" / "changes" / "0116-cut-diet"
+
+
+def test_the_scaffold_copies_the_brief(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    text = _SCAFFOLD_BRIEF.replace("At f349aa8, 2026-11-11.\n", "At f349aa8 · é.\r\n")
+    brief, folder = _scaffold_root(tmp_path, monkeypatch, text)
+    assert cut_context.main([str(brief), "0116-cut-diet", "--scaffold"]) == 0
+    assert (folder / "brief.md").read_bytes() == brief.read_bytes()
+
+
+def test_the_scaffold_refuses_a_brief_copy_that_exists(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    brief, folder = _scaffold_root(tmp_path, monkeypatch, _SCAFFOLD_BRIEF)
+    folder.mkdir(parents=True)
+    (folder / "brief.md").write_text("mine\n")
+    assert cut_context.main([str(brief), "0116-cut-diet", "--scaffold"]) == 1
+    assert capsys.readouterr().out == (
+        "cut_context: scaffold — openspec/changes/0116-cut-diet/brief.md exists,"
+        " none written\n"
+    )
+    assert sorted(path.name for path in folder.iterdir()) == ["brief.md"]
+    assert (folder / "brief.md").read_text() == "mine\n"
+
+
+def test_the_scaffold_refuses_a_brief_naming_a_place_outside(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    text = _SCAFFOLD_BRIEF.replace("At f349aa8", "See [a](../x). At f349aa8")
+    brief, folder = _scaffold_root(tmp_path, monkeypatch, text)
+    assert cut_context.main([str(brief), "0116-cut-diet", "--scaffold"]) == 1
+    assert capsys.readouterr().out == (
+        "brief: halt — line 5: names a place outside the repository: ../x\n"
+        "cut_context: scaffold — none written\n"
+    )
+    assert not folder.parent.exists()
+    assert cut_context.main(["no-such.md", "0116-cut-diet", "--scaffold"]) == 2
+    out = capsys.readouterr().out
+    assert (out.startswith("cut_context: cannot write — "), "no-such.md" in out) == (
+        True,
+        True,
+    )
+    assert not folder.parent.exists()

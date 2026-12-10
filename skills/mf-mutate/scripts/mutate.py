@@ -5,13 +5,14 @@
 """Say which mutants of a region, or which edits of an edits file, the named tests kill.
 
 `mutate.py <path>[:<lo>[-<hi>]] … (--tests … | --all)`, `--edits <json>`, `--turns <p>`.
-Exit 0 no survivor · 1 a survivor · 2 refused · 3 capped. Why: 0163-mutate design D3.
+Exit 0 no survivor · 1 a survivor · 2 refused · 3 cap or budget. Why: 0163-mutate D3.
 """
 
 import argparse
 import ast
 import contextlib
 import json
+import math
 import os
 import re
 import runpy
@@ -817,14 +818,19 @@ class Run:
     results: Results
     started: int = 0
     capped: bool = False
+    deadline: float | None = None
+    late: bool = False
     reached: set[int] = field(default_factory=set)
     lock: threading.Lock = field(default_factory=threading.Lock)
 
     def claim(self) -> bool:
-        """Return whether a test may start, counting it; at the cap, mark the run."""
+        """Return whether a test may start; at the cap or deadline, mark the run."""
         with self.lock:
             if self.capped or self.started >= self.cap:
                 self.capped = True
+                return False
+            if self.deadline is not None and time.monotonic() >= self.deadline:
+                self.late = True
                 return False
             self.started += 1
             return True
@@ -932,6 +938,17 @@ def positive(text: str) -> int:
     return number
 
 
+def seconds_over_zero(text: str) -> float:
+    """Return the finite number of seconds `text` names, refusing 0, less and `nan`.
+
+    e.g. "10800" -> 10800.0, "inf" -> refused
+    """
+    number = float(text)
+    if not math.isfinite(number) or number <= 0:
+        raise argparse.ArgumentTypeError(f"{text} is not a finite number over 0")
+    return number
+
+
 class Parser(argparse.ArgumentParser):
     """An argument parser whose errors are a `Refused`, not an exit."""
 
@@ -957,6 +974,7 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     parser.add_argument("--workers", type=positive, metavar="N")
     parser.add_argument("--full", action="store_true")
     parser.add_argument("--cap", type=positive, metavar="N")
+    parser.add_argument("--budget", type=seconds_over_zero, metavar="SECONDS")
     parser.add_argument("--no-canary", action="store_true", dest="no_canary")
     return parser.parse_args(argv)
 
@@ -1017,8 +1035,9 @@ def baseline_limit(
 def run_lines(root: Path, args: argparse.Namespace, python: str) -> int:
     """Run the mutants of the targets in copies, write the run folder, return the exit.
 
-    Why: 0163-mutate design D8, D9, D10 and D11.
+    Why: 0163-mutate design D8, D9, D10 and D11; 0181-autonomous-plan design D28.
     """
+    deadline = None if args.budget is None else time.monotonic() + args.budget
     if not args.targets:
         raise Refused("give a target or --edits")
     if bool(args.tests) == args.everything:
@@ -1065,17 +1084,22 @@ def run_lines(root: Path, args: argparse.Namespace, python: str) -> int:
             write_run(out, settings, records)
         cap = args.cap
         results = Results(out / "results.tsv")
-        run = Run(mutants, command, limit, held, args.full, cap, results)
+        run = Run(
+            mutants, command, limit, held, args.full, cap, results, deadline=deadline
+        )
         run_groups(run, groups_of(mutants), copies)
-    if run.capped:
+    if run.capped or run.late:
         left = [n for n in todo if n not in run.reached]
         first = mutants[left[0] - 1]
+        reason = f"the budget of {args.budget:g} s" if run.late else f"the cap of {cap}"
         print(
-            f"mutate: the cap of {cap} is reached: {len(left)} left out, "
+            f"mutate: {reason} is reached: {len(left)} left out, "
             f"first {first.path}:{first.line} not reached"
         )
     newest = load_results(out / "results.tsv", len(mutants))
     report([(mutants[n - 1].where(), newest[n]) for n in sorted(newest)])
+    if run.late:
+        return 3
     if "survived" in newest.values():
         return 1
     return 3 if run.capped else 0
@@ -1083,7 +1107,12 @@ def run_lines(root: Path, args: argparse.Namespace, python: str) -> int:
 
 def refuse_lines_flags(form: str, args: argparse.Namespace) -> None:
     """Raise `Refused` if `args` holds a flag of the lines form, which `form` lacks."""
-    given = {"--workers": args.workers, "--cap": args.cap, "--full": args.full}
+    given = {
+        "--workers": args.workers,
+        "--cap": args.cap,
+        "--budget": args.budget,
+        "--full": args.full,
+    }
     taken = [flag for flag, value in given.items() if value]
     if taken:
         raise Refused(f"{form} takes no {', '.join(taken)}")
