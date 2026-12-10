@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.146.0] - 2026-12-10
+
+Gate: local 12m2s · CI not read under mf-ship · 0.145.0: local 11m3s · CI not read under mf-ship
+
+- `brief_check.py` halts a brief that names a place outside the repository — a link, image, reference definition or code span reaching `..`, `~`, a deep absolute path or a scheme but `http` and `https` — and `--outside <brief>` prints those lines alone; `layout.refactoring_dir` and `layout.refactoring_rel` name `docs/refactoring` (0181-autonomous-plan, phase 1).
+- `cut_context.py --scaffold` copies the brief into the change as `brief.md`, byte for byte, and writes none, exit 1, when the copy exists or `brief_check.py --outside` prints a line; the unattended cut adds its `C<n>` rows to that copy before its commit, its `Cut` line stays in the brief it was given, and the supervisor reads the copy as evidence and never edits it (0181-autonomous-plan, phase 2).
+- `roadmap.py next [--ref <rev>]` prints the first row of `docs/refactoring/roadmap.md` whose slug the archive at the revision does not hold whole, or `done`, and refuses a malformed roadmap with exit 2; the line's `plan.md`, `roadmap.md` and the parked `drafts/brief.md` are tracked, and a test holds them to the outside check of `brief_check.py` (0181-autonomous-plan, phase 3).
+- `mutate.py --budget <seconds>`, a finite number over 0, is a wall clock from the start of a run of lines: at it no mutant's test starts, the run prints `mutate: the budget of <n> s is reached` and exits 3 with or without a survivor, and the replay and the turns refuse the flag; `skills/mf-mutate/SKILL.md` names it (0181-autonomous-plan, phase 4).
+- `mf-plan decide=recommended` answers each question by its recommendation, confirms its own table and queues as `then=ship` does, stopping on a package, a premise conflict, a `**HUMAN` phase, no clear recommendation or a threat-model surface; with no `what` it plans the row `roadmap.py next` prints, and `mutate=<folder>` reads a mutation run's survivors into `## Facts`. D103 and D104 record it; D6, D58 and D59 name the change's `brief.md` and the planner's own confirm (0181-autonomous-plan, phase 5).
+- `brief_check.py --decided <brief>` runs the full check and halts on each `## Dependencies` row, `a package needs the person: <item> <package>`, so the planner's close under `decide=recommended` queues no package it wrote; `skills/mf-plan/SKILL.md` Step 6 runs it, and `THREAT_MODEL.md` names the planner's confirm, its entry point and its stops (0181-autonomous-plan, phase 6).
+- `roadmap.py next` reads the archive alone, so a branch no longer skips a row; `mf-plan` Step 6 runs `conduct.py status` under `decide=recommended` and stops, queuing nothing, when it names a version or queued cut of the slug of a `## For the cut` item, and `THREAT_MODEL.md` lists that stop beside the prose-held ones (0181-autonomous-plan, phase 7).
+
 ## [0.145.0] - 2026-12-09
 
 Gate: local 11m3s · CI not read under mf-ship · 0.144.0: local 9m22s · CI not read under mf-ship

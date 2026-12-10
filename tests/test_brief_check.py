@@ -65,6 +65,8 @@ At --output=x, 2026-11-05.
 
 """
 
+# Built from parts so this file holds no home path (tests/test_guardrails.py).
+_HOME_SPAN = "/" + "Users" + "/a/b"
 _TABLE = "| item | package | constraint | why |\n|---|---|---|---|\n"
 
 
@@ -146,12 +148,20 @@ def test_a_fact_out_of_grammar_halts(
         "a bare cite (x/y.py:1 at `f349aa8`)",
         "(`x/y.py:1` at `f349aa8`)",
     )
+    # A cite out of the tree is a place outside too, in the whole check alone.
+    spans = {cases[3]: "../x/y.py:1", cases[5]: "/etc/passwd:1"}
     for case in cases:
         brief = _write(tmp_path, _with_facts(f"- {case}\n"))
         halt = f"brief: halt — ## Facts: fact 1 — {case}\n"
-        for argv in ([str(brief)], ["--facts", str(brief)]):
+        place = (
+            f"brief: halt — line 8: names a place outside the repository:"
+            f" {spans[case]}\n"
+            if case in spans
+            else ""
+        )
+        for argv, extra in (([str(brief)], place), (["--facts", str(brief)], "")):
             assert brief_check.main(argv) == 1
-            assert capsys.readouterr().out == halt
+            assert capsys.readouterr().out == halt + extra
     # The fact is named by its number, and the one in grammar prints nothing.
     second = _write(
         tmp_path,
@@ -167,6 +177,112 @@ def test_a_fact_out_of_grammar_halts(
     )
     assert brief_check.main([str(_write(tmp_path, unplaced))]) == 1
     assert capsys.readouterr().out == "brief: halt — no At <sha>, <YYYY-MM-DD>. line\n"
+
+
+def _with_block(block: str) -> str:
+    """Return the ready brief with `block` as a paragraph on line 5."""
+    intro = "**The plan queues its cut.**\n\n"
+    return _READY.replace(intro, f"{intro}{block}\n\n", 1)
+
+
+def test_a_brief_with_inside_links_stays_ready(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    block = (
+        "See [a](docs/x.md), <https://example.org> and [b](#decisions).\n\n"
+        "```\n../x\n```\n\n"
+        "    [x]: ../y"
+    )
+    brief = _write(tmp_path, _with_block(block))
+    assert brief_check.main([str(brief)]) == 0
+    assert capsys.readouterr().out == "brief: ready for the cut\n"
+
+
+def test_a_slash_command_and_a_gitignore_line_are_no_path(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    block = (
+        "Run `/mf-plan`, keep `/local/`, say `decide: recommended`, cite `facts.py:24`."
+    )
+    brief = _write(tmp_path, _with_block(block))
+    assert brief_check.main([str(brief)]) == 0
+    assert capsys.readouterr().out == "brief: ready for the cut\n"
+
+
+@pytest.mark.slow
+def test_a_brief_naming_a_place_outside_halts(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    cases = {
+        "[a](../x)": "../x",
+        f"`{_HOME_SPAN}`": _HOME_SPAN,
+        "[a](file:///x)": "file:///x",
+        "[x]: ../y": "../y",
+        "[x]: <~/y>": "~/y",
+        "![i](~/p.png)": "~/p.png",
+        "<file:///z>": "file:///z",
+        "[a](ftp://h/f)": "ftp://h/f",
+        "[a](FILE:/x)": "FILE:/x",
+        "[a](%2E%2E/x)": "%2E%2E/x",
+        "[a](docs/../../x)": "docs/../../x",
+        "`~`": "~",
+    }
+    for case, text in cases.items():
+        brief = _write(tmp_path, _with_block(case))
+        assert brief_check.main([str(brief)]) == 1
+        assert capsys.readouterr().out == (
+            f"brief: halt — line 5: names a place outside the repository: {text}\n"
+        )
+    # A scheme is compared without case, and a URL with `..` in it is a URL.
+    inside = "[a](HTTPS://x.org/a/../b) [b](mailto:a@b.org) `//` `/`"
+    assert brief_check.main([str(_write(tmp_path, _with_block(inside)))]) == 0
+    assert capsys.readouterr().out == "brief: ready for the cut\n"
+    # A line is its block's: a table cell and a wrapped paragraph.
+    cell = _READY.replace("`make gate` | P11", "`make gate` [a](../x) | P11", 1)
+    wrapped = _with_block("one\ntwo [a](../x)")
+    for text, line in ((cell, 10), (wrapped, 5)):
+        assert brief_check.main([str(_write(tmp_path, text))]) == 1
+        assert capsys.readouterr().out == (
+            f"brief: halt — line {line}: names a place outside the repository: ../x\n"
+        )
+
+
+def test_the_outside_flag_prints_those_lines_alone(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    ready = _write(tmp_path, _READY)
+    assert brief_check.main(["--outside", str(ready)]) == 0
+    assert capsys.readouterr().out == ""
+    # The brief's other halts stay out of it: no `At` line, a fact out of grammar.
+    broken = _with_block(f"[a](../x) `{_HOME_SPAN}`").replace("At f349aa8, ", "At ")
+    broken = broken.replace("## Decisions\n", "## Facts\n- x\n\n## Decisions\n", 1)
+    brief = _write(tmp_path, broken)
+    assert brief_check.main(["--outside", str(brief)]) == 1
+    assert capsys.readouterr().out == (
+        "brief: halt — line 5: names a place outside the repository: ../x\n"
+        f"brief: halt — line 5: names a place outside the repository: {_HOME_SPAN}\n"
+    )
+    assert brief_check.main(["--outside", str(tmp_path / "missing.md")]) == 2
+    assert "brief: cannot check" in capsys.readouterr().out
+
+
+@pytest.mark.slow
+def test_decided_halts_on_a_dependencies_row(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    row = _READY.replace(
+        "None.", _TABLE + "| 0083-plan-queues | left-pad | 1.3.0 | a pad |"
+    )
+    brief = str(_write(tmp_path, row))
+    assert brief_check.main([brief]) == 0
+    assert capsys.readouterr().out == "brief: ready for the cut\n"
+    assert brief_check.main(["--decided", brief]) == 1
+    assert capsys.readouterr().out == (
+        "brief: halt — a package needs the person: 0083-plan-queues left-pad\n"
+    )
+    none = str(_write(tmp_path, _READY))
+    assert brief_check.main(["--decided", none]) == 0
+    assert capsys.readouterr().out == "brief: ready for the cut\n"
 
 
 @pytest.mark.slow

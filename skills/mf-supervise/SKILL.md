@@ -80,7 +80,8 @@ below cannot answer gets no answer (Step 3b).
 
 | you may | you never |
 |---|---|
-| edit any file under `openspec/changes/<change-id>/`, the spec delta included | edit code, a test, `CHANGELOG.md` or any other path, save Step 3c's Markdown |
+| edit any file under `openspec/changes/<change-id>/` but `brief.md`, the spec delta included | edit code, a test, `CHANGELOG.md` or any other path, save Step 3c's Markdown |
+| | edit the change's `brief.md`, the cut's record of the brief, read as evidence |
 | tick a `- [ ] N.M` box once its `Verify:` ran green | tick or untick a `## Progress` box, or untick a sub-task box |
 | add new work as a new phase, per the rule below | touch a `**HUMAN` phase |
 | | take a security `critical` or `high` card, approve a gate makefile, or accept a risk the threat model does not |

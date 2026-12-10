@@ -25,6 +25,8 @@ FACTORY = ".factory"
 LOCAL = "local"
 TEST_REPORT = "test-report.xml"
 DEBT = "debt"
+DOCS = "docs"
+REFACTORING = "refactoring"
 CARD_SUFFIX = ".md"
 # The upgrade card's id: `0000` is no change's number, `U` no security class.
 # Why: 0169-factory-local design D11.
@@ -208,6 +210,23 @@ def debt_rel() -> str:
     e.g. → ".factory/debt"
     """
     return f"{FACTORY}/{DEBT}"
+
+
+def refactoring_dir(tree: Path) -> Path:
+    """Return the tree's refactoring folder: the line's plan, roadmap and drafts.
+
+    e.g. <tree> → <tree>/docs/refactoring
+    Why: 0181-autonomous-plan design D2: `.factory/` holds only what the scripts write.
+    """
+    return tree / DOCS / REFACTORING
+
+
+def refactoring_rel() -> str:
+    """Return the refactoring folder's path relative to a tree.
+
+    e.g. → "docs/refactoring"
+    """
+    return f"{DOCS}/{REFACTORING}"
 
 
 def card_name(ident: str) -> str:

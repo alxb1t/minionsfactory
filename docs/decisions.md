@@ -10,7 +10,7 @@ An id in force is never reused or renumbered. A new decision takes the next numb
 ```
   plan ────▶ cut ───▶ build ───▶ converge ───▶ release
     └─ Planning ─┘       └─ The check loop and the release ─┘
-     D5…D10, D38, D58, D59, D62, D81, D65, D69, D77, D80  D11…D17, D40, D43, D49, D50, D82, D63, D64, D66, D68, D71, D73, D74, D75, D78, D79, D92
+     D5…D10, D38, D58, D59, D62, D81, D65, D69, D77, D80, D103, D104  D11…D17, D40, D43, D49, D50, D82, D63, D64, D66, D68, D71, D73, D74, D75, D78, D79, D92
 
   The shape D1…D4, D52, D83, D96, D98, D100, D102 · The target repo D18, D46, D48 · Repo conventions D19…D23, D36, D37, D39, D41, D42, D44, D45, D47, D51, D53, D55, D56, D57, D94, D60, D61, D67, D70, D72, D76, D84, D85, D95, D86, D101, D87, D88, D89, D91, D93
 ```
@@ -174,8 +174,10 @@ adopted `grilling` skill it replaces.**
 
 ### D6 · A change's artifacts are its record
 
-**`proposal.md`, `design.md`, `tasks.md` and the spec delta are the whole record of a change; no planning document
-is kept beside them. `design.md` carries the measurement behind each decision, not only the conclusion.**
+**`proposal.md`, `design.md`, `tasks.md`, the spec delta and `brief.md`, the brief the cut copied into it, are the
+whole record of a change; no other planning document is kept beside them
+([D104](#d104--the-lines-plan-is-tracked-and-the-brief-ships-with-its-change)). `design.md` carries the measurement
+behind each decision, not only the conclusion.**
 
 - **Why:** a second copy drifts, and a reason kept nowhere is re-derived by the next change.
 
@@ -238,8 +240,10 @@ the `Verify:` commands.**
 **`conduct.py cut <slug> <bump> brief=<path>` queues a settled brief under the queue lock in the home folder, reserving
 its number in `.minions/cuts/<id>`. The run makes the branch and worktree, runs `mf-cut-change unattended=yes` sandboxed
 to that worktree, the run directory and the brief, checks the cut on disk and builds it. Unattended, the brief's switch
-`decide: recommended` takes the recommended option, logged in the brief; every other doubt halts at `cut-halted`, with no
-rescue, its line naming the answer: a re-plan and `conduct.py rejoin <id>`, which keeps the queued packages and takes a new
+`decide: recommended` takes the recommended option, logged as a `C<n>` row in the change's `brief.md`, the copy the
+scaffold writes, not in the brief outside the tree
+([D104](#d104--the-lines-plan-is-tracked-and-the-brief-ships-with-its-change)); every other doubt halts at `cut-halted`,
+with no rescue, its line naming the answer: a re-plan and `conduct.py rejoin <id>`, which keeps the queued packages and takes a new
 one only with the person's `--yes <hash>` ([D62](#d62--a-queued-cuts-packages-are-approved-at-the-plan)). Queuing a cut is the person's yes to cut, run, merge and push
 it. The queue's entries, its `briefs` and `supervised` records and its rejoin requests are written and read through
 `skills/mflib/queue.py`, in a typed entry, no link followed.**
@@ -256,7 +260,9 @@ it. The queue's entries, its `briefs` and `supervised` records and its rejoin re
 `decide: recommended`, runs `brief_check.py` until it passes, shows the `## For the cut` items and `conduct.py status`, and
 asks once, "confirm, and queue it?". Yes, or `then=ship`, runs `conduct.py cut` per change in order
 ([D58](#d58--a-settled-brief-is-cut-by-a-conductor-station)), and is the person's yes to every merge and push in the run it
-joins or starts; no ends on `/mf-cut-change`. The plan never cuts.**
+joins or starts; no ends on `/mf-cut-change`. Under `decide=recommended` the person's yes at the close is the planner's
+own confirm, and the planner queues as `then=ship` does
+([D103](#d103--the-planner-decides-by-its-recommendations-and-a-mutation-run-has-a-wall-budget)). The plan never cuts.**
 
 - **Why:** a cut in the person's session kept the chat busy, and a brief out of shape is a cutter's doubt made at the
   plan.
@@ -360,6 +366,41 @@ overrun recorded in `cut-notes.md`. Each review runs in the foreground, the cut 
   staging and its commit · a review in the background, which wakes the cut and re-reads its context at each wake · the
   1-hour cache, for waits the Sonnet reviews no longer make.
 - **Amends:** D65, D71 and D74, each edited where it lives.
+
+### D103 · The planner decides by its recommendations and a mutation run has a wall budget
+
+**`mf-plan decide=recommended` answers each frontier question by its recommendation, its `## Decisions` row reading
+`Mine, recommended`, confirms its own settled table and queues as `then=ship` does. With no `what` it plans the row
+`roadmap.py next` prints, and halts on `done`. It stops, the question under `## Open` and nothing queued, on a package, a
+premise conflict, a `**HUMAN` phase, a question with no clear recommendation and a change to the surfaces of
+`THREAT_MODEL.md`. The operator's session runs `mf-mutate --budget <seconds>` before the plan; at the budget no mutant's
+test starts, and the run lists the survivors so far and exits 3. The plan reads the out folder given as `mutate=<folder>`
+and writes each survivor to `## Facts`.**
+
+- **Why:** the refactoring line's versions were planned by a person who took each recommendation, and a session that
+  starts cold has no person to ask; a mutation run had a cap of mutants and no bound on the clock.
+- **Accepts:** a planner that settles a wrong decision, read by the cut's plan review and shipped in the change's
+  `brief.md` · exit 3 with a survivor under a budget, so a caller reads the report and not the exit alone.
+- **Rejected:** the plan running `mf-mutate`, which [D91](#d91--mf-mutate-is-an-operator-tool-that-makes-mutants-by-fixed-operators) keeps to the operator ·
+  exit 1 first under a budget, which hides that the run did not finish · a `what` always required.
+- **Amends:** D59, edited where it lives.
+
+### D104 · The line's plan is tracked and the brief ships with its change
+
+**The refactoring line's plan is tracked under `docs/refactoring/`, named by `layout.REFACTORING`: `plan.md`, the
+series and its rules; `roadmap.md`, its versions in order; `drafts/`, the parked briefs. A row is done when the archive
+holds `<digits>-<slug>` at the revision read, and `roadmap.py next` prints the first row not done; the state is derived
+and never written. The planner writes a brief outside the tree; `cut_context.py --scaffold` copies its bytes into the
+change as `brief.md`, refusing a brief that names a place outside the repository, and the unattended cutter adds its
+`C<n>` rows to that copy, which ships and archives with the change.**
+
+- **Why:** nothing tracked said which version was next, and the decisions a cutter added stayed in a brief outside the
+  tree, which its change did not carry.
+- **Accepts:** a `C<n>` row the cutter writes after the scaffold's check is held to naming nothing outside by the plan
+  review, not a script · converge's workers read the brief's facts beside the change.
+- **Rejected:** a tracked brief the cutter edits in place, which leaves the primary dirty and the run refusing it · the
+  cut's `Cut` line in the copy, which names the commit it is written after · a row's state written in `roadmap.md`.
+- **Amends:** D58 and D6, each edited where it lives.
 
 ## The check loop and the release
 

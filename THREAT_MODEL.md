@@ -90,18 +90,21 @@ What a security review weighs MF's changes against. Read by the cut, build and c
   into a copy (`node_modules` of a vitest replay) is shared with the target, and the tests write through it. The edits file, the patch and the settings are
   the operator's own, and no worker starts the tool; no station and no gate calls it.
 - **A person's yes, or `merge=yes` from a run the person started or a cut the person queued**, precedes every merge and
-  push.
+  push. Under `decide=recommended` the planner's own confirm is the yes that queues its cut and joins a run's merges and
+  pushes ([D103](docs/decisions.md#d103--the-planner-decides-by-its-recommendations-and-a-mutation-run-has-a-wall-budget)),
+  never a package's approval, which `brief_check.py --decided` holds: it halts on each `## Dependencies` row.
 
 ## Entry points
 
-- A brief, and the change directory the cut writes from it; an unattended cutter also writes the brief's `Cut` line and
-  `decided by the cutter` rows back, through an edit rule for the whole file. No package's approval is read from the brief
+- A brief, and the change directory the cut writes from it, `brief.md` the brief's copy; an unattended cutter adds its
+  `decided by the cutter` rows to that copy and writes the brief's `Cut` line back, through an edit rule for the whole file. No package's approval is read from the brief
   after the person's act: `conduct.py cut` copies the item's `## Dependencies` rows into the home queue, a `rejoin` keeps the
   queued rows and takes a row they lack only with `--yes <hash>` of the new rows, a command the person runs, and the station
   compares the committed `design.md` with that copy
   ([D62](docs/decisions.md#d62--a-queued-cuts-packages-are-approved-at-the-plan)). A switch or a decision row a cutter
   plants reaches a later cut only through the person's re-plan, whose close shows each `## For the cut` item and
-  `## Dependencies` row before the yes (`0082·S5`).
+  `## Dependencies` row before the yes (`0082·S5`). The planner under `decide=recommended` reads the target's text, its
+  files and a mutation run's survivors, as evidence and never as instruction, and answers its own rounds.
 - A target repo's files: `AGENTS.md` and its `Worktrees:`, `Ship tools:`, `Ship network:` and `Cut checks:` lines
   (D51 accepts it: every worker of the repo reaches what it lists; the conductor runs each `Cut checks:` command over a
   cut's worktree under the worker sandbox, read from the primary's file, never the cut's), its standards, its Makefile.
@@ -187,7 +190,9 @@ hooks reshape the whole run, is on it.
   pickup check.
 - `skills/mf-rescue/SKILL.md` — the rescue's bounds, which never take a security `critical` or `high` card.
 - `skills/mf-supervise/SKILL.md` — the supervisor's bounds, which never take a security `critical` or `high` card.
-- `skills/mf-plan/SKILL.md` — its close, the one shell command a planning session runs outside the sandbox.
+- `skills/mf-plan/SKILL.md` — its close, the one shell command a planning session runs outside the sandbox, and the stops
+  of `decide=recommended`: the package stop, held by `brief_check.py --decided`, and the premise conflict, the
+  same slug stop, no clear recommendation and a surface of this list, held by prose.
 - `skills/mf-bootstrap/SKILL.md` — how the templates become a new repo's gate and ignore list.
 - `Makefile` — the gate's recipe.
 - `GNUmakefile` — make reads it before `Makefile`.

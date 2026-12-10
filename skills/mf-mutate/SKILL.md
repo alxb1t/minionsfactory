@@ -20,7 +20,7 @@ compatibility: Part of the MinionsFactory suite, installed whole by make install
 | `--turns <patch> --tests <tests>` | list the tests a patch turns |
 
 Flags: `--repo <dir>`, `--python <path>`, `--commit <ref>`, `--out <dir>`, `--workers <n>`, `--operators <names>` or `all`,
-`--full`, `--cap <n>`, `--timeout <seconds>`, `--no-canary`. The settings are the optional `mutate.toml`, in
+`--full`, `--cap <n>`, `--budget <seconds>`, `--timeout <seconds>`, `--no-canary`. The settings are the optional `mutate.toml`, in
 `$XDG_CONFIG_HOME/minionsfactory/`, else `~/.config/minionsfactory/`: rows `[[repo]]` of `path` and the keys `python`, `linked`,
 `all`, `pytest`, `vitest`, `workers`, `timeout` and `cap`, per [D91](../../docs/decisions.md#d91--mf-mutate-is-an-operator-tool-that-makes-mutants-by-fixed-operators).
 A flag wins over the row, the row over the default.
@@ -37,7 +37,10 @@ scratch copy, so a mutant it alone exercises survives unseen.
 | 0 | the run ended and no mutant survived |
 | 1 | a mutant survived |
 | 2 | refused: one line `mutate: refused: <reason>` on stderr, and the run did nothing |
-| 3 | the run ended at its cap with no survivor; part of the region was not tried |
+| 3 | the run ended at its cap with no survivor, or at its `--budget`, a survivor possible; part of the region was not tried |
+
+`--budget` is a wall clock from the run's start, a finite number over 0. At it no mutant's test starts, the report lists the
+survivors so far, and a caller reads the report for survivors, not the exit alone. The replay and the turns refuse it.
 
 A run holds a folder, `--out`, else a new one by the moment under `mutate/<the target's folder name>/` in
 `$XDG_STATE_HOME/minionsfactory/`, else `~/.local/state/minionsfactory/`. It holds `run.json`, `mutants.jsonl` — the list the run
