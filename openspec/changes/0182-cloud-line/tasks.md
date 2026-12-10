@@ -9,6 +9,7 @@ The phases, each green on its own: the log on origin, the reader, the budget, th
 - [x] 3 — the budget · hard
 - [x] 4 — the loop · moderate
 - [x] 5 — the run's tests offline · moderate
+- [ ] 6 — the lines no test reaches · moderate
 
 ## 1 — the log on origin
 
@@ -88,3 +89,14 @@ The phases, each green on its own: the log on origin, the reader, the budget, th
   Verify: `git grep -n -F '_uv_sync,' -- tests/test_origin_log.py` prints a line.
 - [x] 5.2 Run the file.
   Verify: `uv run pytest tests/test_origin_log.py -n auto -q` exits `0`.
+
+## 6 — the lines no test reaches
+
+The gate's diff coverage of the lines this change adds to `skills/mf-ship/scripts/conduct.py` is 98.6%, and the tests are green: two lines of `_budget` (its `except mflib.kept.Broken` branch and the `Stop` it raises) and the `raise Unreachable` that follows a failed `fetch` in `_fetch_log` are run by no test. `test_s_a_tags_that_is_no_bool_stops` in `tests/test_pinfiles_pins.py` and `test_no_opt_in_pushes_nothing` in `tests/test_origin_log.py` hold the same branch of `_pushes_tags` and `_pushes_log`.
+
+- [ ] 6.1 In `tests/test_pinfiles_pins.py`, after `test_s_a_tags_that_is_no_bool_stops`, add `test_s_a_run_usd_that_is_no_positive_number_stops`, parametrized over `"0"`, `"-1"`, `'"2"'` and `"true"` as the value of `run_usd` under `[budget]`, and asserting with `_stopped(conduct, "_budget", f"{path}: `run_usd` is not a number above 0")` as that test does for `_pushes_tags`.
+  Verify: `uv run pytest tests/test_pinfiles_pins.py -k run_usd -n auto -q` exits `0`.
+- [ ] 6.2 In `tests/test_origin_log.py` add `test_a_failed_fetch_of_the_log_is_unreachable` ([D26](design.md#d26), [D38](design.md#d38)): origin's `mf/log` is advanced from a second clone, so the primary does not hold the tip; a stand-in for `_remote` beside `_watch` answers `fetch` with exit 1 and passes every other call on; `_fetch_log` raises `Unreachable`, and the primary's refs and `FETCH_HEAD` are as they were.
+  Verify: `uv run pytest tests/test_origin_log.py -k failed_fetch -n auto -q` exits `0`.
+- [ ] 6.3 Run the two files.
+  Verify: `uv run pytest tests/test_pinfiles_pins.py tests/test_origin_log.py -n auto -q` exits `0`.
