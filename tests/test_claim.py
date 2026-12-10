@@ -729,6 +729,9 @@ def test_case_m_the_spawn_finish_denied_and_limited_lines(
         outs={},
         claim=None,
         limited={},
+        budget=None,
+        spent=0.0,
+        tripped=False,
     )
     command = [sys.executable, "-c", _DENIED]
     monkeypatch.setitem(_NAMES, "argv", lambda *given, **named: command)

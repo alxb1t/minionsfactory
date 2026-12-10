@@ -1039,7 +1039,7 @@ def test_module_line_folds_the_detail_and_ends_on_no_newline() -> None:
 def test_the_cause_list_and_its_suffix() -> None:
     listed = (
         *("plan-text", "gate-red", "check-red", "worker", "limit", "probe", "merge"),
-        *("cut", "amend", "cap", "human", "release", "run", "other"),
+        *("cut", "amend", "cap", "human", "release", "run", "other", "budget"),
     )
     assert listed == runlog.CAUSES
     for cause in runlog.CAUSES:

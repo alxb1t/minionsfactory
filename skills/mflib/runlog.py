@@ -33,6 +33,7 @@ PUSHED = ("finish", "halt", "done")
 CAUSES = (
     *("plan-text", "gate-red", "check-red", "worker", "limit", "probe", "merge"),
     *("cut", "amend", "cap", "human", "release", "run", "other"),
+    "budget",
 )
 _STAMPED = re.compile(r"\d{8}-\d{6}(-\d+)?")
 _STAMP = "%Y%m%d-%H%M%S"

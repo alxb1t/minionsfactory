@@ -6,7 +6,7 @@ The phases, each green on its own: the log on origin, the reader, the budget, th
 
 - [x] 1 — the log on origin · hard
 - [x] 2 — the reader · moderate
-- [ ] 3 — the budget · hard
+- [x] 3 — the budget · hard
 - [ ] 4 — the loop · moderate
 
 ## 1 — the log on origin
@@ -45,17 +45,17 @@ The phases, each green on its own: the log on origin, the reader, the budget, th
 
 ## 3 — the budget
 
-- [ ] 3.1 In `skills/mflib/kept.py` add `ship_budget(data)` beside `ship_log` ([D24](design.md#d24)): `run_usd` of `[budget]`, none when absent, `Broken` for a boolean, a string, a number at or under 0, `nan` and `inf`. Add `test_ship_budget_reads_run_usd` and `test_ship_budget_refuses_a_bad_value` to `tests/test_kept_pinfiles.py`.
+- [x] 3.1 In `skills/mflib/kept.py` add `ship_budget(data)` beside `ship_log` ([D24](design.md#d24)): `run_usd` of `[budget]`, none when absent, `Broken` for a boolean, a string, a number at or under 0, `nan` and `inf`. Add `test_ship_budget_reads_run_usd` and `test_ship_budget_refuses_a_bad_value` to `tests/test_kept_pinfiles.py`.
   Verify: `uv run pytest tests/test_kept_pinfiles.py -k ship_budget -q` exits `0`.
-- [ ] 3.2 In `skills/mflib/runlog.py` add `budget` to the end of `CAUSES`, and edit `test_the_cause_list_and_its_suffix` in `tests/test_runlog.py` to expect it.
+- [x] 3.2 In `skills/mflib/runlog.py` add `budget` to the end of `CAUSES`, and edit `test_the_cause_list_and_its_suffix` in `tests/test_runlog.py` to expect it.
   Verify: `uv run pytest tests/test_runlog.py -k cause_list -q` exits `0`.
-- [ ] 3.3 In `tests/fake_worker.py` add the environment variable `FAKE_COST`: a worker that finds it ends its output with the line `{"type": "result", "total_cost_usd": <FAKE_COST>}`.
+- [x] 3.3 In `tests/fake_worker.py` add the environment variable `FAKE_COST`: a worker that finds it ends its output with the line `{"type": "result", "total_cost_usd": <FAKE_COST>}`.
   Verify: `git grep -n -F 'FAKE_COST' -- tests/fake_worker.py` prints a line.
-- [ ] 3.4 In `skills/mf-ship/scripts/conduct.py` add `_budget()` beside `_cap`, `cost_of(log)`, the class `Over(Stop)` and `Run.budget` and `Run.spent`, and make `Run.worker` raise `Over` before its spawn line when `spent` has reached `budget`, and add the log's cost after the worker ends, by [D29](design.md#d29) and [D30](design.md#d30). It reads `spent`, sets the first-trip flag and adds a cost under `Run.guard`, and calls `Run.halt` after releasing it. `run` reads `_budget()` as it reads `cap`. Add the anchored row `budget`, pattern `(?:\w+ — )?budget — `, as the first row of `_ANCHORED`, which `cause_of` reads, so that `probe — budget — …` is a `budget` halt.
+- [x] 3.4 In `skills/mf-ship/scripts/conduct.py` add `_budget()` beside `_cap`, `cost_of(log)`, the class `Over(Stop)` and `Run.budget` and `Run.spent`, and make `Run.worker` raise `Over` before its spawn line when `spent` has reached `budget`, and add the log's cost after the worker ends, by [D29](design.md#d29) and [D30](design.md#d30). It reads `spent`, sets the first-trip flag and adds a cost under `Run.guard`, and calls `Run.halt` after releasing it. `run` reads `_budget()` as it reads `cap`. Add the anchored row `budget`, pattern `(?:\w+ — )?budget — `, as the first row of `_ANCHORED`, which `cause_of` reads, so that `probe — budget — …` is a `budget` halt.
   Verify: `git grep -n -F 'Over(Stop)' -- skills/mf-ship/scripts/conduct.py` prints a line.
-- [ ] 3.5 Add `tests/test_budget.py`: `test_cost_of_reads_the_last_result_event`, `test_a_codex_log_costs_nothing`, `test_cause_of_names_a_budget_halt`, `test_a_run_past_the_cap_starts_no_worker`, `test_the_budget_halt_ends_cause_budget` and `test_an_over_in_converge_halts_its_version`, the last three over a whole version with `FAKE_COST` set and `run_usd` under one worker's cost, so that `Over` is the first halt.
+- [x] 3.5 Add `tests/test_budget.py`: `test_cost_of_reads_the_last_result_event`, `test_a_codex_log_costs_nothing`, `test_cause_of_names_a_budget_halt`, `test_a_run_past_the_cap_starts_no_worker`, `test_the_budget_halt_ends_cause_budget` and `test_an_over_in_converge_halts_its_version`, the last three over a whole version with `FAKE_COST` set and `run_usd` under one worker's cost, so that `Over` is the first halt.
   Verify: `uv run pytest tests/test_budget.py -n auto -q` exits `0`.
-- [ ] 3.6 Run the files this phase edits, with the structure rules.
+- [x] 3.6 Run the files this phase edits, with the structure rules.
   Verify: `uv run pytest tests/test_kept_pinfiles.py tests/test_runlog.py tests/test_budget.py tests/test_structure.py -n auto -q` exits `0`.
 
 ## 4 — the loop

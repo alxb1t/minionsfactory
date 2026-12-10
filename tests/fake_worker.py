@@ -914,4 +914,9 @@ def _fake(prompt: str) -> None:
 
 
 if __name__ == "__main__":
-    _fake(sys.argv[1])
+    try:
+        _fake(sys.argv[1])
+    finally:
+        # A worker that costs ends on the `result` event a Claude log ends on.
+        if (cost := os.environ.get("FAKE_COST")) is not None:
+            print(json.dumps({"type": "result", "total_cost_usd": float(cost)}))

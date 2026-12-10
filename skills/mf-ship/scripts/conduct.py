@@ -425,6 +425,13 @@ class Marked(Stop):
     """A mark that cannot be read or written: its version halts, naming it."""
 
 
+class Over(Stop):
+    """The run's spend reached `run_usd`: no worker starts, and its version halts.
+
+    Why: 0182-cloud-line design D30.
+    """
+
+
 def _marked(change: str, error: Exception) -> Stop:
     """Return the halt of a mark's `Broken` or `Unwritten`, its words kept.
 
@@ -4405,6 +4412,28 @@ def tokens_of(log: Path) -> int | None:
     return codex if codex is not None else claude
 
 
+def cost_of(log: Path) -> float:
+    """Return the last `total_cost_usd` of a `result` event in a worker's log, else 0.
+
+    A Codex log holds none. Why: 0182-cloud-line design D29.
+    """
+    cost = 0.0
+    with log.open(errors="replace") as lines:
+        for line in lines:
+            if '"total_cost_usd"' not in line:
+                continue
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(event, dict) or event.get("type") != "result":
+                continue
+            value = event.get("total_cost_usd")
+            if isinstance(value, int | float) and not isinstance(value, bool):
+                cost = float(value) if math.isfinite(value) else cost
+    return cost
+
+
 def _stamp(folder: Path, name: str, model: str | None, tokens: int | None) -> None:
     """Set a findings file's `model:` and `tokens:`, following no link; else leave it.
 
@@ -4729,6 +4758,11 @@ class Run:
         # Why: 0182-cloud-line design D24, D28.
         self.log_push: bool = False
         self.log_lock = threading.Lock()
+        # The run's cap in dollars, None for none; what its workers spent; whether the
+        # cap has halted the run. Why: 0182-cloud-line design D29, D30.
+        self.budget: float | None = None
+        self.spent = 0.0
+        self.tripped = False
         # Whether `push_left` reads at the run's start. Why: 0132-cloud-run design D3.
         self.fresh: bool = False
         # Whether the log said a checker on a missing Codex runs on Claude.
@@ -5255,12 +5289,20 @@ class Run:
         timeout: float | None = None,
         phase: str | None = None,
     ) -> tuple[int, bool, Path, list[str]]:
-        """Run one worker and log it and its denials; halt nothing.
+        """Run one worker and log it and its denials; past the budget, raise `Over`.
 
         A `timeout` replaces `TIMEOUT`; a `phase` is the spawn line's second field.
-
         Return its exit, whether `TIMEOUT` killed it, its log and its denials.
         """
+        with self.guard:
+            cap, spent, first = self.budget, self.spent, not self.tripped
+            over = cap is not None and spent >= cap
+            self.tripped = self.tripped or over
+        if cap is not None and over:
+            text = f"budget — spent ${spent:.2f} of run_usd ${cap:.2f}"
+            if first:
+                self.halt("run", text)
+            raise Over(1, text)
         executor, model, effort = models
         held = (repo or self.repo, self.lines)
         given = (executor, prompt, cwd, model, effort, *held)
@@ -5303,6 +5345,9 @@ class Run:
         finally:
             _temp_gone(command)
         seconds = round(time.monotonic() - started)
+        cost = cost_of(out)
+        with self.guard:
+            self.spent += cost
         self.log.event(
             who, "finish", f"{station} · exit {code} · {seconds}s{_load_tail()}"
         )
@@ -8361,6 +8406,7 @@ def run(cwd: Path, executor: str, detach: bool) -> int:
     try:
         primary = preconditions(cwd, executor)
         cap = _cap()
+        budget = _budget()
         tags = _pushes_tags()
         log_push = _pushes_log()
         if not (started := mflib.platform.process(os.getpid(), "lstart")):
@@ -8405,6 +8451,7 @@ def run(cwd: Path, executor: str, detach: bool) -> int:
         conductor.upgrade = part
         conductor.upgrade_notes = notes
         conductor.cap = cap
+        conductor.budget = budget
         conductor.tags = tags
         conductor.log_push = log_push
         try:
@@ -8581,6 +8628,18 @@ def _cap() -> int | None:
     path, data = _ship_file()
     try:
         return mflib.kept.ship_cap(data)
+    except mflib.kept.Broken as error:
+        raise Stop(2, f"{path}: {error.phrase}") from None
+
+
+def _budget() -> float | None:
+    """Return `run_usd` of `[budget]` in the operator's `ship.toml`, None for no cap.
+
+    Why: 0182-cloud-line design D24.
+    """
+    path, data = _ship_file()
+    try:
+        return mflib.kept.ship_budget(data)
     except mflib.kept.Broken as error:
         raise Stop(2, f"{path}: {error.phrase}") from None
 
@@ -9763,10 +9822,12 @@ def _first(output: str) -> str:
 
 
 _STATUS_HALTS = "converge check fail — the status log halts:"
-# The rows of design D3 that anchor on a reason's start, in its order.
+# The rows of design D3 that anchor on a reason's start, in its order, after the
+# budget's: a probe's halt can name it. Why: 0182-cloud-line design D30.
 _ANCHORED = tuple(
     (cause, re.compile(pattern))
     for cause, pattern in (
+        ("budget", r"(?:\w+ — )?budget — "),
         ("cut", r"cut-halted"),
         (
             "gate-red",

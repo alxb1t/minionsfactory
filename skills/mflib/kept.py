@@ -7,6 +7,7 @@ the gate approval, the live mark, `repos`, the probe mark, the pins and `ship.to
 import contextlib
 import errno
 import json
+import math
 import os
 import re
 import stat
@@ -649,6 +650,25 @@ def ship_log(data: dict[str, Any]) -> bool:
     if not isinstance(value, bool):
         raise Broken(layout.ship_file(), "`log` is not true or false")
     return value
+
+
+def ship_budget(data: dict[str, Any]) -> float | None:
+    """Return `run_usd` of `[budget]` in `data`, None when none is set.
+
+    A value that is no finite number above 0 raises `Broken`. Why: 0182 design D24.
+    """
+    table = data.get("budget")
+    if not isinstance(table, dict) or "run_usd" not in table:
+        return None
+    value = table["run_usd"]
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, int | float)
+        or not math.isfinite(value)
+        or value <= 0
+    ):
+        raise Broken(layout.ship_file(), "`run_usd` is not a number above 0")
+    return float(value)
 
 
 def probe_executor(mark: Path) -> str:
