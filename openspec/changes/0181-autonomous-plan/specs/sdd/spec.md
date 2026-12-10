@@ -5,7 +5,7 @@
 `skills/mf-plan/scripts/brief_check.py <brief>` SHALL exit 1, printing one line per place, when a link or image target, a reference definition or an inline code span of the brief names a place outside the repository: a target that starts `~`, holds a `..` component, is an absolute path of two or more components, starts `file:`, or starts `<word>://` with a word other than `http` and `https`, schemes compared without case. A reference definition SHALL count where its line starts at the left margin. A `#` anchor, a relative path, an `http` or `https` URL, a lone `/word` such as a slash command, a span such as `/local/` and a span such as `decide: recommended` or `facts.py:24` SHALL stay in. The check SHALL read no fenced or indented code block, and SHALL not test that a relative path exists. `brief_check.py --outside <brief>` SHALL print those lines alone and exit 1 when it prints one.
 
 #### Scenario: A link out of the tree
-- **WHEN** a brief holds `[the vault](../notes/plan.md)` or a span `` `/Users/a/b` ``
+- **WHEN** a brief holds `[the vault](../notes/plan.md)` or a span naming a home path, an absolute path of three components
 - **THEN** `brief_check.py` exits 1 with a line naming the text
 
 #### Scenario: What stays in

@@ -175,7 +175,7 @@ Exit 0 prints the line. Exit 2 prints `roadmap: refused — <why>` for a missing
 
 ```
 [a](../x)   outside        [a](docs/x.md)  inside
-`/Users/a/b` outside       `/local/`        inside
+a home-path span outside   `/local/`        inside
 <https://x> inside         [a](file:///x)   outside
 `decide: recommended` inside   `facts.py:24` inside
 ```
