@@ -6,7 +6,7 @@ The phases: the pins and the check, the brief ships, the roadmap, the mutation b
 
 - [x] 1 — pins and the check · moderate
 - [x] 2 — the brief ships · hard
-- [ ] 3 — the roadmap · moderate
+- [x] 3 — the roadmap · moderate
 - [ ] 4 — the mutation budget · moderate
 - [ ] 5 — the planner · hard
 
@@ -40,17 +40,17 @@ The phases: the pins and the check, the brief ships, the roadmap, the mutation b
 
 ## 3 — the roadmap
 
-- [ ] 3.1 Write `skills/mf-plan/scripts/roadmap.py`, a `uv` script with `dependencies = []` and the seed of `brief_check.py`: `next [--ref <rev>]` by [D25](design.md#d25) and [D26](design.md#d26), the folder from `mflib.layout.refactoring_rel()`, the archive from `git ls-tree --name-only`, an absent archive none.
+- [x] 3.1 Write `skills/mf-plan/scripts/roadmap.py`, a `uv` script with `dependencies = []` and the seed of `brief_check.py`: `next [--ref <rev>]` by [D25](design.md#d25) and [D26](design.md#d26), the folder from `mflib.layout.refactoring_rel()`, the archive from `git ls-tree --name-only`, an absent archive none.
   Verify: `uv run --script skills/mf-plan/scripts/roadmap.py --help` exits `0`.
-- [ ] 3.2 Add `tests/test_roadmap.py` with `test_next_prints_the_first_row_not_archived`, `test_a_suffix_is_no_archive_of_a_slug`, `test_next_prints_done`, `test_a_draft_is_printed`, `test_a_malformed_roadmap_is_refused` and `test_ref_names_the_revision`, each on a repository it makes in `tmp_path`.
+- [x] 3.2 Add `tests/test_roadmap.py` with `test_next_prints_the_first_row_not_archived`, `test_a_suffix_is_no_archive_of_a_slug`, `test_next_prints_done`, `test_a_draft_is_printed`, `test_a_malformed_roadmap_is_refused` and `test_ref_names_the_revision`, each on a repository it makes in `tmp_path`.
   Verify: `uv run pytest tests/test_roadmap.py -n auto -q` exits `0`.
-- [ ] 3.3 Add the row of `skills/mf-plan/scripts/roadmap.py` to `docs/modules.md`, layer `station`, the files it names after the table's rule; `tests/test_structure.py` fails without it.
+- [x] 3.3 Add the row of `skills/mf-plan/scripts/roadmap.py` to `docs/modules.md`, layer `station`, the files it names after the table's rule; `tests/test_structure.py` fails without it.
   Verify: `git grep -n -F 'skills/mf-plan/scripts/roadmap.py' -- docs/modules.md` prints a line.
-- [ ] 3.4 Write `.factory/refactoring/plan.md`, `.factory/refactoring/roadmap.md` and `.factory/refactoring/drafts/brief.md` as the blocks of [the tracked files](design.md#the-tracked-files), word for word, and add `test_the_tracked_plan_files_name_nothing_outside` to `tests/test_roadmap.py`, which runs the outside check of `brief_check.py` over `plan.md`, `roadmap.md` and each file of `drafts/`.
+- [x] 3.4 Write `.factory/refactoring/plan.md`, `.factory/refactoring/roadmap.md` and `.factory/refactoring/drafts/brief.md` as the blocks of [the tracked files](design.md#the-tracked-files), word for word, and add `test_the_tracked_plan_files_name_nothing_outside` to `tests/test_roadmap.py`, which runs the outside check of `brief_check.py` over `plan.md`, `roadmap.md` and each file of `drafts/`.
   Verify: `grep -n -F 'drafts/brief.md' .factory/refactoring/roadmap.md` prints a line.
-- [ ] 3.5 Add to the table of `docs/README.md` a row for `.factory/refactoring/`, the line's plan, its roadmap and its parked drafts.
+- [x] 3.5 Add to the table of `docs/README.md` a row for `.factory/refactoring/`, the line's plan, its roadmap and its parked drafts.
   Verify: `git grep -n -F '.factory/refactoring' -- docs/README.md` prints a line.
-- [ ] 3.6 Run the tests the phase touches, with the structure rules and the guardrails over the new tracked files.
+- [x] 3.6 Run the tests the phase touches, with the structure rules and the guardrails over the new tracked files.
   Verify: `uv run pytest tests/test_roadmap.py tests/test_structure.py tests/test_guardrails.py -n auto -q` exits `0`.
 
 ## 4 — the mutation budget

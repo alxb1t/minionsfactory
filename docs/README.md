@@ -33,6 +33,7 @@ What holds, and what was chosen.
 | [`skills/`](../skills/) | station instructions, bundled generic role references and the bundled scripts, `mf-ui`, the operator's viewer, and `mf-mutate`, the operator's mutation runs |
 | [`metrics/`](../metrics/) | MF's metrics catalogue and the data file each release records |
 | [`scripts/metrics/`](../scripts/metrics/) | the metric scripts the catalogue names |
+| [`.factory/refactoring/`](../.factory/refactoring/) | the refactoring line's plan, its roadmap and its parked drafts |
 | [`openspec/specs/`](../openspec/specs/) | the living spec |
 | [`openspec/changes/`](../openspec/changes/) | the active change, and the archive |
 | [`CHANGELOG.md`](../CHANGELOG.md) | what shipped, per version |
