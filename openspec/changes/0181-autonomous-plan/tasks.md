@@ -9,6 +9,7 @@ The phases: the pins and the check, the brief ships, the roadmap, the mutation b
 - [x] 3 — the roadmap · moderate
 - [x] 4 — the mutation budget · moderate
 - [x] 5 — the planner · hard
+- [ ] 6 — the package stop · moderate
 
 ## 1 — pins and the check
 
@@ -80,3 +81,16 @@ The phases: the pins and the check, the brief ships, the roadmap, the mutation b
   Verify: `git grep -n -F '### D104' -- docs/decisions.md` prints a line.
 - [x] 5.7 Run the record's tests: the skills' text, the structure rules and the guardrails.
   Verify: `uv run pytest tests/test_skills.py tests/test_structure.py tests/test_guardrails.py -n auto -q` exits `0`.
+
+## 6 — the package stop
+
+- [ ] 6.1 Pin first: add `test_decided_halts_on_a_dependencies_row` to `tests/test_brief_check.py`. A brief built from its `_READY` with one `## Dependencies` row, checked with `--decided`, prints `brief: halt — a package needs the person: <item> <package>` and exits `1`; the same brief with `None.` prints `brief: ready for the cut` ([D6](design.md#d6)).
+  Verify: `uv run pytest tests/test_brief_check.py -n auto -q -k decided` exits `0`.
+- [ ] 6.2 Add the flag `--decided` to `skills/mf-plan/scripts/brief_check.py`, beside the full check and outside its modes: each `## Dependencies` row prints `brief: halt — a package needs the person: <item> <package>`, joined to `found` in `main`, so the check exits `1` ([D6](design.md#d6)).
+  Verify: `uv run --script skills/mf-plan/scripts/brief_check.py --help` prints `--decided`.
+- [ ] 6.3 In `skills/mf-plan/SKILL.md`, Step 6's check under `decide=recommended` runs `brief_check.py --decided <brief>`; exit 1 is the package stop: nothing is queued, the row stays under `## Open`, and the close-out names the package.
+  Verify: `git grep -n -F 'brief_check.py --decided' -- skills/mf-plan/SKILL.md` prints a line.
+- [ ] 6.4 In `THREAT_MODEL.md`: *Trust boundaries* says that under `decide=recommended` the planner's own confirm is the yes that queues its cut and joins a run's merges and pushes, never a package's approval, which `brief_check.py --decided` holds; *Entry points* names the planner under the switch, which reads the target's text as evidence; *Surfaces* names the stops of `skills/mf-plan/SKILL.md`, the package stop held by a script and the premise conflict, no clear recommendation and a threat-model surface held by prose.
+  Verify: `git grep -n -F 'decide=recommended' -- THREAT_MODEL.md` prints a line.
+- [ ] 6.5 Run the tests this phase reaches: the brief check, the skills' text, the structure rules and the guardrails.
+  Verify: `uv run pytest tests/test_brief_check.py tests/test_skills.py tests/test_structure.py tests/test_guardrails.py -n auto -q` exits `0`.
