@@ -7,7 +7,7 @@ The phases: the pins and the check, the brief ships, the roadmap, the mutation b
 - [x] 1 — pins and the check · moderate
 - [x] 2 — the brief ships · hard
 - [x] 3 — the roadmap · moderate
-- [ ] 4 — the mutation budget · moderate
+- [x] 4 — the mutation budget · moderate
 - [ ] 5 — the planner · hard
 
 ## 1 — pins and the check
@@ -55,13 +55,13 @@ The phases: the pins and the check, the brief ships, the roadmap, the mutation b
 
 ## 4 — the mutation budget
 
-- [ ] 4.1 In `skills/mf-mutate/scripts/mutate.py` add `--budget <seconds>`, a finite float over 0 (`nan` and `inf` refused), by [D28](design.md#d28) and [D31](design.md#d31): `run_lines` takes the deadline first, before the copies and the baseline, `Run` holds it, `claim` starts no test past it and marks the run out of time, `run_lines` prints the budget line and returns 3 before it looks for a survivor, and `refuse_lines_flags` refuses the flag in the replay and the turns.
+- [x] 4.1 In `skills/mf-mutate/scripts/mutate.py` add `--budget <seconds>`, a finite float over 0 (`nan` and `inf` refused), by [D28](design.md#d28) and [D31](design.md#d31): `run_lines` takes the deadline first, before the copies and the baseline, `Run` holds it, `claim` starts no test past it and marks the run out of time, `run_lines` prints the budget line and returns 3 before it looks for a survivor, and `refuse_lines_flags` refuses the flag in the replay and the turns.
   Verify: `uv run --script skills/mf-mutate/scripts/mutate.py --help` prints `--budget`.
-- [ ] 4.2 Add to `tests/test_mutate.py`, beside `test_the_cap_stops_a_run_and_exits_three`: `test_the_budget_stops_a_run_and_exits_three`, `test_a_budget_with_a_survivor_still_exits_three`, `test_the_replay_and_the_turns_refuse_the_budget`, `test_a_budget_of_zero_or_less_is_refused` and `test_the_settings_file_refuses_a_budget_key`. A test stands in the clock; it sleeps nowhere.
+- [x] 4.2 Add to `tests/test_mutate.py`, beside `test_the_cap_stops_a_run_and_exits_three`: `test_the_budget_stops_a_run_and_exits_three`, `test_a_budget_with_a_survivor_still_exits_three`, `test_the_replay_and_the_turns_refuse_the_budget`, `test_a_budget_of_zero_or_less_is_refused` and `test_the_settings_file_refuses_a_budget_key`. A test stands in the clock; it sleeps nowhere.
   Verify: `uv run pytest tests/test_mutate.py -k budget -n auto -q` exits `0`.
-- [ ] 4.3 In `skills/mf-mutate/SKILL.md` add `--budget <seconds>` to the flags and say exit 3 means the cap or the budget ended the run, a survivor possible under a budget.
+- [x] 4.3 In `skills/mf-mutate/SKILL.md` add `--budget <seconds>` to the flags and say exit 3 means the cap or the budget ended the run, a survivor possible under a budget.
   Verify: `git grep -n -F -e '--budget' -- skills/mf-mutate/SKILL.md` prints a line.
-- [ ] 4.4 Run the whole mutate suite, which the existing cap and refusal tests are in.
+- [x] 4.4 Run the whole mutate suite, which the existing cap and refusal tests are in.
   Verify: `uv run pytest tests/test_mutate.py -n auto -q` exits `0`.
 
 ## 5 — the planner
