@@ -27,7 +27,7 @@ TIMEOUT = 900
 ROOT = Path(__file__).resolve().parents[1]
 BIN = Path("/usr/local/bin")
 FOLDER = "mf-tmp"
-SHIP_TOML = "[push]\ntags = false\n"
+SHIP_TOML = "[push]\ntags = false\nlog = true\n\n[budget]\nrun_usd = 40\n"
 PACKAGES = ("bubblewrap", "socat", "procps")
 UV = "0.12.19"
 BETTERLEAKS = "1.9.0"
@@ -197,7 +197,7 @@ def make_folder() -> list[str]:
 
 
 def write_ship_toml() -> list[str]:
-    """Write `ship.toml`, pushing no tag, where none stands; return the report line."""
+    """Write `ship.toml`, no tag, the log and a budget, where none stands; report it."""
     path = mflib.layout.ship_file()
     if path.exists():
         return ["ship.toml: stands"]

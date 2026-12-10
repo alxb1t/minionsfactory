@@ -121,6 +121,9 @@ BRIEF_CHECK = Path(__file__).resolve().parents[2] / "mf-plan/scripts/brief_check
 # Why: 0182-cloud-line design D31.
 ROADMAP = Path(__file__).resolve().parents[2] / "mf-plan/scripts/roadmap.py"
 LINE_TAIL = 20
+# Seconds a reservation may go with no run line on `mf/log`, 6 h, before it is stalled.
+# Why: 0182-cloud-line design D34.
+STALL = 21600
 UV_RUN = ("uv", "run", "--script")
 PIN = Path(__file__).resolve().with_name("pin.py")
 MOVED = "delta: changed on the default branch: "
@@ -10513,11 +10516,11 @@ def _next_row(primary: Path, default: str) -> str:
     return done.stdout.strip()
 
 
-def line_of(cwd: Path) -> str:
-    """Return what origin shows of the line: reservations, newest run, next row.
+def _read_origin(cwd: Path) -> tuple[Path, str, str, list[str], str | None]:
+    """Return primary, read URL, default branch, reservations and the `mf/log` tip.
 
     It fetches into the primary's store and writes nothing to origin.
-    Why: 0182-cloud-line design D31, D32, D38.
+    Why: 0182-cloud-line design D31, D38.
     """
     primary = primary_of(cwd, kept=False)
     if (url := _read_url(primary, first_read=False)) is None:
@@ -10531,11 +10534,63 @@ def line_of(cwd: Path) -> str:
         _fetch_tip(primary, url, default, base, [])
     except Unreachable as down:
         raise Stop(2, f"line: cannot run — origin cannot be read: {down}") from None
+    return primary, url, default, reserved, tip
+
+
+def _line_lines(
+    primary: Path, reserved: list[str], tip: str | None, row: str
+) -> list[str]:
+    """Return the lines of `line`: reservations, the newest run, and the next `row`.
+
+    Why: 0182-cloud-line design D31, D32.
+    """
     stamp = _newest_stamp(primary, tip) if tip else None
     lines = [f"reservations: {' '.join(reserved) or 'none'}"]
     lines += _run_lines(primary, tip, stamp) if tip and stamp else ["log: none"]
-    lines.append(f"next: {_next_row(primary, default)}")
-    return "\n".join(lines)
+    return [*lines, f"next: {row}"]
+
+
+def line_of(cwd: Path) -> str:
+    """Return what origin shows of the line: reservations, newest run, next row.
+
+    Why: 0182-cloud-line design D31, D32, D38.
+    """
+    primary, _, default, reserved, tip = _read_origin(cwd)
+    row = _next_row(primary, default)
+    return "\n".join(_line_lines(primary, reserved, tip, row))
+
+
+def _run_age(primary: Path, tip: str) -> int | None:
+    """Return the seconds since the newest commit of `tip` that touched `runs/`.
+
+    None when no commit did: such a log is no clock. Why: 0182-cloud-line design D34.
+    """
+    stamp = _git(primary, "log", "-1", "--format=%ct", tip, "--", "runs").strip()
+    return int(time.time()) - int(stamp) if stamp else None
+
+
+def loop_of(cwd: Path) -> tuple[str, int]:
+    """Return `line`'s lines and the loop's last line, and the exit code: 0 for next.
+
+    A stalled reservation is written once to `loop.md` of `mf/log`.
+    e.g. `loop: next brief minor`. Why: 0182-cloud-line design D33, D34, D37.
+    """
+    primary, url, default, reserved, tip = _read_origin(cwd)
+    row = _next_row(primary, default)
+    lines = _line_lines(primary, reserved, tip, row)
+    if not reserved:
+        slug_bump = row.partition(" · ")[0]
+        last = "loop: done" if row == "done" else f"loop: next {slug_bump}"
+        return "\n".join([*lines, last]), int(row == "done")
+    age = _run_age(primary, tip) if tip else None
+    if age is None or age < STALL:
+        return "\n".join([*lines, f"loop: wait — {reserved[0]} stands"]), 1
+    for held in reserved:
+        append = {"loop.md": f"loop · stalled — {held}"}
+        if detail := _push_branch(primary, url, {}, append, f"loop: stalled {held}"):
+            lines.append(f"loop: not recorded — {detail}")
+        lines.append(f"loop: stalled {held}")
+    return "\n".join(lines), 1
 
 
 def _run_lines(primary: Path, tip: str, stamp: str) -> list[str]:
@@ -10622,8 +10677,11 @@ def main(argv_: list[str] | None = None) -> int:
     waiting.add_argument(
         "--halt", action="store_true", help="end at a halt nothing answers, exit 1"
     )
-    commands.add_parser(
+    showing = commands.add_parser(
         "line", help="print the line's state from origin: reservations, run, next row"
+    )
+    showing.add_argument(
+        "--loop", action="store_true", help="end on a `loop:` line; exit 0 for next"
     )
     approving = commands.add_parser("approve-gate", help="the person's yes to a gate")
     approving.add_argument("change_id", metavar="change-id")
@@ -10693,6 +10751,10 @@ def main(argv_: list[str] | None = None) -> int:
             return mark_command(cwd, args.change_id, args.name, given, args.tree)
         elif args.command == "wait":
             return wait_run(cwd, args.halt)
+        elif args.command == "line" and args.loop:
+            text, code = loop_of(cwd)
+            print(text)
+            return code
         elif args.command == "line":
             print(line_of(cwd))
         elif args.command == "approve-gate":

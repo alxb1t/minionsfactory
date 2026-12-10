@@ -142,7 +142,8 @@ The environment:
   ```
 
 The script installs `bubblewrap`, `socat` and `procps`, `uv`, `betterleaks` and `openspec`, makes `mf-tmp`, writes
-`ship.toml` with `tags = false`, installs the skills at the tag, and reads back that the OS sandbox applies. Its last
+`ship.toml` with `tags = false`, `log = true` and `run_usd = 40`, installs the skills at the tag, and reads back that the
+OS sandbox applies. Its last
 line is `cloud_setup: ready`; `cloud_setup: failed — <step>: …` exits 1, and `cloud_setup: refused — <reason>` exits 2
 for a machine that is not Linux, a user that is not root or a clone at no tag. A second run says each step stands.
 
@@ -156,6 +157,21 @@ in the background, and report its last lines when it ends.
 
 `wait` prints the run log's new lines and `wait: live · +<n> lines` at every poll, which keeps the VM up, then
 the lines the run's close wrote, `wait: ended` and `status`'s lines.
+
+The line's session prompt, which a routine starts a session with, takes the next version of the roadmap
+([D107](docs/decisions.md#d107--the-line-runs-itself-one-session-a-version)):
+
+```
+Run `uv run --script ~/.claude/skills/mf-ship/scripts/conduct.py line --loop`. If its exit is not 0, stop and say
+its last line. Else run `mf-plan decide=recommended` for the row it names. Then run
+`uv run --script ~/.claude/skills/mf-ship/scripts/conduct.py wait` in the background, and when origin lists the
+release's tag, run `make install-skills TAG=<tag>`.
+```
+
+`log = true` pushes the run log to the branch `mf/log` of `origin`, and `line` reads it from there; `run_usd = 40`
+stops a run, with the cause `budget`, once its workers have cost that many dollars. A `ship.toml` that stands is kept:
+add both keys to it by hand. A reservation whose run line is 6 h old is stalled: `line --loop` says `loop: stalled
+<NNNN>` and stops. End it with `git push origin :refs/heads/mf/changes/<NNNN>`; the next loop plans the row again.
 
 - **The tag:** the cloud pushes the default branch and no tag, so `report` reads `default pushed, tag local`. CI's `tag`
   job tags the release on `origin` once the gate passes on the merge

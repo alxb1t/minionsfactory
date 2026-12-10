@@ -12,7 +12,7 @@ An id in force is never reused or renumbered. A new decision takes the next numb
     └─ Planning ─┘       └─ The check loop and the release ─┘
      D5…D10, D38, D58, D59, D62, D81, D65, D69, D77, D80, D103, D104  D11…D17, D40, D43, D49, D50, D82, D63, D64, D66, D68, D71, D73, D74, D75, D78, D79, D92
 
-  The shape D1…D4, D52, D83, D96, D98, D100, D102 · The target repo D18, D46, D48 · Repo conventions D19…D23, D36, D37, D39, D41, D42, D44, D45, D47, D51, D53, D55, D56, D57, D94, D60, D61, D67, D70, D72, D76, D84, D85, D95, D86, D101, D87, D88, D89, D91, D93
+  The shape D1…D4, D52, D83, D96, D98, D100, D102 · The target repo D18, D46, D48 · Repo conventions D19…D23, D36, D37, D39, D41, D42, D44, D45, D47, D51, D53, D55, D56, D57, D94, D60, D61, D67, D70, D72, D76, D84, D85, D95, D86, D101, D105, D106, D107, D87, D88, D89, D91, D93
 ```
 
 ## The shape
@@ -1082,8 +1082,8 @@ number above 0 stops `run` and `cut`, each with exit 2, naming the file.**
 **`scripts/cloud_setup.py`, run as root by the machine's `python3` in a clone of MinionsFactory at a tag, makes a cloud
 Linux machine ready for a run: `bubblewrap`, `socat` and `procps` by `apt-get`; `uv` and `betterleaks` from their
 release tarballs, each checked against a SHA-256 the script holds before it is unpacked, a mismatch installing nothing;
-`openspec` by `npm` at its version; the folder `mf-tmp` under the home; `ship.toml` with `tags = false` where none
-stands; `make install-skills` at the clone's tag; and a read-back that the OS sandbox applies. It refuses with exit 2,
+`openspec` by `npm` at its version; the folder `mf-tmp` under the home; `ship.toml` with `tags = false`, `log = true`
+and `run_usd = 40` where none stands; `make install-skills` at the clone's tag; and a read-back that the OS sandbox applies. It refuses with exit 2,
 running no command, where the OS is not Linux or the user is not root, and running no command but `git describe`, which
 finds it, where the clone stands on no tag; a second run skips each step whose result stands, the skills where the
 tag's export stands and both hosts link each of its skills. A test holds its versions and `betterleaks`'s URL and digest to `pyproject.toml`, the CI
@@ -1186,6 +1186,56 @@ version, not the run.**
   server · recovering any divergence · a person for every refusal.
 - **Amends:** D86, D20, D47 and D100, each edited where it lives.
 
+### D105 · The run log reaches origin
+
+**Where `ship.toml` holds `log = true` under `[push]`, the conductor pushes the run log to the branch `mf/log` of `origin`
+after each `finish`, `halt` and `done` event: one commit a push onto the tip it fetched, holding the whole file at
+`runs/<stamp>.md`, pushed with `--force-with-lease` on that tip, three tries, one lock for the run. `betterleaks` scans
+the commit before each push. A finding pushes nothing and writes `run · log — held · cause secret` to the local log; a
+push refused three times writes `run · log — failed · <why>`. No push halts a run or a version. `conduct.py line` reads
+the branch and `origin` and writes nothing to them.**
+
+- **Why:** a halt in a cloud session showed nowhere a person could read, and "how is it going" had no answer from another
+  machine.
+- **Accepts:** a push is a network call in the thread that logs the event, bounded by its timeouts and three tries · a
+  secret the scan's rules miss reaches `origin`, as a worker's commit may · a run pushes nothing unless its `ship.toml`
+  says `log = true`.
+- **Rejected:** a timer, which pushes nothing at the halt that ends a run · a push at every line · `--force` · a worktree
+  on the branch · a halt on a failed push.
+- **Amends:** D85, the `ship.toml` it writes, and D90, the log's reach, each edited where it lives.
+
+### D106 · A run stops at its budget
+
+**Where `ship.toml` holds `run_usd` under `[budget]`, a finite number over 0, the conductor sums the `total_cost_usd`
+of the last `result` event of each Claude worker's log and starts no worker once the sum has reached `run_usd`. A worker
+that runs finishes. The first refusal halts the run with the text `budget — spent $<n> of run_usd $<m>`, and each version
+that needs a worker after it halts with the same text, cause `budget`. A run with no `run_usd` has no cap; a Codex log
+adds no cost.**
+
+- **Why:** no cap existed on a run's spend, and a version costs $14 to $20.
+- **Accepts:** the sum passes the cap by the workers that were running · a run on Codex is uncapped.
+- **Rejected:** a price table over tokens · a flag each station checks · killing a running worker.
+- **Amends:** D90, the halt causes holding `budget`, edited where it lives.
+
+### D107 · The line runs itself, one session a version
+
+**A routine starts one cloud session a version. The session runs `conduct.py line --loop`, whose last line is
+`loop: next <slug> <bump>`, `loop: done`, `loop: wait — <NNNN> stands` or `loop: stalled <NNNN>`, and whose exit is 0 for
+`next` alone. On any other exit the session stops. Else it plans the row with `mf-plan decide=recommended`, waits on the
+run and installs the release's tag. A reservation is stalled when the newest commit of `mf/log` that touched `runs/` is
+older than 6 h; a log with no such commit is no clock and the loop waits. A stalled reservation writes
+`loop · stalled — <NNNN>` to `loop.md` of `mf/log`, once. The README holds the prompt and how a person ends a stalled
+reservation.**
+
+- **Why:** sessions stay stateless, so one that dies loses nothing, and the next reads the line's state from `origin`. The
+  branch of the loop is a script's exit, not a model's reading of a log.
+- **Accepts:** an hourly session over a stalled reservation says so every hour until a person ends it · a push that fails
+  prints `loop: not recorded` and changes neither the last line nor the exit · a session that dies before its first push
+  leaves a reservation with no log, which the loop waits on.
+- **Rejected:** dropping a stalled reservation unattended, which could hit a live session · a clock on the reservation,
+  which a branch does not hold · a notifier · the loop halting on a failed push.
+- **Amends:** D101, whose reservation a person now ends by hand when it stalls, and D97, whose tag the session installs.
+
 ### D87 · The conductor runs the gate
 
 **The gate runs in the conductor, as a script: after the last phase and in `conduct.py close`, through `gate_run.py`
@@ -1238,7 +1288,9 @@ Fix note (2026-12-09, 0177-checks): the rows `cut_check.py` runs are the one ord
 `build · repair · …`. Every spawn and finish line the conductor writes, the converge script's pair among them, ends
 ` · load <n>`, the 1-minute load to one decimal, and leaves the field out where it cannot be read. Every halt line ends
 ` · cause <word>`, a word of `CAUSES` in `skills/mflib/runlog.py`, classed by `cause_of` in `conduct.py` from the reason's start
-before its other words; the closing summary line and the person's stop line carry none. The conductor logs
+before its other words, `budget` among them ([D106](#d106--a-run-stops-at-its-budget)); the closing summary line and the
+person's stop line carry none. The run log reaches `origin` by
+[D105](#d105--the-run-log-reaches-origin). The conductor logs
 `check — gate · start` before each gate it runs, and converge logs each gate it runs, `pass` or `fail — red` with its seconds,
 through `Host.logged`. The viewer shows a worker's phase, a running gate and a cause; review metrics books a build log's cost
 under its phase as `phases` rows; `scripts/metrics/run.py` reads the lines unchanged.**

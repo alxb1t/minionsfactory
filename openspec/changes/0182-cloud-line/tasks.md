@@ -7,7 +7,7 @@ The phases, each green on its own: the log on origin, the reader, the budget, th
 - [x] 1 — the log on origin · hard
 - [x] 2 — the reader · moderate
 - [x] 3 — the budget · hard
-- [ ] 4 — the loop · moderate
+- [x] 4 — the loop · moderate
 
 ## 1 — the log on origin
 
@@ -60,21 +60,21 @@ The phases, each green on its own: the log on origin, the reader, the budget, th
 
 ## 4 — the loop
 
-- [ ] 4.1 In `skills/mf-ship/scripts/conduct.py` add `STALL`, the flag `--loop` of `line` and `loop_of(cwd)` by [D33](design.md#d33) and [D34](design.md#d34): its last line is one of `loop: next`, `loop: done`, `loop: wait` and `loop: stalled`, its exit 0 for `next` alone, and a stalled reservation writes `loop · stalled — <NNNN>` to `loop.md` of `mf/log` through `_push_branch` as an append, once, whoever races it ([D37](design.md#d37)). A `mf/log` with no commit that touched `runs/` is no clock, and the loop waits. A detail `_push_branch` returns prints as `loop: not recorded — <detail>` before the last line, and changes neither that line nor the exit.
+- [x] 4.1 In `skills/mf-ship/scripts/conduct.py` add `STALL`, the flag `--loop` of `line` and `loop_of(cwd)` by [D33](design.md#d33) and [D34](design.md#d34): its last line is one of `loop: next`, `loop: done`, `loop: wait` and `loop: stalled`, its exit 0 for `next` alone, and a stalled reservation writes `loop · stalled — <NNNN>` to `loop.md` of `mf/log` through `_push_branch` as an append, once, whoever races it ([D37](design.md#d37)). A `mf/log` with no commit that touched `runs/` is no clock, and the loop waits. A detail `_push_branch` returns prints as `loop: not recorded — <detail>` before the last line, and changes neither that line nor the exit.
   Verify: `git grep -n -F 'loop: stalled' -- skills/mf-ship/scripts/conduct.py` prints a line.
-- [ ] 4.2 Add to `tests/test_line.py`: `test_loop_next_when_nothing_stands`, `test_loop_done_when_the_roadmap_is_done`, `test_loop_waits_on_a_live_reservation`, `test_loop_waits_when_no_log_stands`, `test_loop_waits_when_no_commit_touched_runs`, `test_loop_stalled_writes_one_line` and `test_loop_stalled_twice_writes_no_second_line`. A test makes a commit old by the committer date it gives `commit-tree`.
+- [x] 4.2 Add to `tests/test_line.py`: `test_loop_next_when_nothing_stands`, `test_loop_done_when_the_roadmap_is_done`, `test_loop_waits_on_a_live_reservation`, `test_loop_waits_when_no_log_stands`, `test_loop_waits_when_no_commit_touched_runs`, `test_loop_stalled_writes_one_line` and `test_loop_stalled_twice_writes_no_second_line`. A test makes a commit old by the committer date it gives `commit-tree`.
   Verify: `uv run pytest tests/test_line.py -k loop -n auto -q` exits `0`.
-- [ ] 4.3 In `scripts/cloud_setup.py` make `SHIP_TOML` hold `tags = false` and `log = true` under `[push]` and `run_usd = 40` under `[budget]` ([D35](design.md#d35)). Edit the text `tests/test_cloud_setup.py` expects of the file written, and keep `test_a_ship_toml_that_stands_is_kept` as it is.
+- [x] 4.3 In `scripts/cloud_setup.py` make `SHIP_TOML` hold `tags = false` and `log = true` under `[push]` and `run_usd = 40` under `[budget]` ([D35](design.md#d35)). Edit the text `tests/test_cloud_setup.py` expects of the file written, and keep `test_a_ship_toml_that_stands_is_kept` as it is.
   Verify: `git grep -n -F 'run_usd = 40' -- scripts/cloud_setup.py` prints a line.
-- [ ] 4.4 In `README.md`, in *The cloud*: say the `ship.toml` the script writes holds `log` and `run_usd`; add the line's session prompt of [D36](design.md#d36), which runs `conduct.py line --loop`, beside the existing one; say how a person ends a stalled reservation, with `git push origin :refs/heads/mf/changes/<NNNN>`.
+- [x] 4.4 In `README.md`, in *The cloud*: say the `ship.toml` the script writes holds `log` and `run_usd`; add the line's session prompt of [D36](design.md#d36), which runs `conduct.py line --loop`, beside the existing one; say how a person ends a stalled reservation, with `git push origin :refs/heads/mf/changes/<NNNN>`.
   Verify: `git grep -n -F 'line --loop' -- README.md` prints a line.
-- [ ] 4.5 In `skills/mf-ship/SKILL.md` say in the `run` row that `run` reads `log` under `[push]` and `run_usd` under `[budget]` of `ship.toml` with `tags`, and in the `line` row what `--loop` prints and when it exits 0.
+- [x] 4.5 In `skills/mf-ship/SKILL.md` say in the `run` row that `run` reads `log` under `[push]` and `run_usd` under `[budget]` of `ship.toml` with `tags`, and in the `line` row what `--loop` prints and when it exits 0.
   Verify: `git grep -n -F -e '--loop' -- skills/mf-ship/SKILL.md` prints a line.
-- [ ] 4.6 In `docs/decisions.md` edit D85 where it lives, the `ship.toml` it writes holding `log` and `run_usd`, and D90, the halt causes holding `budget` and the log reaching origin by D105.
+- [x] 4.6 In `docs/decisions.md` edit D85 where it lives, the `ship.toml` it writes holding `log` and `run_usd`, and D90, the halt causes holding `budget` and the log reaching origin by D105.
   Verify: `git grep -n -F 'run_usd' -- docs/decisions.md` prints a line.
-- [ ] 4.7 In `docs/decisions.md` add `### D105`, the run log reaches origin; `### D106`, a run stops at its budget; and `### D107`, the line runs itself, one session a version, after D101, each with *Why*, *Accepts*, *Rejected* and *Amends* (D85 and D90 for D105, D90 for D106, D101 and D97 for D107), and add those ids after D101 to the index line of the page's head.
+- [x] 4.7 In `docs/decisions.md` add `### D105`, the run log reaches origin; `### D106`, a run stops at its budget; and `### D107`, the line runs itself, one session a version, after D101, each with *Why*, *Accepts*, *Rejected* and *Amends* (D85 and D90 for D105, D90 for D106, D101 and D97 for D107), and add those ids after D101 to the index line of the page's head.
   Verify: `git grep -n -F '### D107' -- docs/decisions.md` prints a line.
-- [ ] 4.8 Run the acceptance tests of the run log and the setup script.
+- [x] 4.8 Run the acceptance tests of the run log and the setup script.
   Verify: `uv run pytest tests/test_runlog.py tests/test_cloud_setup.py -n auto -q` exits `0`.
-- [ ] 4.9 Run the record's tests over the docs and the new tests.
+- [x] 4.9 Run the record's tests over the docs and the new tests.
   Verify: `uv run pytest tests/test_skills.py tests/test_structure.py tests/test_guardrails.py tests/test_line.py -n auto -q` exits `0`.

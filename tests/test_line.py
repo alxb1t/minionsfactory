@@ -117,6 +117,9 @@ def test_the_remote_call_settings_hold() -> None:
 
 _LOG = "refs/heads/mf/log"
 _FIRST = "| 1 | first | minor | the first row | — |"
+# A commit this old is past the stall of 6 h.
+_OLD = "2020-01-01T00:00:00Z"
+_RUN = "runs/20261210-101500.md"
 _SECOND = "| 2 | second | patch | the second row | — |"
 _CLOSING_HALT = "10:30:00 · run · halt — halted 0001-a · blocked none · released none"
 _CLOSING_DONE = "10:30:00 · run · done — nothing to ship"
@@ -149,12 +152,21 @@ def _roadmap(*rows: str, archived: tuple[str, ...] = ()) -> dict[str, str]:
     return files | {f"openspec/changes/archive/{name}/a.md": "x\n" for name in archived}
 
 
-def _on_log(tmp_path: Path, origin: Path, files: dict[str, str]) -> None:
-    """Push a branch of `files` to origin as its `mf/log`, from a clone of its own."""
+def _on_log(
+    tmp_path: Path, origin: Path, files: dict[str, str], when: str | None = None
+) -> None:
+    """Push a branch of `files` to origin as its `mf/log`, from a clone of its own.
+
+    `when` dates its commit; none is now.
+    """
     other = tmp_path / "logger"
     _git(tmp_path, "clone", "-q", str(origin), str(other))
     _git(other, "switch", "-q", "--orphan", "log")
-    _commit(other, files, "log")
+    with pytest.MonkeyPatch.context() as patch:
+        if when:
+            patch.setenv("GIT_AUTHOR_DATE", when)
+            patch.setenv("GIT_COMMITTER_DATE", when)
+        _commit(other, files, "log")
     _git(other, "push", "-q", "origin", f"HEAD:{_LOG}")
 
 
@@ -168,10 +180,11 @@ def _read_line(
     root: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
+    *flags: str,
 ) -> tuple[int, list[str]]:
-    """Return the exit code of `line` and the lines it printed."""
+    """Return the exit code of `line` with `flags` and the lines it printed."""
     capsys.readouterr()
-    code = _main(conduct, root, "line", monkeypatch=monkeypatch)
+    code = _main(conduct, root, "line", *flags, monkeypatch=monkeypatch)
     return code, capsys.readouterr().out.splitlines()
 
 
@@ -335,3 +348,169 @@ def test_line_stops_on_a_roadmap_it_cannot_read(
     code, out = _read_line(conduct, root, monkeypatch, capsys)
     assert code == 2
     assert out[0].startswith("line: cannot run — roadmap.py: Command ")
+
+
+def _loop(
+    conduct: dict[str, Any],
+    root: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> tuple[int, list[str]]:
+    """Return the exit code of `line --loop` and the lines it printed."""
+    return _read_line(conduct, root, monkeypatch, capsys, "--loop")
+
+
+def _a_run() -> dict[str, str]:
+    """Return the files of a log holding one live run."""
+    return {_RUN: _run_text("20261210-101500", "10:00:00 · run · start — go")}
+
+
+@_FAKE
+@pytest.mark.slow
+def test_loop_next_when_nothing_stands(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    conduct, root, origin = _origin(tmp_path)
+    _publish(tmp_path, origin, _roadmap(_FIRST))
+
+    code, out = _loop(conduct, root, monkeypatch, capsys)
+
+    assert code == 0
+    assert out[-2:] == ["next: first minor · the first row", "loop: next first minor"]
+
+
+@_FAKE
+@pytest.mark.slow
+def test_loop_done_when_the_roadmap_is_done(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    conduct, root, origin = _origin(tmp_path)
+    _publish(tmp_path, origin, _roadmap(_FIRST, archived=("0001-first",)))
+
+    code, out = _loop(conduct, root, monkeypatch, capsys)
+
+    assert code == 1
+    assert out[-2:] == ["next: done", "loop: done"]
+
+
+@_FAKE
+@pytest.mark.slow
+def test_loop_waits_on_a_live_reservation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    conduct, root, origin = _origin(tmp_path)
+    _publish(tmp_path, origin, _roadmap(_FIRST))
+    _git(origin, "branch", "mf/changes/0182", "main")
+    _on_log(tmp_path, origin, _a_run())
+    before = _git(origin, "for-each-ref")
+
+    code, out = _loop(conduct, root, monkeypatch, capsys)
+
+    assert code == 1
+    assert out[-1] == "loop: wait — 0182 stands"
+    assert _git(origin, "for-each-ref") == before
+
+
+@_FAKE
+@pytest.mark.slow
+def test_loop_waits_when_no_log_stands(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    conduct, root, origin = _origin(tmp_path)
+    _publish(tmp_path, origin, _roadmap(_FIRST))
+    _git(origin, "branch", "mf/changes/0182", "main")
+
+    code, out = _loop(conduct, root, monkeypatch, capsys)
+
+    assert code == 1
+    assert out[-3:] == [
+        "log: none",
+        "next: first minor · the first row",
+        "loop: wait — 0182 stands",
+    ]
+    assert _git(origin, "for-each-ref", _LOG) == ""
+
+
+@_FAKE
+@pytest.mark.slow
+def test_loop_waits_when_no_commit_touched_runs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    conduct, root, origin = _origin(tmp_path)
+    _publish(tmp_path, origin, _roadmap(_FIRST))
+    _git(origin, "branch", "mf/changes/0182", "main")
+    # An old branch whose only file is `loop.md` has no clock.
+    _on_log(tmp_path, origin, {"loop.md": "loop · stalled — 0099\n"}, when=_OLD)
+
+    code, out = _loop(conduct, root, monkeypatch, capsys)
+
+    assert code == 1
+    assert out[-1] == "loop: wait — 0182 stands"
+    assert _git(origin, "show", f"{_LOG}:loop.md") == "loop · stalled — 0099"
+
+
+@_FAKE
+@pytest.mark.slow
+def test_loop_stalled_writes_one_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    conduct, root, origin = _origin(tmp_path)
+    _publish(tmp_path, origin, _roadmap(_FIRST))
+    _git(origin, "branch", "mf/changes/0182", "main")
+    _git(origin, "branch", "mf/changes/0099", "main")
+    # A line another session wrote, with no newline at its end, stays.
+    held = {**_a_run(), "loop.md": "loop · stalled — 0099"}
+    _on_log(tmp_path, origin, held, when=_OLD)
+
+    code, out = _loop(conduct, root, monkeypatch, capsys)
+
+    # Each reservation is named, and the one `loop.md` holds is not written again.
+    assert code == 1
+    assert out[-2:] == ["loop: stalled 0099", "loop: stalled 0182"]
+    assert "loop: not recorded" not in "\n".join(out)
+    loop = _git(origin, "show", f"{_LOG}:loop.md")
+    assert loop == "loop · stalled — 0099\nloop · stalled — 0182"
+    assert _git(origin, "show", f"{_LOG}:{_RUN}") == _a_run()[_RUN].strip()
+
+
+@_FAKE
+@pytest.mark.slow
+def test_loop_stalled_twice_writes_no_second_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    conduct, root, origin = _origin(tmp_path)
+    _publish(tmp_path, origin, _roadmap(_FIRST))
+    _git(origin, "branch", "mf/changes/0182", "main")
+    _on_log(tmp_path, origin, _a_run(), when=_OLD)
+
+    _loop(conduct, root, monkeypatch, capsys)
+    written = _git(origin, "rev-parse", _LOG)
+    code, out = _loop(conduct, root, monkeypatch, capsys)
+
+    # The line's own commit renews no clock, and a tip with the line is no change.
+    assert (code, out[-1]) == (1, "loop: stalled 0182")
+    assert "loop: not recorded" not in "\n".join(out)
+    assert _git(origin, "rev-parse", _LOG) == written
+    assert _git(origin, "show", f"{_LOG}:loop.md") == "loop · stalled — 0182"
+
+
+@_FAKE
+@pytest.mark.slow
+def test_loop_stalled_prints_what_it_could_not_record(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    conduct, root, origin = _origin(tmp_path)
+    _publish(tmp_path, origin, _roadmap(_FIRST))
+    _git(origin, "branch", "mf/changes/0182", "main")
+    _on_log(tmp_path, origin, _a_run(), when=_OLD)
+    failing = tmp_path / "failing-scan"
+    failing.write_text("#!/bin/sh\necho 'no repo here' >&2\nexit 1\n")
+    failing.chmod(0o755)
+    monkeypatch.setitem(conduct["main"].__globals__, "SCANNER", str(failing))
+
+    code, out = _loop(conduct, root, monkeypatch, capsys)
+
+    # The detail comes before the last line, and changes neither it nor the exit.
+    assert code == 1
+    assert out[-2:] == ["loop: not recorded — held · cause scan", "loop: stalled 0182"]
+    assert _git(origin, "ls-tree", "--name-only", _LOG) == "runs"
