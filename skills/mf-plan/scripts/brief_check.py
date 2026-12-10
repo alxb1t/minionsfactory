@@ -17,6 +17,7 @@ import subprocess
 import sys
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote
 
 from markdown_it import MarkdownIt
 
@@ -58,6 +59,12 @@ CITE = re.compile(rf"`(?P<path>{PATH}):(?P<start>\d+)(?:-(?P<end>\d+))?`")
 # The parser the brief is read with: CommonMark, and GFM's tables.
 # Why: 0103-fewer-rounds design D6.
 MARKDOWN = MarkdownIt("commonmark").enable("table")
+# The places a brief may name. Why: 0181-autonomous-plan design D27, D32.
+URL = re.compile(r"([A-Za-z][A-Za-z0-9+.-]*)://")
+DEFINITION = re.compile(r" {0,3}\[[^\]]+\]:\s*(?:<([^>]*)>|(\S+))")
+# A link markdown-it refuses, such as `file:`, stays text: its target is read from it.
+REFUSED = re.compile(r"\]\(<?([^\s)>]+)|<([A-Za-z][A-Za-z0-9+.-]*:[^\s<>]*)>")
+CODE = ("fence", "code_block", "html_block")
 CHECKED = ("## Decisions", "## For the cut")
 HEADINGS = ("## Decisions", "## Dependencies", "## For the cut")
 BUMPS = mflib.line.BUMPS
@@ -414,6 +421,66 @@ def grammar(lines: list[str]) -> list[str]:
     return found
 
 
+def is_outside(target: str) -> bool:
+    """Return whether a link target or span names a place outside the repository.
+
+    e.g. "../x" → True; "docs/x.md" → False; "/mf-plan" → False
+    Why: 0181-autonomous-plan design D27.
+    """
+    text = unquote(target.strip())
+    if url := URL.match(text):
+        return url[1].casefold() not in ("http", "https")
+    parts = text.split("/")
+    return (
+        text.startswith("~")
+        or text.casefold().startswith("file:")
+        or ".." in parts
+        or (text.startswith("/") and len([part for part in parts if part]) > 1)
+    )
+
+
+def places(brief: str) -> list[tuple[int, str]]:
+    """Return the line and text of each link, image, definition and span, in order.
+
+    A fenced, indented or HTML block holds none. Why: 0181 design D27, D32.
+    """
+    lines, tokens = parsed(brief)
+    found: list[tuple[int, str]] = []
+    code: set[int] = set()
+    block = (0, 0)
+    for token in tokens:
+        if token.type in CODE:
+            code.update(range(*token.map))
+        at = (token.map or block)[0] + 1
+        for child in token.children or []:
+            if child.type == "link_open":
+                found.append((at, child.attrs["href"]))
+            elif child.type == "image":
+                found.append((at, child.attrs["src"]))
+            elif child.type == "code_inline":
+                found.append((at, child.content))
+            elif child.type == "text":
+                found += [(at, m[1] or m[2]) for m in REFUSED.finditer(child.content)]
+        block = token.map or block
+    for number, line in enumerate(lines):
+        if number not in code and (defined := DEFINITION.match(line)):
+            found.append((number + 1, defined[1] or defined[2]))
+    return sorted(found)
+
+
+def outside(brief: str) -> list[str]:
+    """Return a halt for each place the brief names outside the repository.
+
+    e.g. "[a](../x)" on line 3 → ["line 3: names a place outside the repository: ../x"]
+    Why: 0181-autonomous-plan design D27.
+    """
+    return [
+        f"line {number}: names a place outside the repository: {text}"
+        for number, text in places(brief)
+        if is_outside(text)
+    ]
+
+
 def printable(heading: str, lines: list[str]) -> list[str]:
     r"""Return a halt for each line of a section holding a character not printable.
 
@@ -557,6 +624,11 @@ def main(argv: list[str] | None = None) -> int:
         "--sections", action="store_true", help="print the sections as JSON"
     )
     form.add_argument(
+        "--outside",
+        action="store_true",
+        help="print each place outside the repository the brief names, alone",
+    )
+    form.add_argument(
         "--models", action="store_true", help="print the item's models file as TOML"
     )
     parser.add_argument(
@@ -587,6 +659,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.sections:
         print(json.dumps(sections(brief)))
         return 0
+    if args.outside:
+        for line in (named := outside(brief)):
+            print(f"brief: halt — {line}")
+        return 1 if named else 0
     for script in (VERIFY_CHECK, CONDUCT):
         if not script.is_file():
             print(f"brief: cannot check — no {script.name} beside this skill")
@@ -620,6 +696,7 @@ def main(argv: list[str] | None = None) -> int:
     found += headings(brief)
     found += person_steps(brief)
     found += facts(parts.get("## Facts", []))[1]
+    found += outside(brief)
     if "## Dependencies" not in parts:
         found.append("no ## Dependencies section")
     else:

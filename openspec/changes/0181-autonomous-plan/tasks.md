@@ -4,7 +4,7 @@ The phases: the pins and the check, the brief ships, the roadmap, the mutation b
 
 ## Progress
 
-- [ ] 1 — pins and the check · moderate
+- [x] 1 — pins and the check · moderate
 - [ ] 2 — the brief ships · hard
 - [ ] 3 — the roadmap · moderate
 - [ ] 4 — the mutation budget · moderate
@@ -12,17 +12,17 @@ The phases: the pins and the check, the brief ships, the roadmap, the mutation b
 
 ## 1 — pins and the check
 
-- [ ] 1.1 Pin first: add `test_a_brief_with_inside_links_stays_ready` to `tests/test_brief_check.py`. A brief built from its `_READY` holds `[a](docs/x.md)`, `<https://example.org>`, a `#` anchor, a fenced block holding `../x` and an indented block holding `[x]: ../y`, and prints `brief: ready for the cut`.
+- [x] 1.1 Pin first: add `test_a_brief_with_inside_links_stays_ready` to `tests/test_brief_check.py`. A brief built from its `_READY` holds `[a](docs/x.md)`, `<https://example.org>`, a `#` anchor, a fenced block holding `../x` and an indented block holding `[x]: ../y`, and prints `brief: ready for the cut`.
   Verify: `uv run pytest tests/test_brief_check.py -k inside_links -q` exits `0`.
-- [ ] 1.2 Pin first: add `test_a_slash_command_and_a_gitignore_line_are_no_path` to `tests/test_brief_check.py`: the spans `/mf-plan`, `/local/`, `decide: recommended` and `facts.py:24` leave the same brief ready ([D27](design.md#d27)).
+- [x] 1.2 Pin first: add `test_a_slash_command_and_a_gitignore_line_are_no_path` to `tests/test_brief_check.py`: the spans `/mf-plan`, `/local/`, `decide: recommended` and `facts.py:24` leave the same brief ready ([D27](design.md#d27)).
   Verify: `uv run pytest tests/test_brief_check.py -k slash_command -q` exits `0`.
-- [ ] 1.3 Add `REFACTORING = "refactoring"`, `refactoring_dir(tree)` and `refactoring_rel()` to `skills/mflib/layout.py` beside `debt_dir` and `debt_rel` ([D13](design.md#d13)), and `test_the_refactoring_folder_is_named_in_layout` to `tests/test_layout.py`.
+- [x] 1.3 Add `REFACTORING = "refactoring"`, `refactoring_dir(tree)` and `refactoring_rel()` to `skills/mflib/layout.py` beside `debt_dir` and `debt_rel` ([D13](design.md#d13)), and `test_the_refactoring_folder_is_named_in_layout` to `tests/test_layout.py`.
   Verify: `uv run pytest tests/test_layout.py -k refactoring -q` exits `0`.
-- [ ] 1.4 Add to `skills/mf-plan/scripts/brief_check.py` the outside check of [D27](design.md#d27): link and image targets, reference definitions and inline code spans, read from the markdown-it tokens it already holds, joined to `found` in `main` as `brief: halt — line <n>: names a place outside the repository: <text>`. Add `test_a_brief_naming_a_place_outside_halts` to `tests/test_brief_check.py` for `[a](../x)`, a span of a home path of three components, built from parts as `tests/test_guardrails.py` builds its needles, `[a](file:///x)` and `[x]: ../y`. Its `test_a_fact_out_of_grammar_halts` cases `../x/y.py:1` and `/etc/passwd:1` now print the outside line beside the fact's: edit their expected output ([D33](design.md#d33)).
+- [x] 1.4 Add to `skills/mf-plan/scripts/brief_check.py` the outside check of [D27](design.md#d27): link and image targets, reference definitions and inline code spans, read from the markdown-it tokens it already holds, joined to `found` in `main` as `brief: halt — line <n>: names a place outside the repository: <text>`. Add `test_a_brief_naming_a_place_outside_halts` to `tests/test_brief_check.py` for `[a](../x)`, a span of a home path of three components, built from parts as `tests/test_guardrails.py` builds its needles, `[a](file:///x)` and `[x]: ../y`. Its `test_a_fact_out_of_grammar_halts` cases `../x/y.py:1` and `/etc/passwd:1` now print the outside line beside the fact's: edit their expected output ([D33](design.md#d33)).
   Verify: `uv run pytest tests/test_brief_check.py -k outside_halts -q` exits `0`.
-- [ ] 1.5 Add to `skills/mf-plan/scripts/brief_check.py` the mode `--outside <brief>`, which prints those lines alone and exits 1 when it prints one, and `test_the_outside_flag_prints_those_lines_alone` to `tests/test_brief_check.py`.
+- [x] 1.5 Add to `skills/mf-plan/scripts/brief_check.py` the mode `--outside <brief>`, which prints those lines alone and exits 1 when it prints one, and `test_the_outside_flag_prints_those_lines_alone` to `tests/test_brief_check.py`.
   Verify: `uv run pytest tests/test_brief_check.py -k outside_flag -q` exits `0`.
-- [ ] 1.6 Run the test files this phase edits, with the structure rules, which hold the layout module's strings.
+- [x] 1.6 Run the test files this phase edits, with the structure rules, which hold the layout module's strings.
   Verify: `uv run pytest tests/test_brief_check.py tests/test_layout.py tests/test_structure.py -n auto -q` exits `0`.
 
 ## 2 — the brief ships

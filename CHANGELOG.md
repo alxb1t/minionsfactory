@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- `brief_check.py` halts a brief that names a place outside the repository — a link, image, reference definition or code span reaching `..`, `~`, a deep absolute path or a scheme but `http` and `https` — and `--outside <brief>` prints those lines alone; `layout.refactoring_dir` and `layout.refactoring_rel` name `.factory/refactoring` (0181-autonomous-plan, phase 1).
+
 ## [0.145.0] - 2026-12-09
 
 Gate: local 11m3s · CI not read under mf-ship · 0.144.0: local 9m22s · CI not read under mf-ship
