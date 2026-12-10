@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `conduct.py line` reads the line's state from origin and writes nothing to it: the reservations of `mf/changes/*`, the newest run of `mf/log` with its last 20 lines and its closing `done` or `halt` line or `none — the run is live`, and the next roadmap row of origin's default branch; with no kept origin, an origin it cannot read or a roadmap it cannot read it exits 2 (0182-cloud-line, phase 2).
 - A run whose `ship.toml` sets `[budget] run_usd`, a finite number over 0, sums each Claude worker's `total_cost_usd`; once the sum reaches it, no worker starts, the run halts once and each version halts at its next worker with `budget — spent $<n> of run_usd $<m> · cause budget`, so a looping run stops on its own (0182-cloud-line, phase 3).
 - `conduct.py line --loop` ends on `loop: next <slug> <bump>` (exit 0), `loop: done`, `loop: wait — <NNNN> stands` or `loop: stalled <NNNN>` (exit 1); a reservation is stalled when no commit of `mf/log` touched `runs/` for 6 h, and the loop writes `loop · stalled — <NNNN>` to `loop.md` of `mf/log` once. `cloud_setup.py` writes `log = true` and `run_usd = 40`, the README holds the line's session prompt, and D105 to D107 record the log, the budget and the loop (0182-cloud-line, phase 4).
+- `tests/test_origin_log.py` imports the fake `uv` fixture `_uv_sync` of `tests/test_conduct.py`, so its whole-run tests no longer sync scripts over the network and pass in the gate's sandbox (0182-cloud-line, phase 5).
 
 ## [0.145.0] - 2026-12-09
 

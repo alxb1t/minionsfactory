@@ -20,6 +20,7 @@ from test_conduct import (
     _no_codex_sessions,  # noqa: F401  (a fixture)
     _sandbox,  # noqa: F401  (a fixture)
     _ship_toml,
+    _uv_sync,  # noqa: F401  (a fixture)
     _with_origin,
     fake,  # noqa: F401  (a fixture)
     ps,  # noqa: F401  (a fixture)
