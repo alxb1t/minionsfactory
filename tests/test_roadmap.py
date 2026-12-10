@@ -5,6 +5,7 @@ Each repository made under `tmp_path`. Why: 0181-autonomous-plan design D25 and 
 
 import importlib.util
 import subprocess
+import sys
 from pathlib import Path
 from types import ModuleType
 
@@ -85,6 +86,13 @@ def test_next_prints_the_first_row_not_archived(
     _repo(tmp_path, _table("brief", "plan-files", "queues"), ("0182-brief",))
     monkeypatch.chdir(tmp_path)
     assert _next(tmp_path, capsys) == (0, "plan-files minor · the plan files\n", "")
+    done = subprocess.run(
+        [sys.executable, str(_SCRIPT), "next"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+    )
+    assert (done.returncode, done.stdout) == (0, "plan-files minor · the plan files\n")
 
 
 def test_a_suffix_is_no_archive_of_a_slug(
