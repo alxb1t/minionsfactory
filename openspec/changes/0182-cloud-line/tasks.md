@@ -8,6 +8,7 @@ The phases, each green on its own: the log on origin, the reader, the budget, th
 - [x] 2 — the reader · moderate
 - [x] 3 — the budget · hard
 - [x] 4 — the loop · moderate
+- [ ] 5 — the run's tests offline · moderate
 
 ## 1 — the log on origin
 
@@ -78,3 +79,12 @@ The phases, each green on its own: the log on origin, the reader, the budget, th
   Verify: `uv run pytest tests/test_runlog.py tests/test_cloud_setup.py -n auto -q` exits `0`.
 - [x] 4.9 Run the record's tests over the docs and the new tests.
   Verify: `uv run pytest tests/test_skills.py tests/test_structure.py tests/test_guardrails.py tests/test_line.py -n auto -q` exits `0`.
+
+## 5 — the run's tests offline
+
+`test_the_first_commit_has_no_parent` and `test_no_opt_in_pushes_nothing` call `Run.ship`, whose `_sync_scripts` runs the real `uv sync --script` into the test's empty `uv-cache`, with the `UV_` names dropped: it reaches the network, which the gate's sandbox refuses, so the run halts there and passes outside it. `tests/test_budget.py`, `tests/test_halt_pins.py` and the other whole-run files import the fake `uv` of `tests/test_conduct.py` for this.
+
+- [ ] 5.1 In `tests/test_origin_log.py` import the fixture `_uv_sync` from `test_conduct`, beside `_sandbox`, with `# noqa: F401  (a fixture)` as `tests/test_budget.py` does; change no test.
+  Verify: `git grep -n -F '_uv_sync,' -- tests/test_origin_log.py` prints a line.
+- [ ] 5.2 Run the file.
+  Verify: `uv run pytest tests/test_origin_log.py -n auto -q` exits `0`.
