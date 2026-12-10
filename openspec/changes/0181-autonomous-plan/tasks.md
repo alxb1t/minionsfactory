@@ -8,7 +8,7 @@ The phases: the pins and the check, the brief ships, the roadmap, the mutation b
 - [x] 2 — the brief ships · hard
 - [x] 3 — the roadmap · moderate
 - [x] 4 — the mutation budget · moderate
-- [ ] 5 — the planner · hard
+- [x] 5 — the planner · hard
 
 ## 1 — pins and the check
 
@@ -66,17 +66,17 @@ The phases: the pins and the check, the brief ships, the roadmap, the mutation b
 
 ## 5 — the planner
 
-- [ ] 5.1 In `skills/mf-plan/SKILL.md` add the parameters `decide` and `mutate` (`mutate=<folder>`), with `what` optional under the switch ([D29](design.md#d29), [D30](design.md#d30)). Step 1 runs `roadmap.py next` when `what` is absent and halts on `done`; Step 3 reads the folder's survivors into `## Facts`.
+- [x] 5.1 In `skills/mf-plan/SKILL.md` add the parameters `decide` and `mutate` (`mutate=<folder>`), with `what` optional under the switch ([D29](design.md#d29), [D30](design.md#d30)). Step 1 runs `roadmap.py next` when `what` is absent and halts on `done`; Step 3 reads the folder's survivors into `## Facts`.
   Verify: `git grep -n -F 'mutate=<folder>' -- skills/mf-plan/SKILL.md` prints a line.
-- [ ] 5.2 In `skills/mf-plan/SKILL.md` put [D6](design.md#d6) as `decide=recommended` into Steps 4 and 6 and *Never*. Step 4 answers each question by its recommendation and stops on a package, a premise conflict, a `**HUMAN` phase, no clear recommendation or a surface of the threat model, the question under `## Open`; Step 6 confirms its own table and queues as `then=ship`; *Never* adds that the plan runs no mutation.
+- [x] 5.2 In `skills/mf-plan/SKILL.md` put [D6](design.md#d6) as `decide=recommended` into Steps 4 and 6 and *Never*. Step 4 answers each question by its recommendation and stops on a package, a premise conflict, a `**HUMAN` phase, no clear recommendation or a surface of the threat model, the question under `## Open`; Step 6 confirms its own table and queues as `then=ship`; *Never* adds that the plan runs no mutation.
   Verify: `git grep -n -F 'decide=recommended' -- skills/mf-plan/SKILL.md` prints a line.
-- [ ] 5.3 Add `("mf-plan", "scripts/roadmap.py")` to `_METRICS_SCRIPTS` in `tests/test_skills.py`, so the plan skill must name the script.
+- [x] 5.3 Add `("mf-plan", "scripts/roadmap.py")` to `_METRICS_SCRIPTS` in `tests/test_skills.py`, so the plan skill must name the script.
   Verify: `uv run pytest tests/test_skills.py -n auto -q` exits `0`.
-- [ ] 5.4 Edit D58 in `docs/decisions.md` where it lives: the unattended switch's `C<n>` rows are logged in the change's `brief.md`, not in the brief outside the tree.
+- [x] 5.4 Edit D58 in `docs/decisions.md` where it lives: the unattended switch's `C<n>` rows are logged in the change's `brief.md`, not in the brief outside the tree.
   Verify: `git grep -n -F 'brief.md' -- docs/decisions.md` prints a line.
-- [ ] 5.5 Edit D59 in `docs/decisions.md` where it lives: under `decide=recommended` the person's yes at the close is the planner's own confirm, and the planner queues as `then=ship` does.
+- [x] 5.5 Edit D59 in `docs/decisions.md` where it lives: under `decide=recommended` the person's yes at the close is the planner's own confirm, and the planner queues as `then=ship` does.
   Verify: `git grep -n -F 'own confirm' -- docs/decisions.md` prints a line.
-- [ ] 5.6 In `docs/decisions.md` add `### D103`, the planner decides by its recommendations and a mutation run has a wall budget, and `### D104`, the line's plan is tracked and the brief ships with its change, in *Planning* after D80, each with *Why*, *Accepts*, *Rejected* and *Amends* (D59 for D103, D58 and D6 for D104), and add both ids to the index lines of the page's head. Edit D6 in `docs/decisions.md` where it lives, as D58 is: a change's record is `proposal.md`, `design.md`, `tasks.md`, the spec delta and `brief.md`, the brief the cut copied into it; no other planning document is kept beside them.
+- [x] 5.6 In `docs/decisions.md` add `### D103`, the planner decides by its recommendations and a mutation run has a wall budget, and `### D104`, the line's plan is tracked and the brief ships with its change, in *Planning* after D80, each with *Why*, *Accepts*, *Rejected* and *Amends* (D59 for D103, D58 and D6 for D104), and add both ids to the index lines of the page's head. Edit D6 in `docs/decisions.md` where it lives, as D58 is: a change's record is `proposal.md`, `design.md`, `tasks.md`, the spec delta and `brief.md`, the brief the cut copied into it; no other planning document is kept beside them.
   Verify: `git grep -n -F '### D104' -- docs/decisions.md` prints a line.
-- [ ] 5.7 Run the record's tests: the skills' text, the structure rules and the guardrails.
+- [x] 5.7 Run the record's tests: the skills' text, the structure rules and the guardrails.
   Verify: `uv run pytest tests/test_skills.py tests/test_structure.py tests/test_guardrails.py -n auto -q` exits `0`.

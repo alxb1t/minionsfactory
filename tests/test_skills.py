@@ -524,6 +524,7 @@ _METRICS_SCRIPTS = [
     ("mf-cut-change", "scripts/facts.py"),
     ("mf-cut-change", "scripts/cut_context.py"),
     ("mf-plan", "../mf-cut-change/scripts/facts.py"),
+    ("mf-plan", "scripts/roadmap.py"),
 ]
 _BUNDLE_UNNAMED = [
     "skills/mf-build/SKILL.md: ../mf-converge/scripts/bundle.py: not named",
@@ -536,6 +537,7 @@ _CUT_UNNAMED = [
     "skills/mf-cut-change/SKILL.md: scripts/facts.py: not named",
     "skills/mf-cut-change/SKILL.md: scripts/cut_context.py: not named",
     "skills/mf-plan/SKILL.md: ../mf-cut-change/scripts/facts.py: not named",
+    "skills/mf-plan/SKILL.md: scripts/roadmap.py: not named",
 ]
 
 

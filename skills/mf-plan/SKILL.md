@@ -1,6 +1,6 @@
 ---
 name: mf-plan
-description: Plan a version — read the target read-only at its default branch, run MF's checks, grill the person in numbered rounds over the frontier with a recommendation each, and write the brief after every round, ending on a settled table the person confirms. Use before mf-cut-change, when the next version's decisions are not settled yet, or to continue a brief with from=.
+description: Plan a version — read the target read-only at its default branch, run MF's checks, grill the person in numbered rounds over the frontier with a recommendation each, or under decide=recommended answer each by its recommendation, and write the brief after every round, ending on a settled table the person confirms. Use before mf-cut-change, when the next version's decisions are not settled yet, or to continue a brief with from=.
 license: Apache-2.0
 compatibility: Part of the MinionsFactory suite, installed whole by make install-skills and never alone. Needs uv, git, and Claude Code or Codex.
 ---
@@ -9,8 +9,8 @@ compatibility: Part of the MinionsFactory suite, installed whole by make install
 
 > **Your role is PLAN.** You turn what the person wants into settled decisions, and write them to the brief
 > `mf-cut-change` reads. You do **not** cut, build, review, converge or release — on the person's yes at a hard
-> close you queue the cut with `conduct.py cut`, and the run cuts it — and you never move the target's checkout:
-> another session may be building in it.
+> close, or under `decide=recommended`, you queue the cut with `conduct.py cut`, and the run cuts it — and you never
+> move the target's checkout: another session may be building in it.
 
 ```
   mf-plan ──▶ mf-cut-change ──▶ mf-build ──▶ mf-converge ──▶ mf-release
@@ -26,14 +26,17 @@ the checks and the brief.
 
 | parameter | required | form |
 |---|---|---|
-| `what` | yes | what the version should do, in the person's words |
+| `what` | yes, but optional under `decide=recommended` | what the version should do, in the person's words |
 | `brief` | yes | `brief=<path>` — where the brief is written, given by the operator |
 | `depth` | no | `depth=light` or `depth=hard`; default `hard` |
 | `from` | no | `from=<brief>` — a brief to continue |
 | `then` | no | `then=ship` — at a hard close, queue the cut without asking |
+| `decide` | no | `decide=recommended` — answer each question by its recommendation, confirm your own settled table, and queue as `then=ship` does ([D103](../../docs/decisions.md#d103--the-planner-decides-by-its-recommendations-and-a-mutation-run-has-a-wall-budget)) |
+| `mutate` | no | `mutate=<folder>` — the out folder of an `mf-mutate` run the operator's session made before the plan; its survivors become facts |
 
 The target is the cwd's repository. Echo every parameter before anything else. No `brief=` → **halt** and ask for
-the path; never pick one. A `from=` that does not resolve → **halt**; never search for one.
+the path; never pick one. A `from=` that does not resolve → **halt**; never search for one. No `what` without
+`decide=recommended` → **halt** and ask for it.
 
 ## Step 1 — Preconditions
 
@@ -45,6 +48,11 @@ Every one holds, or **halt** naming the one that failed:
 - root `AGENTS.md` exists at `<ref>`, and you have read it and the mandatory context it names, at `<ref>`.
 
 Every fact below is read at `<ref>` and cited at `<sha>`.
+
+**No `what`, under `decide=recommended`:** run `uv run --script scripts/roadmap.py next --ref <ref>`, `scripts/`
+resolved from this skill's package. It prints `<slug> <bump> · <what>`, then ` · draft <path>` when the row has one:
+its slug, bump and what are the plan's, and its draft, read with `git show <ref>:<path>`, is the `from=`. It prints
+`done` → **halt**, naming `.factory/refactoring/roadmap.md`: no row is left to plan. Exit 2 → **halt**, naming its line.
 
 The **run directory** is `.factory/local/` beside the primary where `.factory/.gitignore` stands there, else
 `.minions/`: `git rev-parse --path-format=absolute --git-common-dir`, then its parent, the same from every worktree.
@@ -88,6 +96,7 @@ Before the first round, report each as a fact. The checks are independent: with 
 | metrics | with `metrics/catalogue.toml` at `<ref>`: the metrics past their `watch` in the tracked data file of the highest version, read with `git show`, no collection run |
 | parallel with | when the person names versions to run side by side: their briefs' `## Facts` paths and `## Phases` files compared; a pair touching a file in common is warned of, naming the file; `after:` is proposed only when one needs a symbol, decision or requirement the other adds, else `beside:`, the default (D69) |
 | packages | each package the phases would add, by exact name and version constraint, read from the target's manifests at `<ref>` |
+| mutation survivors | with `mutate=<folder>`: each id whose newest line of the folder's `results.tsv` says `survived`, at its `path`, `line` and `operator` in `mutants.jsonl`, written to `## Facts` as ``mutation survivor: <operator> at <path>:<line> (`<path>:<line>` at `<sha>`)``; a folder missing either file → **halt**, naming it. The raw files stay where they are |
 
 The **pool** is the cards of `.factory/debt/` at `<ref>` (`git ls-tree <ref> .factory/debt/`, each file by `git show
 <ref>:.factory/debt/<name>`) and the cards of `.minions/debt.md` on disk, by id, the committed card winning. No
@@ -107,11 +116,23 @@ facts (Step 3) ─▶ round: the frontier, each with a recommendation ─▶ the
 
 - Each round asks every question on the frontier: `❓ Qn`, then `➡️` your recommendation and its reason.
 - Number on from the brief's last question; `from=` continues the numbering.
-- Facts are yours, decisions the person's. Never ask what you can look up at `<ref>`.
+- Facts are yours, decisions the person's, or under `decide=recommended` your recommendations. Never ask what you can look up at `<ref>`.
 - A premise conflict — the person's word against the target at `<sha>` — goes to the person with its evidence,
   and **waits**.
 - A package is the person's: ask each in a round, `❓ Qn` approve `<package> <constraint>`?, and write each approved
   one as a `## Dependencies` row.
+
+**Under `decide=recommended`** no round waits on the person: answer each question on the frontier by its
+recommendation, its `## Decisions` row's reason reading `Mine, recommended` and why, then recompute the frontier.
+**Stop** on any of these, the question left under `## Open`, nothing queued, the close-out naming the stop:
+
+- a package the phases would add;
+- a premise conflict;
+- a `**HUMAN` phase;
+- a question with no clear recommendation;
+- a change to the surfaces of `THREAT_MODEL.md`.
+
+Without the switch, each of these waits on the person, as above.
 
 **Depth.** `light` stops once the direction is settled — no phases — and its title says `light`. `hard` walks the
 frontier to empty: phases, and Acceptance as commands in `## Decisions` and `## For the cut`. A `**HUMAN` phase is
@@ -125,28 +146,30 @@ line below the bold line to `At <sha>, <YYYY-MM-DD>.`, Step 1's `<sha>`: the com
 
 ## Step 6 — Close
 
-The frontier is empty → show the settled table, the `## Decisions` rows; the person confirms it. Then remove
-`## Open` and fill `## For the cut`.
+The frontier is empty → show the settled table, the `## Decisions` rows; the person confirms it, or under
+`decide=recommended` you confirm it yourself. Then remove `## Open` and fill `## For the cut`. A stop under the
+switch confirms nothing and goes to the close-out.
 
 A hard close then queues the cut:
 
-1. **The models and the switch** are rows of the settled table the person confirms: per change, a model and effort
-   for the build, converge, release and cut station, and `decide: recommended`, per [the brief](#the-brief).
+1. **The models and the switch** are rows of the settled table the person confirms, or you do under
+   `decide=recommended`: per change, a model and effort for the build, converge, release and cut station, and
+   `decide: recommended`, per [the brief](#the-brief).
 2. **The check:** run `uv run --script scripts/brief_check.py <brief>`, `scripts/` resolved from this skill's
    package; it holds the `## Facts` citations, the commands, each item's slug, bump, `after`, `beside` and models, `## For the cut`'s grammar and the
    `## Dependencies` table. Exit 1 → fix each line it prints
    in the brief and run it again; exit 2 → **halt**, naming it.
-3. **The question,** once, unless `then=ship` was given. First run `uv run --script ../mf-ship/scripts/conduct.py status`
+3. **The question,** once, unless `then=ship` or `decide=recommended` was given. First run `uv run --script ../mf-ship/scripts/conduct.py status`
    in the primary checkout. Show each `## For the cut` item as the brief now holds it, its `models:` line and
    Acceptance included, each `## Dependencies` row, and what `status` prints: each open version or queued cut it names that is not at a halt,
    the run the yes joins or starts takes too. Then ask "confirm, and queue it?".
-4. **Yes, or `then=ship`:** the executor from runtime evidence — Claude Code → `claude`; Codex → `codex`. For each
+4. **Yes, `then=ship` or `decide=recommended`:** the executor from runtime evidence — Claude Code → `claude`; Codex → `codex`. For each
    change of `## For the cut`, in order, run in the primary checkout
    `uv run --script ../mf-ship/scripts/conduct.py cut <slug> <bump> brief=<the brief's absolute path> [after=<ids>] [beside=<ids>] --executor <executor> --model <cut model> --effort <cut effort>`,
    `../mf-ship/` resolved from this skill's package, each field as the checked brief holds it. An `after` or `beside` naming an earlier change of the brief takes the id
    its `cut` line printed (`cut: queued <id> · …`). Paste each line; an exit 2 stops the queue, reported in full.
    The yes is the person's to every merge and push in the run it joins or starts, as `mf-ship`'s is: each queued
-   version, and each open version that run takes.
+   version, and each open version that run takes. Under `decide=recommended` your own confirm is that yes.
 5. **No:** queue nothing.
 
 **Close-out:** at most three sentences — what was settled, the brief's path, and anything the person must act on
@@ -157,6 +180,8 @@ A hard close then queues the cut:
   `Next: /mf-cut-change <NNNN>-<slug> <bump> brief=<path>`, `<NNNN>` left for the person: the next free number when
   they cut it
 - light: `Next: /mf-plan <what> depth=hard from=<path>`
+- a stop under `decide=recommended`: `Next: /mf-plan <what> brief=<path> from=<path>`, the person answering the
+  question under `## Open`
 
 Then stop.
 
@@ -227,4 +252,7 @@ continuation two spaces further in, blanks, and the cut's `Cut` line.
   file in it, run its gate, or collect its metrics.
 - Never write the brief's path into the target.
 - Never cut: no branch, no change directory.
-- Never queue a cut without the person's yes at a hard close, or `then=ship`; never queue a light brief.
+- Never queue a cut without the person's yes at a hard close, `then=ship` or `decide=recommended`; never queue a
+  light brief, or a brief stopped under `decide=recommended`.
+- Never run `mf-mutate`, under `decide=recommended` or not: the operator's session runs it before the plan, and the
+  plan reads its out folder through `mutate=<folder>` (D91).
