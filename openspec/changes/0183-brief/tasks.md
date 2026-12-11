@@ -38,7 +38,7 @@ The phases pin each reader's output, move the schema into `skills/mflib/brief.py
 - [x] 2.1 Create `skills/mflib/brief.py`: a docstring ending `Why: 0183-brief design D3.`, imports of `re` and `line`, and the rows `headings` (`FACTS`, `DECISIONS`, `DEPENDENCIES`, `PHASES`, `NOT_IN_THIS`, `FOR_THE_CUT`, `CHECKED`, `HEADINGS`), `patterns` of `brief_check.py`, `line words` and the lists of `models line` of [design D3](design.md#d3), values unchanged.
   Verify: `uv run ruff check skills/mflib/brief.py` exits `0`.
 - [x] 2.2 Add to `skills/mflib/brief.py` the imports of `Any` and `modelsfile`, and the functions of `brief_check.py` in the rows `models line`, `item`, `sections` and `facts` of [design D3](design.md#d3), each with its body, docstring and halt text, and `headed` and `sections` taking `lines, tokens`.
-  Verify: `grep -c -E '^def [a-z]' skills/mflib/brief.py` prints `12`.
+  Verify: `grep -c -E '^def (headed|sections|items|facts|ids|head|models|modelled|chosen|models_of|fields|grammar)\(' skills/mflib/brief.py` prints `12`.
 - [x] 2.3 Bind `skills/mf-plan/scripts/brief_check.py`: take each name moved in 2.1 and 2.2 (the [design D3](design.md#d3) rows) out of it, import `mflib.brief`, read its heading literals `## Facts`, `## For the cut`, `## Dependencies` and `## Phases` as `mflib.brief` names, and let `headed(brief)` and `sections(brief)` call the home with `parsed(brief)`. Leave `CONDUCT`, its `runpy` load, `NEITHER`, `packages` and `unapproved` as they stand.
   Verify: `git grep -n -E '^(AT|ITEM|HEAD|MARKER|ACCEPTANCE|PARTS|HOSTLESS|SKIPPABLE|MODELS|CHECKED|HEADINGS|FACT|CITE|BLOCK_HEADING) =' -- skills/mf-plan/scripts/brief_check.py` prints nothing.
 - [x] 2.4 In `skills/mf-plan/scripts/brief_check.py`, read the heading literals `## Facts`, `## For the cut`, `## Dependencies` and `## Phases` as the heading names of `mflib.brief` (the `headings` row of [design D3](design.md#d3)), in `main`, `packages`, `unapproved` and `person_steps`.
@@ -57,7 +57,7 @@ The phases pin each reader's output, move the schema into `skills/mflib/brief.py
 ## 3 — the readers bound
 
 - [x] 3.1 Add to `skills/mflib/brief.py` the readers of `cut_context.py`: `PHASE_HEAD`, `RATED`, `FENCE_OPENERS`, `item_parts` (matching `HEAD`, reading `head[2]`), `item_flags`, `id_list`, `cells`, `line_rows` and `phases`, which returns `None` for a phase with no rating ([D17](design.md#d17)).
-  Verify: `grep -c -E '^def [a-z]' skills/mflib/brief.py` prints `18`.
+  Verify: `grep -c -E '^def (item_parts|item_flags|id_list|cells|line_rows|phases)\(' skills/mflib/brief.py` prints `6`.
 - [x] 3.2 Add to `skills/mflib/brief.py` the table of `conduct.py`: `APPROVED`, `NPM_PREFIX`, `PACKAGE`, `SPECIFIER`, `NPM_NAME`, `NPM_VERSION`, `plain_row`, `cell_count`, `boundary`, `span`, `table(lines, tokens, heading)` and `shaped(rows)`, bodies as the readers of `conduct.py` have them after its `_read`.
   Verify: `grep -c -E '^def [a-z]' skills/mflib/brief.py` prints `24`.
 - [x] 3.3 Bind `skills/mf-cut-change/scripts/cut_context.py`: take out of it `ITEM_HEAD`, `PHASE_HEAD`, `RATED`, `FENCE_OPENERS`, `FOR_THE_CUT`, `PHASES`, `DECISIONS`, `DEPENDENCIES`, `NOT_IN_THIS`, `item_parts`, `item_flags`, `_ids`, `_cells` and `_rows`; read each through `mflib.brief`; keep `phases(sections)` as the wrapper of [D17](design.md#d17).
