@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `skills/mflib/brief.py` holds the brief's schema: its headings, patterns and models-line lists, and the parsers of `brief_check.py` for the sections, items, facts, item head, models line and item grammar. It imports no package, and `brief_check.py` reads each part from it, so the format is spelt once (0183-brief, phase 2).
 - `skills/mflib/brief.py` also holds the readers of `cut_context.py` (item head, flags, id list, line tables, phases) and the `## Dependencies` table walk and row judge of `conduct.py`. `cut_context.py`, `conduct.py` and `brief_check.py` read them from it, `brief_check.py` no longer loads `conduct.py`, and `CYCLE_FILES` is empty (0183-brief, phase 3).
 - `brief_check.py` halts on a `## Phases` phase with no rating, `## Phases: phase <n> has no rating`, reading the phases as the scaffold does. `test_decided_halts_on_a_dependencies_row` and `test_a_brief_naming_a_place_outside_halts` run in `make check`, paying `0181·S7` (0183-brief, phase 4).
+- Decision D108 in `docs/decisions.md`: the brief's schema lives once, in `skills/mflib/brief.py`, with Fix notes on D83 and D96. The `home` line of `docs/modules.md` names it (0183-brief, phase 5).
 
 ## [0.147.0] - 2026-12-11
 

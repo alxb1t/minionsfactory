@@ -8,7 +8,7 @@ The phases pin each reader's output, move the schema into `skills/mflib/brief.py
 - [x] 2 — the module · hard
 - [x] 3 — the readers bound · moderate
 - [x] 4 — the gap and card · moderate
-- [ ] 5 — the record · moderate
+- [x] 5 — the record · moderate
 
 ## 1 — pins
 
@@ -96,11 +96,11 @@ The phases pin each reader's output, move the schema into `skills/mflib/brief.py
 
 ## 5 — the record
 
-- [ ] 5.1 In `docs/decisions.md`, add a `### D108` section after D102, headed as the decision of [design D12](design.md#d12): the bold rule of [design D3](design.md#d3), a Why, an Accepts, a Rejected and an Amends naming D83 and D96. The section holds no word of the cycle list, which D83's note carries.
+- [x] 5.1 In `docs/decisions.md`, add a `### D108` section after D102, headed as the decision of [design D12](design.md#d12): the bold rule of [design D3](design.md#d3), a Why, an Accepts, a Rejected and an Amends naming D83 and D96. The section holds no word of the cycle list, which D83's note carries.
   Verify: `grep -n -F '### D108' docs/decisions.md` prints one line.
-- [ ] 5.2 In `docs/decisions.md`, add to D83 a Fix note (D108) that says `CYCLE_FILES` is empty and that `brief_check.py` reads the `## Dependencies` table through the home.
+- [x] 5.2 In `docs/decisions.md`, add to D83 a Fix note (D108) that says `CYCLE_FILES` is empty and that `brief_check.py` reads the `## Dependencies` table through the home.
   Verify: `grep -n -F 'CYCLE_FILES' docs/decisions.md` prints one line.
-- [ ] 5.3 In `docs/decisions.md`, add to D96 a Fix note (D108) that says the lists of `brief_check.py` that hold a word of their own stand in the home, with the parts that read them. Write both notes as `**Fix note (D108):**`.
+- [x] 5.3 In `docs/decisions.md`, add to D96 a Fix note (D108) that says the lists of `brief_check.py` that hold a word of their own stand in the home, with the parts that read them. Write both notes as `**Fix note (D108):**`.
   Verify: `grep -c -F 'D108):' docs/decisions.md` prints `2`.
-- [ ] 5.4 In `docs/modules.md`, end the `home` line of the layers list with the words: and the brief's schema, in `brief.py`. It names `line.py`, `commits.py` and `halts.py` so.
+- [x] 5.4 In `docs/modules.md`, end the `home` line of the layers list with the words: and the brief's schema, in `brief.py`. It names `line.py`, `commits.py` and `halts.py` so.
   Verify: `grep -c -F "the brief's schema" docs/modules.md` prints `1`.

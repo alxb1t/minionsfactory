@@ -9,7 +9,7 @@ The layers:
 - **`station`** — a station's own scripts.
 - **`reader`** — the operator's readers of run data, and the metric scripts.
 - **`gate`** — the scripts `make gate` and `make corpus` run, the setup script a cloud environment runs, and the script CI's `tag` job runs.
-- **`home`** — the shared home, `skills/mflib/`: the port to the OS, the layout of the run directory and of the home folder, the formats of the state files, the line's own words, in `line.py`, the commit subjects and trailers, in `commits.py`, and the halt kinds' words, in `halts.py`.
+- **`home`** — the shared home, `skills/mflib/`: the port to the OS, the layout of the run directory and of the home folder, the formats of the state files, the line's own words, in `line.py`, the commit subjects and trailers, in `commits.py`, the halt kinds' words, in `halts.py`, and the brief's schema, in `brief.py`.
 
 A row gives a path once, and `check_map` fails on a `conductor` or `home` row outside its folder.
 
