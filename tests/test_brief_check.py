@@ -1173,11 +1173,6 @@ def test_what_cannot_be_checked_exits_2(
     assert capsys.readouterr().out == (
         "brief: cannot check — ## For the cut: No closing quotation: `grep -n 'x f`\n"
     )
-    monkeypatch.setattr(brief_check, "CONDUCT", tmp_path / "conduct.py")
-    assert brief_check.main([str(_write(tmp_path, _READY))]) == 2
-    assert capsys.readouterr().out == (
-        "brief: cannot check — no conduct.py beside this skill\n"
-    )
     monkeypatch.setattr(brief_check, "VERIFY_CHECK", tmp_path / "verify_check.py")
     assert brief_check.main([str(_write(tmp_path, _READY))]) == 2
     assert capsys.readouterr().out == (

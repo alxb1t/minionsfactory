@@ -43,6 +43,7 @@ if TYPE_CHECKING:
     from markdown_it.token import Token
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import mflib.brief
 import mflib.claim
 import mflib.commits
 import mflib.debtfile
@@ -136,15 +137,10 @@ DECISIONS = "docs/decisions.md"
 GATE_FILES = ("Makefile", "*.mk", "AGENTS.md", "CODING_STANDARDS.md", "CONTRIBUTING.md")
 SLUG = mflib.line.SLUG
 CHANGE_ID = mflib.line.CHANGE_ID
-DEPENDENCIES = "## Dependencies"
+DEPENDENCIES = mflib.brief.DEPENDENCIES
 INLINE_HEADING = re.compile(r"<h[1-6](?:[\s/>]|$)", re.IGNORECASE)
-BLOCK_HEADING = re.compile(r"<h[12](?:[\s/>]|$)", re.IGNORECASE)
-APPROVED = ["item", "package", "constraint", "why"]
-PACKAGE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
-SPECIFIER = re.compile(r"[<>=!~][<>=!~,.0-9A-Za-z*+ -]*")
-NPM_PREFIX = "npm:"
-NPM_NAME = re.compile(r"(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*")
-NPM_VERSION = re.compile(r"\d+\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?")
+APPROVED = mflib.brief.APPROVED
+NPM_PREFIX = mflib.brief.NPM_PREFIX
 NPM_REGISTRY = "https://registry.npmjs.org/"
 NPM_QUIET_DAYS = 7
 LOCK_FILE = "package-lock.json"
@@ -8791,73 +8787,12 @@ def _headed(text: str, heading: str) -> bool:
     return len(exact) <= 1 and not other
 
 
-def _cells(line: str) -> int:
-    r"""Return how many cells a table row's source line holds, GFM's way.
-
-    Why: 0103-fewer-rounds design D6.
-    """
-    parts = re.split(r"(?<!\\)\|", line.strip())
-    return len(parts) - (parts[0] == "") - (len(parts) > 1 and parts[-1] == "")
-
-
-def _boundary(token: "Token") -> bool:
-    """Return whether a token ends a section: an `h1` or `h2`, or HTML opening one."""
-    if token.type == "heading_open":
-        return token.tag in ("h1", "h2")
-    return token.type == "html_block" and bool(
-        BLOCK_HEADING.match(token.content.lstrip())
-    )
-
-
 def _rows(text: str, heading: str) -> list[list[str]] | None:
     """Return `heading`'s table, header first; [] for no section or one `None.`.
 
-    Anything else, an empty section too, is None. Why: 0103-fewer-rounds design D6.
+    Anything else, an empty section too, is None, per the home's `table`.
     """
-    lines, tokens = _read(text)
-    start = next(
-        (
-            i
-            for i, token in enumerate(tokens)
-            if token.type == "heading_open"
-            and token.level == 0
-            and token.tag == "h2"
-            and token.markup == "##"
-            and lines[_span(token).start] == heading
-        ),
-        None,
-    )
-    if start is None:
-        return []
-    blocks: list[int] = []
-    for i, token in enumerate(tokens[start + 3 :], start + 3):
-        if token.level or token.nesting < 0:
-            continue
-        if _boundary(token):
-            break
-        blocks.append(i)
-    if len(blocks) != 1:
-        return None
-    first = tokens[blocks[0]]
-    if first.type == "paragraph_open":
-        return [] if tokens[blocks[0] + 1].content == "None." else None
-    if first.type != "table_open":
-        return None
-    rows: list[list[str]] = []
-    starts: list[int] = []
-    for token in tokens[blocks[0] :]:
-        if token.type == "table_close":
-            break
-        if token.type == "tr_open":
-            rows.append([])
-            starts.append(_span(token).start)
-        elif token.type == "inline":
-            rows[-1].append(token.content.strip(" `"))
-    wide = any(
-        len(row) != len(rows[0]) or _cells(lines[at]) > len(rows[0])
-        for row, at in zip(rows, starts, strict=True)
-    )
-    return None if wide else rows
+    return mflib.brief.table(*_read(text), heading)
 
 
 def _approved(text: str, slug: str) -> list[list[str]] | None:
@@ -8866,7 +8801,7 @@ def _approved(text: str, slug: str) -> list[list[str]] | None:
     None for a section out of shape. Why: 0091-cut-halts design D3.
     """
     rows = _rows(text, DEPENDENCIES)
-    if rows is None or rows[:1] not in ([], [APPROVED]):
+    if not mflib.brief.shaped(rows):
         return None
     return [
         [package, constraint]
@@ -8890,20 +8825,6 @@ def _approval(path: Path, slug: str, command: str) -> list[list[str]]:
             " nor a table of item · package · constraint · why",
         )
     return approved
-
-
-def _plain_row(package: str, constraint: str) -> bool:
-    """Return whether a `## Dependencies` row is plain, as its ecosystem reads it.
-
-    e.g. `("npm:vue", "3.5.43")` is plain, `("npm:vue", "^3.5.43")` is not.
-    Why: 0121-ui-prepare design D1.
-    """
-    if package.startswith(NPM_PREFIX):
-        return bool(
-            NPM_NAME.fullmatch(package.removeprefix(NPM_PREFIX))
-            and NPM_VERSION.fullmatch(constraint)
-        )
-    return bool(PACKAGE.fullmatch(package) and SPECIFIER.fullmatch(constraint))
 
 
 def _npm_env(scratch: Path) -> dict[str, str]:
@@ -9083,7 +9004,7 @@ def _prefetch(primary: Path, rows: list[list[str]]) -> list[str]:
     Why: 0110-gate-hardening design D4; 0121-ui-prepare design D2.
     """
     for package, constraint in rows:
-        if not _plain_row(package, constraint):
+        if not mflib.brief.plain_row(package, constraint):
             plain = (
                 f"{NPM_PREFIX}<name> at an exact version"
                 if package.startswith(NPM_PREFIX)

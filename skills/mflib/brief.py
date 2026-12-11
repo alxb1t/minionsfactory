@@ -4,7 +4,7 @@ Why: 0183-brief design D3.
 """
 
 import re
-from typing import Any
+from typing import Any, TypeGuard
 
 from . import line as words
 from . import modelsfile
@@ -51,6 +51,15 @@ MODELS = (
     " supervise, each <model> <effort>, or skip for converge, conformance and"
     " adversarial, then shadow"
 )
+PHASE_HEAD = re.compile(r"(\d+) {2,}(\S.*)")
+RATED = re.compile(rf"(.*) · ({'|'.join(words.RATINGS)})\b")
+FENCE_OPENERS = ("```", "~~~")
+APPROVED = ["item", "package", "constraint", "why"]
+NPM_PREFIX = "npm:"
+PACKAGE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+SPECIFIER = re.compile(r"[<>=!~][<>=!~,.0-9A-Za-z*+ -]*")
+NPM_NAME = re.compile(r"(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*")
+NPM_VERSION = re.compile(r"\d+\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?")
 
 
 def headed(lines: list[str], tokens: list[Any]) -> list[tuple[str, list[str]]]:
@@ -310,3 +319,177 @@ def grammar(lines: list[str]) -> list[str]:
             )
         accepted = nested
     return found
+
+
+def item_parts(by_heading: dict[str, list[str]], slug: str) -> list[str] | None:
+    """Return the ` · ` parts of the `## For the cut` item `slug` heads, or None.
+
+    e.g. "1. **`a-b`** · `minor`" → ["**`a-b`**", "`minor`"]
+    """
+    for line in by_heading.get(FOR_THE_CUT, []):
+        if opened := HEAD.match(line):
+            parts = [part.strip() for part in opened[2].split(" · ")]
+            if parts[0].strip("*` ") == slug:
+                return parts
+    return None
+
+
+def item_flags(parts: list[str]) -> dict[str, str]:
+    """Return each `key: value` part of an item, from its third part on.
+
+    e.g. ["**`a`**", "`minor`", "after: none", "debt: [x]"] → {"after": "none", ...}
+    """
+    flags = (part.partition(":") for part in parts[2:])
+    return {key.strip(): value.strip() for key, _, value in flags}
+
+
+def id_list(value: str) -> list[str]:
+    """Return the ids of a `[a, b]` list, a bare one or `none`.
+
+    e.g. "[0113·S4, 0114·S1]" → ["0113·S4", "0114·S1"]
+    """
+    return [one for entry in value.split(",") if (one := entry.strip("[]` "))]
+
+
+def cells(line: str) -> list[str]:
+    """Return a table row's cells, split on `|` outside code spans and escapes.
+
+    e.g. "| a | `b | c` |" → ["a", "`b | c`"]
+    """
+    found: list[str] = []
+    current, code, previous = "", False, ""
+    for char in line.strip():
+        code ^= char == "`"
+        if char == "|" and not code and previous != "\\":
+            found.append(current.strip())
+            current = ""
+        else:
+            current += char
+        previous = char
+    return found[1:]
+
+
+def line_rows(lines: list[str]) -> list[list[str]]:
+    """Return the cells of each table row among `lines`."""
+    return [cells(line) for line in lines if line.lstrip().startswith("|")]
+
+
+def phases(lines: list[str]) -> list[tuple[str, str, str | None]]:
+    """Return `(number, title, rating)` of each phase of the brief's `## Phases`.
+
+    A phase starts at `<n>  <text>` and runs over the lines indented below it; one
+    with no ` · hard` or ` · moderate` has the rating None.
+    """
+    body = [
+        line
+        for line in lines
+        if line.strip() and not line.lstrip().startswith(FENCE_OPENERS)
+    ]
+    margin = min((len(line) - len(line.lstrip()) for line in body), default=0)
+    found: list[list[str]] = []
+    for line in body:
+        indent = len(line) - len(line.lstrip())
+        opened = PHASE_HEAD.fullmatch(line.strip()) if indent == margin else None
+        if opened:
+            found.append([opened[1], opened[2]])
+        elif found and indent > margin:
+            found[-1].append(line.strip())
+    done: list[tuple[str, str, str | None]] = []
+    for number, *rest in found:
+        text = " ".join(" ".join(rest).split())
+        rated = RATED.match(text)
+        done.append((number, rated[1], rated[2]) if rated else (number, text, None))
+    return done
+
+
+def plain_row(package: str, constraint: str) -> bool:
+    """Return whether a `## Dependencies` row is plain, as its ecosystem reads it.
+
+    e.g. `("npm:vue", "3.5.43")` is plain, `("npm:vue", "^3.5.43")` is not.
+    Why: 0121-ui-prepare design D1.
+    """
+    if package.startswith(NPM_PREFIX):
+        return bool(
+            NPM_NAME.fullmatch(package.removeprefix(NPM_PREFIX))
+            and NPM_VERSION.fullmatch(constraint)
+        )
+    return bool(PACKAGE.fullmatch(package) and SPECIFIER.fullmatch(constraint))
+
+
+def cell_count(line: str) -> int:
+    r"""Return how many cells a table row's source line holds, GFM's way.
+
+    Why: 0103-fewer-rounds design D6.
+    """
+    parts = re.split(r"(?<!\\)\|", line.strip())
+    return len(parts) - (parts[0] == "") - (len(parts) > 1 and parts[-1] == "")
+
+
+def boundary(token: Any) -> bool:  # noqa: ANN401
+    """Return whether a token ends a section: an `h1` or `h2`, or HTML opening one."""
+    if token.type == "heading_open":
+        return token.tag in ("h1", "h2")
+    return token.type == "html_block" and bool(
+        BLOCK_HEADING.match(token.content.lstrip())
+    )
+
+
+def span(token: Any) -> range:  # noqa: ANN401
+    """Return the source lines a block token spans, none for a token with no map."""
+    start, end = token.map or (0, 0)
+    return range(start, end)
+
+
+def table(lines: list[str], tokens: list[Any], heading: str) -> list[list[str]] | None:
+    """Return `heading`'s table, header first; [] for no section or one `None.`.
+
+    Anything else, an empty section too, is None. Why: 0103-fewer-rounds design D6.
+    """
+    start = next(
+        (
+            i
+            for i, token in enumerate(tokens)
+            if token.type == "heading_open"
+            and token.level == 0
+            and token.tag == "h2"
+            and token.markup == "##"
+            and lines[span(token).start] == heading
+        ),
+        None,
+    )
+    if start is None:
+        return []
+    blocks: list[int] = []
+    for i, token in enumerate(tokens[start + 3 :], start + 3):
+        if token.level or token.nesting < 0:
+            continue
+        if boundary(token):
+            break
+        blocks.append(i)
+    if len(blocks) != 1:
+        return None
+    first = tokens[blocks[0]]
+    if first.type == "paragraph_open":
+        return [] if tokens[blocks[0] + 1].content == "None." else None
+    if first.type != "table_open":
+        return None
+    rows: list[list[str]] = []
+    starts: list[int] = []
+    for token in tokens[blocks[0] :]:
+        if token.type == "table_close":
+            break
+        if token.type == "tr_open":
+            rows.append([])
+            starts.append(span(token).start)
+        elif token.type == "inline":
+            rows[-1].append(token.content.strip(" `"))
+    wide = any(
+        len(row) != len(rows[0]) or cell_count(lines[at]) > len(rows[0])
+        for row, at in zip(rows, starts, strict=True)
+    )
+    return None if wide else rows
+
+
+def shaped(rows: list[list[str]] | None) -> TypeGuard[list[list[str]]]:
+    """Return whether a `## Dependencies` table is `None.` or headed `APPROVED`."""
+    return rows is not None and rows[:1] in ([], [APPROVED])

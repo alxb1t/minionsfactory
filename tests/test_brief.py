@@ -250,7 +250,7 @@ def test_each_dependencies_halt_holds_its_text() -> None:
     )
 
     def packages(text: str) -> list[str]:
-        return brief_check.packages(text, cut, conduct)
+        return brief_check.packages(text, cut)
 
     assert packages("## Dependencies\n\nNone.\n") == []
     assert packages("# T\n") == []
@@ -272,12 +272,11 @@ def test_each_dependencies_halt_holds_its_text() -> None:
         "## Dependencies row 1 — not an npm package at an exact version:"
         " npm:vue ^3.5.43"
     ]
-    assert brief_check.unapproved("# T\n", conduct) == []
-    assert brief_check.unapproved("## Dependencies\n\nNone.\n", conduct) == []
-    assert brief_check.unapproved("## Dependencies\n\nsome words\n", conduct) == []
+    assert brief_check.unapproved("# T\n") == []
+    assert brief_check.unapproved("## Dependencies\n\nNone.\n") == []
+    assert brief_check.unapproved("## Dependencies\n\nsome words\n") == []
     assert brief_check.unapproved(
-        f"{_TABLE}| a-b | left-pad | >=1.3 | a pad |\n| c-d | npm:vue | 3.5.43 | v |\n",
-        conduct,
+        f"{_TABLE}| a-b | left-pad | >=1.3 | a pad |\n| c-d | npm:vue | 3.5.43 | v |\n"
     ) == [
         "a package needs the person: a-b left-pad",
         "a package needs the person: c-d npm:vue",
@@ -344,27 +343,27 @@ def test_the_scaffold_reads_hold() -> None:
         ],
     }
 
-    assert cut_context.item_parts(sections, "a-b") == [
+    assert schema.item_parts(sections, "a-b") == [
         "**`a-b`**",
         "`minor`",
         "after: none",
         "debt: [0113·S4, 0114·S1]",
     ]
-    assert cut_context.item_parts(sections, "c-d") == ["**`c-d`**", "`patch`"]
-    assert cut_context.item_parts(sections, "e-f") is None
-    assert cut_context.item_parts({}, "a-b") is None
-    assert cut_context.item_flags(["**`a-b`**", "`minor`"]) == {}
-    assert cut_context.item_flags(
+    assert schema.item_parts(sections, "c-d") == ["**`c-d`**", "`patch`"]
+    assert schema.item_parts(sections, "e-f") is None
+    assert schema.item_parts({}, "a-b") is None
+    assert schema.item_flags(["**`a-b`**", "`minor`"]) == {}
+    assert schema.item_flags(
         ["**`a-b`**", "`minor`", "after: none", "debt: [0113·S4, 0114·S1]"]
     ) == {"after": "none", "debt": "[0113·S4, 0114·S1]"}
-    assert cut_context._ids("[0113·S4, 0114·S1]") == ["0113·S4", "0114·S1"]
-    assert cut_context._ids("`a`") == ["a"]
-    assert cut_context._ids("none") == ["none"]
-    assert cut_context._ids("") == []
-    assert cut_context._cells("| a | `b | c` |") == ["a", "`b | c`"]
-    assert cut_context._cells("| a \\| b | c |") == ["a \\| b", "c"]
-    assert cut_context._cells("  | x |  ") == ["x"]
-    assert cut_context._rows(["| a | b |", "text", "  | c | d |", "|---|---|"]) == [
+    assert schema.id_list("[0113·S4, 0114·S1]") == ["0113·S4", "0114·S1"]
+    assert schema.id_list("`a`") == ["a"]
+    assert schema.id_list("none") == ["none"]
+    assert schema.id_list("") == []
+    assert schema.cells("| a | `b | c` |") == ["a", "`b | c`"]
+    assert schema.cells("| a \\| b | c |") == ["a \\| b", "c"]
+    assert schema.cells("  | x |  ") == ["x"]
+    assert schema.line_rows(["| a | b |", "text", "  | c | d |", "|---|---|"]) == [
         ["a", "b"],
         ["c", "d"],
         ["---", "---"],
@@ -424,7 +423,7 @@ def test_the_table_reader_holds_its_cases() -> None:
 
 def test_an_approved_row_and_a_plain_row_hold() -> None:
     approved = conduct["_approved"]
-    plain = conduct["_plain_row"]
+    plain = schema.plain_row
     table = (
         f"{_TABLE}| a-b | left-pad | >=1.3 | a pad |\n| c-d | npm:vue | 3.5.43 | v |\n"
     )

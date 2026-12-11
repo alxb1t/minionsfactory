@@ -6,7 +6,7 @@ The phases pin each reader's output, move the schema into `skills/mflib/brief.py
 
 - [x] 1 — pins · moderate
 - [x] 2 — the module · hard
-- [ ] 3 — the readers bound · moderate
+- [x] 3 — the readers bound · moderate
 - [ ] 4 — the gap and card · moderate
 - [ ] 5 — the record · moderate
 
@@ -56,29 +56,29 @@ The phases pin each reader's output, move the schema into `skills/mflib/brief.py
 
 ## 3 — the readers bound
 
-- [ ] 3.1 Add to `skills/mflib/brief.py` the readers of `cut_context.py`: `PHASE_HEAD`, `RATED`, `FENCE_OPENERS`, `item_parts` (matching `HEAD`, reading `head[2]`), `item_flags`, `id_list`, `cells`, `line_rows` and `phases`, which returns `None` for a phase with no rating ([D17](design.md#d17)).
+- [x] 3.1 Add to `skills/mflib/brief.py` the readers of `cut_context.py`: `PHASE_HEAD`, `RATED`, `FENCE_OPENERS`, `item_parts` (matching `HEAD`, reading `head[2]`), `item_flags`, `id_list`, `cells`, `line_rows` and `phases`, which returns `None` for a phase with no rating ([D17](design.md#d17)).
   Verify: `grep -c -E '^def [a-z]' skills/mflib/brief.py` prints `18`.
-- [ ] 3.2 Add to `skills/mflib/brief.py` the table of `conduct.py`: `APPROVED`, `NPM_PREFIX`, `PACKAGE`, `SPECIFIER`, `NPM_NAME`, `NPM_VERSION`, `plain_row`, `cell_count`, `boundary`, `span`, `table(lines, tokens, heading)` and `shaped(rows)`, bodies as the readers of `conduct.py` have them after its `_read`.
+- [x] 3.2 Add to `skills/mflib/brief.py` the table of `conduct.py`: `APPROVED`, `NPM_PREFIX`, `PACKAGE`, `SPECIFIER`, `NPM_NAME`, `NPM_VERSION`, `plain_row`, `cell_count`, `boundary`, `span`, `table(lines, tokens, heading)` and `shaped(rows)`, bodies as the readers of `conduct.py` have them after its `_read`.
   Verify: `grep -c -E '^def [a-z]' skills/mflib/brief.py` prints `24`.
-- [ ] 3.3 Bind `skills/mf-cut-change/scripts/cut_context.py`: take out of it `ITEM_HEAD`, `PHASE_HEAD`, `RATED`, `FENCE_OPENERS`, `FOR_THE_CUT`, `PHASES`, `DECISIONS`, `DEPENDENCIES`, `NOT_IN_THIS`, `item_parts`, `item_flags`, `_ids`, `_cells` and `_rows`; read each through `mflib.brief`; keep `phases(sections)` as the wrapper of [D17](design.md#d17).
+- [x] 3.3 Bind `skills/mf-cut-change/scripts/cut_context.py`: take out of it `ITEM_HEAD`, `PHASE_HEAD`, `RATED`, `FENCE_OPENERS`, `FOR_THE_CUT`, `PHASES`, `DECISIONS`, `DEPENDENCIES`, `NOT_IN_THIS`, `item_parts`, `item_flags`, `_ids`, `_cells` and `_rows`; read each through `mflib.brief`; keep `phases(sections)` as the wrapper of [D17](design.md#d17).
   Verify: `git grep -n -E '^(ITEM_HEAD|PHASE_HEAD|RATED) =' -- skills/mf-cut-change/scripts/cut_context.py` prints nothing.
-- [ ] 3.4 In `tests/test_cut_context.py` and `tests/test_brief.py`, reach `item_parts`, `item_flags`, `id_list`, `cells` and `line_rows` as `schema.item_parts` and so on, with `from mflib import brief as schema`; no assert changes.
+- [x] 3.4 In `tests/test_cut_context.py` and `tests/test_brief.py`, reach `item_parts`, `item_flags`, `id_list`, `cells` and `line_rows` as `schema.item_parts` and so on, with `from mflib import brief as schema`; no assert changes.
   Verify: `uv run pytest tests/test_cut_context.py tests/test_brief.py -q -n auto` exits `0`.
-- [ ] 3.5 Bind `skills/mf-ship/scripts/conduct.py`: import `mflib.brief`; bind `DEPENDENCIES`, `APPROVED` and `NPM_PREFIX` to the home's; take out of it `BLOCK_HEADING`, `PACKAGE`, `SPECIFIER`, `NPM_NAME`, `NPM_VERSION`, `_cells`, `_boundary` and `_plain_row`.
+- [x] 3.5 Bind `skills/mf-ship/scripts/conduct.py`: import `mflib.brief`; bind `DEPENDENCIES`, `APPROVED` and `NPM_PREFIX` to the home's; take out of it `BLOCK_HEADING`, `PACKAGE`, `SPECIFIER`, `NPM_NAME`, `NPM_VERSION`, `_cells`, `_boundary` and `_plain_row`.
   Verify: `git grep -n -E '^def (_cells|_boundary|_plain_row)' -- skills/mf-ship/scripts/conduct.py` prints nothing.
-- [ ] 3.6 In `skills/mf-ship/scripts/conduct.py`, make `_rows` and `_approved` call `mflib.brief.table` and `mflib.brief.shaped`, and `_prefetch` call `mflib.brief.plain_row`, per [D19](design.md#d19).
+- [x] 3.6 In `skills/mf-ship/scripts/conduct.py`, make `_rows` and `_approved` call `mflib.brief.table` and `mflib.brief.shaped`, and `_prefetch` call `mflib.brief.plain_row`, per [D19](design.md#d19).
   Verify: `uv run pytest tests/test_markdown_corpus.py -q -n auto` exits `0`.
-- [ ] 3.7 In `tests/test_conduct.py` and `tests/test_brief.py`, reach `_plain_row` as `schema.plain_row`, with `from mflib import brief as schema`; no assert changes.
+- [x] 3.7 In `tests/test_conduct.py` and `tests/test_brief.py`, reach `_plain_row` as `schema.plain_row`, with `from mflib import brief as schema`; no assert changes.
   Verify: `uv run pytest tests/test_conduct.py -q -k test_an_npm_row_is_plain_only_at_an_exact_version` exits `0`.
-- [ ] 3.8 In `skills/mf-plan/scripts/brief_check.py`, make `packages` and `unapproved` take no `conduct` argument and read the table through `mflib.brief.table`, `shaped`, `plain_row`, `APPROVED` and `NPM_PREFIX` from `parsed(brief)`, per [D19](design.md#d19); take each `conduct[` read and each caller's argument out of the file. In `tests/test_brief.py`, call them with no namespace.
+- [x] 3.8 In `skills/mf-plan/scripts/brief_check.py`, make `packages` and `unapproved` take no `conduct` argument and read the table through `mflib.brief.table`, `shaped`, `plain_row`, `APPROVED` and `NPM_PREFIX` from `parsed(brief)`, per [D19](design.md#d19); take each `conduct[` read and each caller's argument out of the file. In `tests/test_brief.py`, call them with no namespace.
   Verify: `git grep -n -F 'conduct[' -- skills/mf-plan/scripts/brief_check.py` prints nothing.
-- [ ] 3.9 In `skills/mf-plan/scripts/brief_check.py`, take `CONDUCT`, its entry in the loop of scripts that must exist, and the line `runpy.run_path(str(CONDUCT))` out.
+- [x] 3.9 In `skills/mf-plan/scripts/brief_check.py`, take `CONDUCT`, its entry in the loop of scripts that must exist, and the line `runpy.run_path(str(CONDUCT))` out.
   Verify: `git grep -n -F 'runpy.run_path(str(CONDUCT))' -- skills/mf-plan/scripts/brief_check.py` prints nothing.
-- [ ] 3.10 In `tests/test_brief_check.py`, take the `CONDUCT` step of `test_what_cannot_be_checked_exits_2` and its assert out, per [D22](design.md#d22).
+- [x] 3.10 In `tests/test_brief_check.py`, take the `CONDUCT` step of `test_what_cannot_be_checked_exits_2` and its assert out, per [D22](design.md#d22).
   Verify: `uv run pytest tests/test_brief_check.py tests/test_brief.py -q -n auto` exits `0`.
-- [ ] 3.11 In `tests/test_structure.py`, take `("brief_check.py", "conduct.py")` out of `LOADS_OUTSIDE`, set `CYCLE_FILES: frozenset[str] = frozenset()`, and take `("brief_check.py", "_plain_row")` and `("brief_check.py", "_rows")` out of `PRIVATE_REACH`.
+- [x] 3.11 In `tests/test_structure.py`, take `("brief_check.py", "conduct.py")` out of `LOADS_OUTSIDE`, set `CYCLE_FILES: frozenset[str] = frozenset()`, and take `("brief_check.py", "_plain_row")` and `("brief_check.py", "_rows")` out of `PRIVATE_REACH`.
   Verify: `git grep -n -F 'CYCLE_FILES: frozenset[str] = frozenset()' -- tests/test_structure.py` prints one line.
-- [ ] 3.12 In `docs/modules.md`, set the names cells: `skills/mf-plan/scripts/brief_check.py` without `conduct.py`; `skills/mf-cut-change/scripts/cut_context.py` and `skills/mf-ship/scripts/conduct.py` each with `brief.py` added, in order.
+- [x] 3.12 In `docs/modules.md`, set the names cells: `skills/mf-plan/scripts/brief_check.py` without `conduct.py`; `skills/mf-cut-change/scripts/cut_context.py` and `skills/mf-ship/scripts/conduct.py` each with `brief.py` added, in order.
   Verify: `uv run pytest tests/test_structure.py -q -n auto` exits `0`.
 
 ## 4 — the gap and card

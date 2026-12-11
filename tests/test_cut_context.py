@@ -14,6 +14,7 @@ from pathlib import Path
 from types import ModuleType
 
 import pytest
+from mflib import brief as schema
 
 _REPO = Path(__file__).resolve().parent.parent
 _SCRIPT = _REPO / "skills" / "mf-cut-change" / "scripts" / "cut_context.py"
@@ -640,14 +641,14 @@ def test_the_item_of_a_slug_gives_its_parts() -> None:
             "   - models: build opus high",
         ]
     }
-    assert cut_context.item_parts(sections, "cut-diet") == [
+    assert schema.item_parts(sections, "cut-diet") == [
         "**`cut-diet`**",
         "`minor`",
         "after: 0115-other",
         "debt: [0113·S4]",
     ]
-    assert cut_context.item_parts(sections, "0116-cut-diet") is None
-    assert cut_context.item_parts({}, "cut-diet") is None
+    assert schema.item_parts(sections, "0116-cut-diet") is None
+    assert schema.item_parts({}, "cut-diet") is None
 
 
 def test_a_cite_is_read_at_head_and_cut_at_the_cap(

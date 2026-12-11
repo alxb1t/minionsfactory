@@ -33,7 +33,6 @@ VERIFY_CHECK = (
     / "scripts"
     / "verify_check.py"
 )
-CONDUCT = Path(__file__).resolve().parents[2] / "mf-ship" / "scripts" / "conduct.py"
 TAG = re.compile(r"<[^>]*>")
 LONE = re.compile(r"\r(?!\n)")
 SLUG = mflib.line.SLUG
@@ -103,14 +102,13 @@ def halts(heading: str, lines: list[str], rules: dict[str, Any]) -> list[str]:
     return found
 
 
-def packages(brief: str, lines: list[str], conduct: dict[str, Any]) -> list[str]:
+def packages(brief: str, lines: list[str]) -> list[str]:
     """Return a halt for each way `## Dependencies` is out of shape.
 
-    `lines` are `## For the cut`'s, whose heads name the items a row may name;
-    `conduct` is `conduct.py`'s namespace, whose `_rows` reads the table.
+    `lines` are `## For the cut`'s, whose heads name the items a row may name.
     """
-    rows = conduct["_rows"](brief, conduct["DEPENDENCIES"])
-    if rows is None or rows[:1] not in ([], [conduct["APPROVED"]]):
+    rows = mflib.brief.table(*parsed(brief), mflib.brief.DEPENDENCIES)
+    if not mflib.brief.shaped(rows):
         return [NEITHER]
     slugs = {
         opened[2].split(" · ")[0].strip("*` ")
@@ -126,7 +124,7 @@ def packages(brief: str, lines: list[str], conduct: dict[str, Any]) -> list[str]
             )
         if not package or not constraint:
             found.append(f"## Dependencies row {number} — no package or constraint")
-        elif package.startswith(conduct["NPM_PREFIX"]) and not conduct["_plain_row"](
+        elif package.startswith(mflib.brief.NPM_PREFIX) and not mflib.brief.plain_row(
             package, constraint
         ):
             found.append(
@@ -136,13 +134,13 @@ def packages(brief: str, lines: list[str], conduct: dict[str, Any]) -> list[str]
     return found
 
 
-def unapproved(brief: str, conduct: dict[str, Any]) -> list[str]:
+def unapproved(brief: str) -> list[str]:
     """Return a halt for each `## Dependencies` row: a package needs the person.
 
     e.g. a row `x · left-pad` → ["a package needs the person: x left-pad"]
     Why: 0181-autonomous-plan design D6.
     """
-    rows = conduct["_rows"](brief, conduct["DEPENDENCIES"]) or []
+    rows = mflib.brief.table(*parsed(brief), mflib.brief.DEPENDENCIES) or []
     return [
         f"a package needs the person: {item} {package}"
         for item, package, *_ in rows[1:]
@@ -396,12 +394,10 @@ def main(argv: list[str] | None = None) -> int:
         for line in (named := outside(brief)):
             print(f"brief: halt — {line}")
         return 1 if named else 0
-    for script in (VERIFY_CHECK, CONDUCT):
-        if not script.is_file():
-            print(f"brief: cannot check — no {script.name} beside this skill")
-            return 2
+    if not VERIFY_CHECK.is_file():
+        print(f"brief: cannot check — no {VERIFY_CHECK.name} beside this skill")
+        return 2
     rules = runpy.run_path(str(VERIFY_CHECK))
-    conduct = runpy.run_path(str(CONDUCT))
     parts = sections(brief)
     cut = parts.get(mflib.brief.FOR_THE_CUT, [])
     if args.models:
@@ -434,9 +430,9 @@ def main(argv: list[str] | None = None) -> int:
     if mflib.brief.DEPENDENCIES not in parts:
         found.append("no ## Dependencies section")
     else:
-        found += packages(brief, cut, conduct)
+        found += packages(brief, cut)
         if args.decided:
-            found += unapproved(brief, conduct)
+            found += unapproved(brief)
     for heading in mflib.brief.HEADINGS:
         found += printable(heading, parts.get(heading, []))
     found += mflib.brief.grammar(cut)
