@@ -7,7 +7,7 @@ The phases pin each reader's output, move the schema into `skills/mflib/brief.py
 - [x] 1 — pins · moderate
 - [x] 2 — the module · hard
 - [x] 3 — the readers bound · moderate
-- [ ] 4 — the gap and card · moderate
+- [x] 4 — the gap and card · moderate
 - [ ] 5 — the record · moderate
 
 ## 1 — pins
@@ -83,15 +83,15 @@ The phases pin each reader's output, move the schema into `skills/mflib/brief.py
 
 ## 4 — the gap and card
 
-- [ ] 4.1 In `skills/mf-plan/scripts/brief_check.py`, add `def unrated(brief)` per [D6](design.md#d6), with a docstring example, and call it in `main` after `person_steps`.
+- [x] 4.1 In `skills/mf-plan/scripts/brief_check.py`, add `def unrated(brief)` per [D6](design.md#d6), with a docstring example, and call it in `main` after `person_steps`.
   Verify: `grep -c -F 'def unrated' skills/mf-plan/scripts/brief_check.py` prints `1`.
-- [ ] 4.2 Add `test_a_phase_with_no_rating_halts` to `tests/test_brief_check.py`: a `## Phases` fence holding `1  a · hard` and `2  b` makes `brief_check.main` exit 1 printing `brief: halt — ## Phases: phase 2 has no rating`.
+- [x] 4.2 Add `test_a_phase_with_no_rating_halts` to `tests/test_brief_check.py`: a `## Phases` fence holding `1  a · hard` and `2  b` makes `brief_check.main` exit 1 printing `brief: halt — ## Phases: phase 2 has no rating`.
   Verify: `uv run pytest tests/test_brief_check.py -q -k test_a_phase_with_no_rating_halts` exits `0`.
-- [ ] 4.3 Add `test_a_rated_phase_is_ready` to `tests/test_brief_check.py`: phases that each carry a rating, and a brief with no phase line, exit 0 printing `brief: ready for the cut`.
+- [x] 4.3 Add `test_a_rated_phase_is_ready` to `tests/test_brief_check.py`: phases that each carry a rating, and a brief with no phase line, exit 0 printing `brief: ready for the cut`.
   Verify: `uv run pytest tests/test_brief_check.py -q -k test_a_rated_phase_is_ready` exits `0`.
-- [ ] 4.4 In `tests/test_brief_check.py`, take `@pytest.mark.slow` off `test_decided_halts_on_a_dependencies_row`, which pays the card `0181·S7`.
+- [x] 4.4 In `tests/test_brief_check.py`, take `@pytest.mark.slow` off `test_decided_halts_on_a_dependencies_row`, which pays the card `0181·S7`.
   Verify: `uv run pytest tests/test_brief_check.py -q -m "not slow" -k test_decided_halts_on_a_dependencies_row` exits `0`.
-- [ ] 4.5 In `tests/test_brief_check.py`, take `@pytest.mark.slow` off `test_a_brief_naming_a_place_outside_halts`, which pays the card `0181·S7`.
+- [x] 4.5 In `tests/test_brief_check.py`, take `@pytest.mark.slow` off `test_a_brief_naming_a_place_outside_halts`, which pays the card `0181·S7`.
   Verify: `uv run pytest tests/test_brief_check.py -q -m "not slow" -k test_a_brief_naming_a_place_outside_halts` exits `0`.
 
 ## 5 — the record

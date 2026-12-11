@@ -210,7 +210,6 @@ def test_a_slash_command_and_a_gitignore_line_are_no_path(
     assert capsys.readouterr().out == "brief: ready for the cut\n"
 
 
-@pytest.mark.slow
 def test_a_brief_naming_a_place_outside_halts(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -267,7 +266,6 @@ def test_the_outside_flag_prints_those_lines_alone(
     assert "brief: cannot check" in capsys.readouterr().out
 
 
-@pytest.mark.slow
 def test_decided_halts_on_a_dependencies_row(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -613,6 +611,34 @@ def test_brief_phases_without_one_are_ready(
     marked = _READY.replace("| 1 | a check", "| 1 | a **HUMAN** check", 1)
     assert marked != _READY
     assert brief_check.main([str(_write(tmp_path, marked))]) == 0
+    assert capsys.readouterr().out == "brief: ready for the cut\n"
+
+
+def _with_fenced_phases(*phases: str) -> str:
+    listed = "".join(f"{phase}\n" for phase in phases)
+    return _READY.replace(
+        "## For the cut\n", f"## Phases\n\n```\n{listed}```\n\n## For the cut\n", 1
+    )
+
+
+def test_a_phase_with_no_rating_halts(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    brief = _write(tmp_path, _with_fenced_phases("1  a · hard", "2  b"))
+    assert brief_check.main([str(brief)]) == 1
+    assert capsys.readouterr().out == (
+        "brief: halt — ## Phases: phase 2 has no rating\n"
+    )
+
+
+def test_a_rated_phase_is_ready(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    rated = _with_fenced_phases("1  a · hard", "2  b · moderate")
+    assert brief_check.main([str(_write(tmp_path, rated))]) == 0
+    assert capsys.readouterr().out == "brief: ready for the cut\n"
+    assert "## Phases" not in _READY
+    assert brief_check.main([str(_write(tmp_path, _READY))]) == 0
     assert capsys.readouterr().out == "brief: ready for the cut\n"
 
 

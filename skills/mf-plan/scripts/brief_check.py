@@ -291,6 +291,20 @@ def person_steps(brief: str) -> list[str]:
     ]
 
 
+def unrated(brief: str) -> list[str]:
+    """Return a halt per `## Phases` phase with no rating.
+
+    e.g. a phase `2  b` → ["## Phases: phase 2 has no rating"]
+    """
+    return [
+        f"{mflib.brief.PHASES}: phase {number} has no rating"
+        for number, _, rating in mflib.brief.phases(
+            sections(brief).get(mflib.brief.PHASES, [])
+        )
+        if rating is None
+    ]
+
+
 def carriage(brief: str) -> list[str]:
     r"""Return a halt per line holding a carriage return not before a newline.
 
@@ -425,6 +439,7 @@ def main(argv: list[str] | None = None) -> int:
     found += carriage(raw)
     found += headings(brief)
     found += person_steps(brief)
+    found += unrated(brief)
     found += mflib.brief.facts(parts.get(mflib.brief.FACTS, []))[1]
     found += outside(brief)
     if mflib.brief.DEPENDENCIES not in parts:
