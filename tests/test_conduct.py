@@ -2919,6 +2919,9 @@ def test_a_build_spawn_line_names_its_phase(
         claim=None,
         limited={},
         halts=[],
+        budget=None,
+        spent=0.0,
+        tripped=False,
     )
     host.worker = lambda *given, **named: conduct["Run"].worker(host, *given, **named)
     models = ("claude", "opus", None)
@@ -2977,6 +2980,9 @@ def _worker_lines(
         claim=None,
         limited={},
         converge=lambda *given, **named: 0,
+        budget=None,
+        spent=0.0,
+        tripped=False,
     )
     conduct["Run"].worker(
         host, "0001-a", "build", root, "prompt", ("claude", "m", None)

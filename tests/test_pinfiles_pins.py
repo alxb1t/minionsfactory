@@ -1515,6 +1515,14 @@ def test_s_a_tags_that_is_no_bool_stops(value: str) -> None:
     _stopped(conduct, "_pushes_tags", f"{path}: `tags` is not true or false")
 
 
+@pytest.mark.parametrize("value", ["0", "-1", '"2"', "true"])
+def test_s_a_run_usd_that_is_no_positive_number_stops(value: str) -> None:
+    conduct = _conduct()
+    path = _toml(f"[budget]\nrun_usd = {value}\n")
+
+    _stopped(conduct, "_budget", f"{path}: `run_usd` is not a number above 0")
+
+
 @pytest.mark.parametrize(
     "text",
     [
@@ -1622,7 +1630,7 @@ def test_sc_report_reads_the_file_once_and_stops_as_status_does(
 
 
 @pytest.mark.slow
-def test_sc_run_reads_the_file_twice_and_a_deep_file_starts_nothing(
+def test_sc_run_reads_the_file_for_each_key_and_a_deep_file_starts_nothing(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
@@ -1635,7 +1643,8 @@ def test_sc_run_reads_the_file_twice_and_a_deep_file_starts_nothing(
     reads = _counted(conduct)
 
     assert test_conduct._run_claude(conduct, root, monkeypatch) == 0
-    assert len(reads) == 2
+    # The cap, the budget, the tags and the log push each read it.
+    assert len(reads) == 4
     path = _toml(_NESTED["arrays"])
     capsys.readouterr()
     assert test_conduct._run_claude(conduct, root, monkeypatch) == 2

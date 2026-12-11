@@ -73,6 +73,10 @@ PUSH_RETRIES = (0, 10)
 # number. Why: 0179-shared-main design D2.
 RESERVE = "refs/heads/mf/changes/"
 RESERVE_TRIES = 8
+# The run log's branch on origin, and the tries at a push it refuses.
+# Why: 0182-cloud-line design D26.
+LOG_REF = "refs/heads/mf/log"
+LOG_TRIES = 3
 # The lost races in a row that halt a version. Why: 0179-shared-main design D5.
 RACES = 3
 REJOIN_POLL = 10
@@ -113,6 +117,13 @@ CATALOGUE = "metrics/catalogue.toml"
 # The brief's checker, and the runner of its `--models`.
 # Why: 0106-cut-scripts design D7.
 BRIEF_CHECK = Path(__file__).resolve().parents[2] / "mf-plan/scripts/brief_check.py"
+# The line's roadmap reader, and the lines of a run `line` prints.
+# Why: 0182-cloud-line design D31.
+ROADMAP = Path(__file__).resolve().parents[2] / "mf-plan/scripts/roadmap.py"
+LINE_TAIL = 20
+# Seconds a reservation may go with no run line on `mf/log`, 6 h, before it is stalled.
+# Why: 0182-cloud-line design D34.
+STALL = 21600
 UV_RUN = ("uv", "run", "--script")
 PIN = Path(__file__).resolve().with_name("pin.py")
 MOVED = "delta: changed on the default branch: "
@@ -415,6 +426,13 @@ class Raced(Exception):
 
 class Marked(Stop):
     """A mark that cannot be read or written: its version halts, naming it."""
+
+
+class Over(Stop):
+    """The run's spend reached `run_usd`: no worker starts, and its version halts.
+
+    Why: 0182-cloud-line design D30.
+    """
 
 
 def _marked(change: str, error: Exception) -> Stop:
@@ -2531,6 +2549,108 @@ def _fetch_default(
         notes.append(f"fast-forwarded {default} to {base[:7]}")
 
 
+def _fetch_log(primary: Path, url: str) -> str | None:
+    """Return the tip of origin's `mf/log`, its objects in the primary; None for none.
+
+    The fetch writes no ref and no `FETCH_HEAD`; a listing or fetch that fails is
+    `Unreachable`. Why: 0182-cloud-line design D26, D38.
+    """
+    done = _remote(primary, "ls-remote", "--", url, LOG_REF)
+    if done.returncode != 0:
+        raise Unreachable(1, _why(done))
+    listed = (line.partition("\t") for line in done.stdout.splitlines())
+    tip = next((sha for sha, _, ref in listed if ref == LOG_REF), None)
+    if tip is None:
+        return None
+    if _outside(primary, "cat-file", "-e", f"{tip}^{{commit}}").returncode == 0:
+        return tip
+    done = _remote(
+        primary,
+        *("fetch", "--no-tags", "--no-write-fetch-head", "--", url, LOG_REF),
+        timeout=PUSH_TIMEOUT,
+        keep=True,
+    )
+    if done.returncode != 0:
+        raise Unreachable(1, _why(done))
+    return tip
+
+
+def _log_commit(
+    primary: Path, tip: str | None, files: dict[str, str], message: str
+) -> str:
+    """Return a commit of `files` over `tip`, its parent; built in a scratch index.
+
+    No `tip` starts from an empty index, with no parent. Nothing is pushed.
+    Why: 0182-cloud-line design D26.
+    """
+    with mflib.layout.scratch() as scratch:
+        env = {**os.environ, "GIT_INDEX_FILE": str(Path(scratch) / "index")}
+        index = functools.partial(_run, primary, env=env)
+        steps = [index("read-tree", tip)] if tip else []
+        for path, text in files.items():
+            blob = _git_input(
+                primary, text, "hash-object", "-w", "--no-filters", "--stdin"
+            )
+            info = f"100644,{blob.strip()},{path}"
+            steps.append(index("update-index", "--add", "--cacheinfo", info))
+        steps.append(tree := index("write-tree"))
+        if failed := next((done for done in steps if done.returncode != 0), None):
+            raise Stop(2, f"conduct: cannot run — the log's index: {_why(failed)}")
+    parent = ("-p", tip) if tip else ()
+    return _git(
+        primary,
+        *STEP_OPTIONS,
+        *("commit-tree", tree.stdout.strip(), *parent, "-m", message),
+    ).strip()
+
+
+def _push_branch(
+    primary: Path,
+    url: str,
+    files: dict[str, str],
+    appends: dict[str, str],
+    message: str,
+) -> str | None:
+    """Commit onto origin's `mf/log` tip and push it; None once pushed, else why not.
+
+    `files` maps a path to its text, `appends` a path to a line added to the tip's
+    text; a tip that holds the line already is no change. Why: 0182-cloud-line D26.
+    """
+    push = (_kept_origin(primary) or _urls(primary))[1][0]
+    why = ""
+    for _ in range(LOG_TRIES):
+        try:
+            tip = _fetch_log(primary, url)
+        except Unreachable as down:
+            why = str(down)
+            continue
+        written = dict(files)
+        for path, line in appends.items():
+            held = (_show(primary, tip, path) if tip else None) or ""
+            if line not in held.splitlines():
+                ended = held if not held or held.endswith("\n") else f"{held}\n"
+                written[path] = f"{ended}{line}\n"
+        if not written:
+            return None
+        commit = _log_commit(primary, tip, written, message)
+        try:
+            _scan(primary, tip, commit)
+        except Stop as stop:
+            secret = "holds a secret" in str(stop)
+            return "held · cause secret" if secret else "held · cause scan"
+        done = _remote(
+            primary,
+            *("push", "--no-verify", "--porcelain"),
+            *(f"--force-with-lease={LOG_REF}:{tip or ''}", "--", push),
+            f"{commit}:{LOG_REF}",
+            timeout=PUSH_TIMEOUT,
+        )
+        if done.returncode == 0:
+            return None
+        why = _why(done)
+    return f"failed · {why}"
+
+
 def _unpushed(
     primary: Path,
     first_read: bool = False,
@@ -4295,6 +4415,34 @@ def tokens_of(log: Path) -> int | None:
     return codex if codex is not None else claude
 
 
+def cost_of(log: Path) -> float:
+    """Return the last `total_cost_usd` of a `result` event in a worker's log, else 0.
+
+    A Codex log holds none. Why: 0182-cloud-line design D29.
+    """
+    cost = 0.0
+    with log.open(errors="replace") as lines:
+        for line in lines:
+            if '"total_cost_usd"' not in line:
+                continue
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(event, dict) or event.get("type") != "result":
+                continue
+            value = event.get("total_cost_usd")
+            # By comparison, as `math.isfinite` raises on an integer past a float.
+            if (
+                isinstance(value, int | float)
+                and not isinstance(value, bool)
+                and 0 <= value < math.inf
+            ):
+                with contextlib.suppress(OverflowError):
+                    cost = float(value)
+    return cost
+
+
 def _stamp(folder: Path, name: str, model: str | None, tokens: int | None) -> None:
     """Set a findings file's `model:` and `tokens:`, following no link; else leave it.
 
@@ -4615,6 +4763,15 @@ class Run:
         self.cap: int | None = None
         # Whether this machine pushes tags. Why: 0132-cloud-run design D1.
         self.tags: bool = True
+        # Whether this machine pushes its run log, and the lock its pushes take.
+        # Why: 0182-cloud-line design D24, D28.
+        self.log_push: bool = False
+        self.log_lock = threading.Lock()
+        # The run's cap in dollars, None for none; what its workers spent; whether the
+        # cap has halted the run. Why: 0182-cloud-line design D29, D30.
+        self.budget: float | None = None
+        self.spent = 0.0
+        self.tripped = False
         # Whether `push_left` reads at the run's start. Why: 0132-cloud-run design D3.
         self.fresh: bool = False
         # Whether the log said a checker on a missing Codex runs on Claude.
@@ -4699,6 +4856,29 @@ class Run:
                 self.seen_halts[who] = seen
         cause = mflib.runlog.cause_suffix(cause_of(who, reason))
         self.log.event(who, "halt", f"{reason}{cause}")
+
+    def push_log(self, who: str, event: str) -> None:
+        """Push the run log to origin's `mf/log` after a `PUSHED` event; halt nothing.
+
+        A push held or failed writes the event `log` of `run`; `who` is the hook's.
+        Why: 0182-cloud-line design D25, D27, D28.
+        """
+        if event not in mflib.runlog.PUSHED or self.offline:
+            return
+        try:
+            if (url := _read_url(self.primary, first_read=False)) is None:
+                return
+            with self.log_lock:
+                files = {
+                    f"runs/{self.log.path.name}": mflib.statefile.read(self.log.path)
+                }
+                message = f"log: {self.log.stamp} · {event}"
+                detail = _push_branch(self.primary, url, files, {}, message)
+        except (Stop, OSError) as error:
+            detail = f"failed · {error}"
+        if detail is not None:
+            with contextlib.suppress(OSError):
+                self.log.event("run", "log", detail)
 
     def logged(self, change: str, event: str, detail: str) -> None:
         """Write one run-log line for `change`.
@@ -5118,12 +5298,20 @@ class Run:
         timeout: float | None = None,
         phase: str | None = None,
     ) -> tuple[int, bool, Path, list[str]]:
-        """Run one worker and log it and its denials; halt nothing.
+        """Run one worker and log it and its denials; past the budget, raise `Over`.
 
         A `timeout` replaces `TIMEOUT`; a `phase` is the spawn line's second field.
-
         Return its exit, whether `TIMEOUT` killed it, its log and its denials.
         """
+        with self.guard:
+            cap, spent, first = self.budget, self.spent, not self.tripped
+            over = cap is not None and spent >= cap
+            self.tripped = self.tripped or over
+        if cap is not None and over:
+            text = f"budget — spent ${spent:.2f} of run_usd ${cap:.2f}"
+            if first:
+                self.halt("run", text)
+            raise Over(1, text)
         executor, model, effort = models
         held = (repo or self.repo, self.lines)
         given = (executor, prompt, cwd, model, effort, *held)
@@ -5166,6 +5354,9 @@ class Run:
         finally:
             _temp_gone(command)
         seconds = round(time.monotonic() - started)
+        cost = cost_of(out)
+        with self.guard:
+            self.spent += cost
         self.log.event(
             who, "finish", f"{station} · exit {code} · {seconds}s{_load_tail()}"
         )
@@ -7434,6 +7625,8 @@ class Run:
         worker = " · worker MF_SHIP_AGENT" if os.environ.get("MF_SHIP_AGENT") else ""
         names = " ".join(version.change for version in versions) or "none"
         names += f" · cuts {' '.join(cuts)}" if cuts else ""
+        if self.log_push:
+            self.log.after = self.push_log
         self.log.held = []
         self.fresh = True
         self.push_left(RETRIES)
@@ -8222,7 +8415,9 @@ def run(cwd: Path, executor: str, detach: bool) -> int:
     try:
         primary = preconditions(cwd, executor)
         cap = _cap()
+        budget = _budget()
         tags = _pushes_tags()
+        log_push = _pushes_log()
         if not (started := mflib.platform.process(os.getpid(), "lstart")):
             raise Stop(2, "run: cannot run — ps cannot read this run's start time")
         moving = _is_folder(primary / mflib.layout.MINIONS)
@@ -8265,7 +8460,9 @@ def run(cwd: Path, executor: str, detach: bool) -> int:
         conductor.upgrade = part
         conductor.upgrade_notes = notes
         conductor.cap = cap
+        conductor.budget = budget
         conductor.tags = tags
+        conductor.log_push = log_push
         try:
             code = conductor.ship()
         # why: a conductor failure is logged as the run's halt, never a traceback.
@@ -8444,6 +8641,18 @@ def _cap() -> int | None:
         raise Stop(2, f"{path}: {error.phrase}") from None
 
 
+def _budget() -> float | None:
+    """Return `run_usd` of `[budget]` in the operator's `ship.toml`, None for no cap.
+
+    Why: 0182-cloud-line design D24.
+    """
+    path, data = _ship_file()
+    try:
+        return mflib.kept.ship_budget(data)
+    except mflib.kept.Broken as error:
+        raise Stop(2, f"{path}: {error.phrase}") from None
+
+
 def _pushes_tags() -> bool:
     """Return whether this machine pushes tags: `tags` under `[push]` in `ship.toml`.
 
@@ -8452,6 +8661,18 @@ def _pushes_tags() -> bool:
     path, data = _ship_file()
     try:
         return mflib.kept.ship_tags(data)
+    except mflib.kept.Broken as error:
+        raise Stop(2, f"{path}: {error.phrase}") from None
+
+
+def _pushes_log() -> bool:
+    """Return whether this machine pushes its run log: `log` under `[push]`.
+
+    No table and no key give False. Why: 0182-cloud-line design D24.
+    """
+    path, data = _ship_file()
+    try:
+        return mflib.kept.ship_log(data)
     except mflib.kept.Broken as error:
         raise Stop(2, f"{path}: {error.phrase}") from None
 
@@ -8990,12 +9211,24 @@ def _origin_numbers(primary: Path) -> list[int]:
     url = _read_url(primary, first_read=False)
     if url is None:
         return []
+    try:
+        return [int(name) for name in _reserved(primary, url)]
+    except Unreachable as down:
+        raise Stop(2, f"conduct: cannot run — origin cannot be read: {down}") from None
+
+
+def _reserved(primary: Path, url: str) -> list[str]:
+    """Return the numbers origin reserves, as it names them, in order.
+
+    A read that fails is `Unreachable`.
+    e.g. `refs/heads/mf/changes/0176` → ["0176"]. Why: 0182-cloud-line design D31.
+    """
     done = _remote(primary, "ls-remote", "--heads", "--", url, f"{RESERVE}*")
     if done.returncode != 0:
-        raise Stop(2, f"conduct: cannot run — origin cannot be read: {_why(done)}")
+        raise Unreachable(1, _why(done))
     refs = (line.partition("\t")[2] for line in done.stdout.splitlines())
-    names = [ref.removeprefix(RESERVE) for ref in refs]
-    return [int(name) for name in names if re.fullmatch(r"[0-9]+", name)]
+    names = (ref.removeprefix(RESERVE) for ref in refs)
+    return sorted((name for name in names if re.fullmatch(r"[0-9]+", name)), key=int)
 
 
 def _listed_tip(primary: Path, url: str, default: str) -> str | None:
@@ -9598,10 +9831,12 @@ def _first(output: str) -> str:
 
 
 _STATUS_HALTS = "converge check fail — the status log halts:"
-# The rows of design D3 that anchor on a reason's start, in its order.
+# The rows of design D3 that anchor on a reason's start, in its order, after the
+# budget's: a probe's halt can name it. Why: 0182-cloud-line design D30.
 _ANCHORED = tuple(
     (cause, re.compile(pattern))
     for cause, pattern in (
+        ("budget", r"(?:\w+ — )?budget — "),
         ("cut", r"cut-halted"),
         (
             "gate-red",
@@ -10173,7 +10408,12 @@ def report(cwd: Path) -> str:
     push_tags = _pushes_tags()
     if (log := last_log(mflib.layout.runs_dir(primary))) is None:
         return "report: none — no run yet"
-    events = mflib.runlog.events(log)
+    # A `run · log` line is a push held or failed after the close, never the close.
+    events = [
+        event
+        for event in mflib.runlog.events(log)
+        if (event.who, event.name) != ("run", "log")
+    ]
     closing = events[-1].line if events else f"{log.name}: no event"
     blocked = {event.who: event.detail for event in events if event.name == "blocked"}
     touched = dict.fromkeys(event.who for event in events if event.who != "run")
@@ -10253,6 +10493,148 @@ def report(cwd: Path) -> str:
     return "\n".join(lines)
 
 
+def _newest_stamp(primary: Path, tip: str) -> str | None:
+    """Return the greatest run stamp of `runs/` at `tip`, or None with no run.
+
+    e.g. `runs/20261210-101500.md` → "20261210-101500". Why: 0182-cloud-line D32.
+    """
+    listing = _git(primary, "ls-tree", "--full-tree", "--name-only", tip, "runs/")
+    logs = [Path(name) for name in listing.splitlines() if name.endswith(".md")]
+    return max(logs, key=mflib.runlog.order).stem if logs else None
+
+
+def _next_row(primary: Path, default: str) -> str:
+    """Return the line `roadmap.py next` prints for origin's `default`.
+
+    A roadmap it cannot read stops with 2. Why: 0182-cloud-line design D32.
+    """
+    ref = f"refs/remotes/origin/{default}"
+    command = [*UV_RUN, str(ROADMAP), "next", "--ref", ref]
+    try:
+        done = subprocess.run(
+            command,
+            cwd=primary,
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=GIT_TIMEOUT,
+        )
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise Stop(2, f"line: cannot run — roadmap.py: {error}") from None
+    if done.returncode != 0:
+        why = (done.stderr.strip().splitlines() or [f"exit {done.returncode}"])[-1]
+        raise Stop(2, f"line: cannot run — {why}")
+    return done.stdout.strip()
+
+
+def _read_origin(cwd: Path) -> tuple[Path, str, str, list[str], str | None]:
+    """Return primary, read URL, default branch, reservations and the `mf/log` tip.
+
+    A first read keeps origin by `_keep_origin(primary)`; it writes nothing to origin.
+    Why: 0182-cloud-line design D31, D38.
+    """
+    primary = primary_of(cwd, kept=False)
+    kept = not _has_origin(primary) or mflib.kept.origin_stands(primary)
+    if not kept and (unkept := _keep_origin(primary)):
+        raise Stop(2, f"line: cannot run — {unkept}")
+    try:
+        url = _read_url(primary, first_read=False)
+    except Stop as refused:
+        said = str(refused).removeprefix("conduct: halt — ")
+        raise Stop(2, f"line: cannot run — {said}") from None
+    if url is None:
+        raise Stop(2, "line: cannot run — no origin this repo kept")
+    default = default_branch(primary)
+    try:
+        reserved = _reserved(primary, url)
+        tip = _fetch_log(primary, url)
+        if (base := _origin_tip(primary, url, default)) is None:
+            raise Unreachable(1, f"{default} is not listed")
+        _fetch_tip(primary, url, default, base, [])
+    except Unreachable as down:
+        raise Stop(2, f"line: cannot run — origin cannot be read: {down}") from None
+    return primary, url, default, reserved, tip
+
+
+def _line_lines(
+    primary: Path, reserved: list[str], tip: str | None, row: str
+) -> list[str]:
+    """Return the lines of `line`: reservations, the newest run, and the next `row`.
+
+    Why: 0182-cloud-line design D31, D32.
+    """
+    stamp = _newest_stamp(primary, tip) if tip else None
+    lines = [f"reservations: {' '.join(reserved) or 'none'}"]
+    lines += _run_lines(primary, tip, stamp) if tip and stamp else ["log: none"]
+    return [*lines, f"next: {row}"]
+
+
+def line_of(cwd: Path) -> str:
+    """Return what origin shows of the line: reservations, newest run, next row.
+
+    Why: 0182-cloud-line design D31, D32, D38.
+    """
+    primary, _, default, reserved, tip = _read_origin(cwd)
+    row = _next_row(primary, default)
+    return "\n".join(_line_lines(primary, reserved, tip, row))
+
+
+def _run_age(primary: Path, tip: str) -> int | None:
+    """Return the seconds since the newest commit of `tip` that touched `runs/`.
+
+    None when no commit did: such a log is no clock. Why: 0182-cloud-line design D34.
+    """
+    stamp = _git(primary, "log", "-1", "--format=%ct", tip, "--", "runs").strip()
+    return int(time.time()) - int(stamp) if stamp else None
+
+
+def loop_of(cwd: Path) -> tuple[str, int]:
+    """Return `line`'s lines and the loop's last line, and the exit code: 0 for next.
+
+    A stalled reservation is written once to `loop.md` of `mf/log`.
+    e.g. `loop: next brief minor`. Why: 0182-cloud-line design D33, D34, D37.
+    """
+    primary, url, default, reserved, tip = _read_origin(cwd)
+    row = _next_row(primary, default)
+    lines = _line_lines(primary, reserved, tip, row)
+    if not reserved:
+        slug_bump = row.partition(" · ")[0]
+        last = "loop: done" if row == "done" else f"loop: next {slug_bump}"
+        return "\n".join([*lines, last]), int(row == "done")
+    age = _run_age(primary, tip) if tip else None
+    if age is None or age < STALL:
+        return "\n".join([*lines, f"loop: wait — {reserved[0]} stands"]), 1
+    for held in reserved:
+        append = {"loop.md": f"loop · stalled — {held}"}
+        if detail := _push_branch(primary, url, {}, append, f"loop: stalled {held}"):
+            lines.append(f"loop: not recorded — {detail}")
+        lines.append(f"loop: stalled {held}")
+    return "\n".join(lines), 1
+
+
+def _run_lines(primary: Path, tip: str, stamp: str) -> list[str]:
+    """Return `line`'s `log:` part: the stamp, the run's last lines and its `final:`.
+
+    Why: 0182-cloud-line design D32.
+    """
+    text = _show(primary, tip, f"runs/{stamp}.md") or ""
+    run = [line for line in text.splitlines() if line.strip()]
+    last = mflib.runlog.parse(run[-1]) if run else None
+    # A run's halt closes it only as `Run.closing` words it, or the person's stop;
+    # the budget's first refusal and the rest are halts of a run still winding down.
+    closed = last is not None and (
+        (last.who, last.name) == ("run", "done")
+        or (
+            (last.who, last.name) == ("run", "halt")
+            and (
+                last.detail.startswith("halted ") or last.detail == mflib.runlog.STOPPED
+            )
+        )
+    )
+    final = run[-1] if closed else "none — the run is live"
+    return [f"log: {stamp}", *run[-LINE_TAIL:], f"final: {final}"]
+
+
 def main(argv_: list[str] | None = None) -> int:
     """Run one command; return its exit code."""
     parser = argparse.ArgumentParser(
@@ -10320,6 +10702,12 @@ def main(argv_: list[str] | None = None) -> int:
     waiting = commands.add_parser("wait", help="block until the live run ends")
     waiting.add_argument(
         "--halt", action="store_true", help="end at a halt nothing answers, exit 1"
+    )
+    showing = commands.add_parser(
+        "line", help="print the line's state from origin: reservations, run, next row"
+    )
+    showing.add_argument(
+        "--loop", action="store_true", help="end on a `loop:` line; exit 0 for next"
     )
     approving = commands.add_parser("approve-gate", help="the person's yes to a gate")
     approving.add_argument("change_id", metavar="change-id")
@@ -10389,6 +10777,12 @@ def main(argv_: list[str] | None = None) -> int:
             return mark_command(cwd, args.change_id, args.name, given, args.tree)
         elif args.command == "wait":
             return wait_run(cwd, args.halt)
+        elif args.command == "line" and args.loop:
+            text, code = loop_of(cwd)
+            print(text)
+            return code
+        elif args.command == "line":
+            print(line_of(cwd))
         elif args.command == "approve-gate":
             print(approve_gate(cwd, args.change_id, args.yes))
         elif args.command == "anchor":

@@ -59,9 +59,12 @@ What a security review weighs MF's changes against. Read by the cut, build and c
   or removes the file; a kept origin that cannot be read stops the run. A changed config halts a run before its next push. A worker can redirect git with `commondir`
   or a swapped `.git`, so `conduct.py` halts when git
   names a repo outside the folder it runs in and no run kept that repo's URLs, and `status`, `check` and `report` make no
-  remote call for a repo no run kept, wherever they run: a first read is a run's alone. It pushes only a release a run took
-  to its release, save the upgrade step's commit, the one push of no release (*Out of scope*, "The upgrade step's commit
-  reaches the default branch with no gate"): the release ledger in the home folder holds each version's head from its release worker's start, and a head
+  remote call for a repo no run kept, wherever they run: a first read is a run's, or `conduct.py line`'s, which keeps
+  `origin`'s URLs as a run's start does before its read. It pushes only a release a run took
+  to its release, save two pushes of no release: the upgrade step's commit (*Out of scope*, "The upgrade step's commit
+  reaches the default branch with no gate"), and, where `ship.toml` sets `log = true`, which the cloud setup writes, the
+  run log and `loop.md` to `origin`'s `mf/log`, scanned as every push is, under a lease, in three tries, and a hit holds
+  it; `line` reads that branch and `origin`'s default branch and writes nothing to `origin`. The release ledger in the home folder holds each version's head from its release worker's start, and a head
   authorizes nothing once it is on `origin`, and a non-commit entry authorizes nothing, is named in the log and stays. The push check reads history in a clean scratch repo, through objects alone,
   with replacement disabled; no worker-written ref, graft or `shallow` file reaches it. Before any push, Betterleaks scans
   each pushed branch's range from the offline base, each two-parent merge by what it adds to the automatic merge, in such a
@@ -277,6 +280,9 @@ Carded in `.factory/debt/`, and in `.minions/debt.md` while it stands, accepted 
 - A plugin enabled outside the user settings file, managed settings among them, still starts in a Claude worker (`0100·S6`).
 
 - A Codex worker can read `~`.
+- The run log pushed to `mf/log` holds text a worker steers (a denied call, a halt reason, a check's words), and the scan
+  reads it by Betterleaks' default rules alone, with no allowlist: a secret those rules miss reaches `origin`, which may be
+  public, and a hit holds every later push of that run's file until a person acts (`0182·S2`, `0182·S5`).
 - A gate that serves on loopback cannot run in a Mac's sandbox, which refuses loopback; under bubblewrap the command has a
   loopback of its own, so it runs.
 - A person running `conduct.py` inside a tampered worktree: D47 says to run in the primary (`0052`'s `S15`).

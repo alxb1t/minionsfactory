@@ -495,3 +495,58 @@ def test_ship_tags_a_value_that_is_no_boolean_is_broken(value: object) -> None:
     assert raised.value.path == layout.ship_file()
     assert raised.value.phrase == "`tags` is not true or false"
     assert str(raised.value) == f"{layout.ship_file()}: `tags` is not true or false"
+
+
+@pytest.mark.parametrize(
+    ("data", "log"),
+    [
+        ({}, False),
+        ({"push": 1}, False),
+        ({"push": {}}, False),
+        ({"push": {"tags": True}}, False),
+        ({"push": {"log": True}}, True),
+        ({"push": {"log": False, "tags": True}}, False),
+    ],
+)
+def test_ship_log_reads_the_push_table(data: dict[str, Any], log: bool) -> None:
+    assert kept.ship_log(data) is log
+
+
+@pytest.mark.parametrize("value", ["true", "yes", 1, 0, 1.0, [True], {"a": 1}])
+def test_ship_log_refuses_a_non_boolean(value: object) -> None:
+    with pytest.raises(kept.Broken) as raised:
+        kept.ship_log({"push": {"log": value}})
+
+    assert raised.value.path == layout.ship_file()
+    assert raised.value.phrase == "`log` is not true or false"
+    assert str(raised.value) == f"{layout.ship_file()}: `log` is not true or false"
+
+
+@pytest.mark.parametrize(
+    ("data", "cap"),
+    [
+        ({}, None),
+        ({"budget": 40}, None),
+        ({"budget": {}}, None),
+        ({"push": {"log": True}}, None),
+        ({"budget": {"run_usd": 40}}, 40.0),
+        ({"budget": {"run_usd": 0.5}}, 0.5),
+    ],
+)
+def test_ship_budget_reads_run_usd(data: dict[str, Any], cap: float | None) -> None:
+    assert kept.ship_budget(data) == cap
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        *(True, False, "40", 0, 0.0, -1, -0.5, float("nan"), float("inf")),
+        *([40], {"a": 1}, 10**400, -(10**400)),
+    ],
+)
+def test_ship_budget_refuses_a_bad_value(value: object) -> None:
+    with pytest.raises(kept.Broken) as raised:
+        kept.ship_budget({"budget": {"run_usd": value}})
+
+    assert raised.value.path == layout.ship_file()
+    assert raised.value.phrase == "`run_usd` is not a number above 0"

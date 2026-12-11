@@ -44,6 +44,7 @@ def test_case_a_the_event_list_is_exactly_its_names() -> None:
         *("rescue", "move", "cut", "supervise", "wait", "stacked", "reset", "notes"),
         *("limited", "sync", "codex"),
         "converge skipped",
+        "log",
     )
 
 
@@ -91,6 +92,17 @@ def test_case_c_the_verify_skips_blank_and_title_lines_alone(tmp_path: Path) -> 
     assert _verify(tmp_path, "", "   ", "# another title", _START, _DONE) is None
     for line in ("## Run", "#title", " # title"):
         assert _verify(tmp_path, _START, line, _DONE) == f"unknown event: {line}"
+
+
+def test_a_log_line_after_the_close_ends_nothing(tmp_path: Path) -> None:
+    held = "10:09:01 · run · log — held · cause secret"
+    failed = "10:09:02 · run · log — failed · no route"
+    halt = "10:09:00 · run · halt — halted x"
+
+    assert _verify(tmp_path, _START, _DONE, held, failed) is None
+    assert _verify(tmp_path, _START, halt, failed) is None
+    # A log with no close still ends on neither, whatever follows.
+    assert _verify(tmp_path, _START, held) == "the run ends on neither halt nor done"
 
 
 def test_case_c_a_finish_with_no_spawn_passes_and_banks_nothing(
@@ -342,6 +354,40 @@ def test_case_d_an_append_waits_for_the_process_lock(tmp_path: Path) -> None:
     child.join(timeout=10)
 
     assert log.path.read_text() == f"{title}10:20:30 · run · start — x\n"
+
+
+def test_the_after_hook_runs_for_pushed_events_only(tmp_path: Path) -> None:
+    log = _log(tmp_path / "runs", "20261101-100000")
+    called: list[tuple[str, str, bool, int]] = []
+    log.after = lambda who, event: called.append(
+        (who, event, log.lock.locked(), len(log.path.read_text().splitlines()))
+    )
+
+    assert runlog.PUSHED == ("finish", "halt", "done")
+    for name in runlog.EVENTS:
+        log.event("0001-a", name, "x")
+
+    # The hook runs after the line is written, outside the log's lock: the title,
+    # the blank line, then one line an event, its own the last.
+    assert called == [
+        ("0001-a", name, False, 3 + runlog.EVENTS.index(name)) for name in runlog.PUSHED
+    ]
+
+
+def test_a_held_event_reaches_the_hook_when_written(tmp_path: Path) -> None:
+    log = _log(tmp_path / "runs", "20261101-100000")
+    called: list[tuple[str, str]] = []
+    log.after = lambda who, event: called.append((who, event))
+
+    log.held = []
+    log.event("run", "halt", "x")
+    assert called == []
+    # mutant: call the hook before the `held` check
+    held, log.held = log.held, None
+    for event in held:
+        log.event(*event)
+
+    assert called == [("run", "halt")]
 
 
 @pytest.mark.usefixtures("clock")
@@ -1004,7 +1050,7 @@ def test_module_line_folds_the_detail_and_ends_on_no_newline() -> None:
 def test_the_cause_list_and_its_suffix() -> None:
     listed = (
         *("plan-text", "gate-red", "check-red", "worker", "limit", "probe", "merge"),
-        *("cut", "amend", "cap", "human", "release", "run", "other"),
+        *("cut", "amend", "cap", "human", "release", "run", "other", "budget"),
     )
     assert listed == runlog.CAUSES
     for cause in runlog.CAUSES:

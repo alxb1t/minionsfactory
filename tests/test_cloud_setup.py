@@ -164,8 +164,13 @@ def test_a_first_run_installs_each_step(
     ]
     assert os.access(machine.bin / "uv", os.X_OK)
     assert (Path.home() / "mf-tmp").is_dir()
-    assert layout.ship_file().read_text() == "[push]\ntags = false\n"
-    assert tomllib.loads(layout.ship_file().read_text()) == {"push": {"tags": False}}
+    assert layout.ship_file().read_text() == (
+        "[push]\ntags = false\nlog = true\n\n[budget]\nrun_usd = 40\n"
+    )
+    assert tomllib.loads(layout.ship_file().read_text()) == {
+        "push": {"tags": False, "log": True},
+        "budget": {"run_usd": 40},
+    }
     report = _report(capsys)
     assert report[0] == "packages: installed bubblewrap, socat, procps"
     assert f"skills: installed {_TAG}" in report
