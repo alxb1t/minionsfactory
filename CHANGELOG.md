@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- `tests/test_brief.py` pins the brief's readers by literal before they move: the output of each `brief_check.py` mode, each halt text of the head, the models line, the dependencies table and the item grammar, the scaffold reads of `cut_context.py`, the table reader and row judge of `conduct.py`, and the lists (0183-brief, phase 1).
+
 ## [0.147.0] - 2026-12-11
 
 Gate: local 10m17s · CI not read under mf-ship · 0.146.0: local 12m2s · CI not read under mf-ship

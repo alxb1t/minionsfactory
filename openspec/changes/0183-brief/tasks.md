@@ -4,7 +4,7 @@ The phases pin each reader's output, move the schema into `skills/mflib/brief.py
 
 ## Progress
 
-- [ ] 1 — pins · moderate
+- [x] 1 — pins · moderate
 - [ ] 2 — the module · hard
 - [ ] 3 — the readers bound · moderate
 - [ ] 4 — the gap and card · moderate
@@ -12,25 +12,25 @@ The phases pin each reader's output, move the schema into `skills/mflib/brief.py
 
 ## 1 — pins
 
-- [ ] 1.1 **HALT CHECK** The test files of the readers stand green before any edit.
+- [x] 1.1 **HALT CHECK** The test files of the readers stand green before any edit.
   Verify: `uv run pytest tests/test_brief_check.py tests/test_cut_context.py tests/test_facts.py tests/test_modelsfile.py -q -n auto` exits `0`.
-- [ ] 1.2 Create `tests/test_brief.py`: a docstring, `brief_check.py`, `cut_context.py` and `conduct.py` loaded by path as `tests/test_markdown_corpus.py` loads them, `conduct.py`'s namespace once at the top, a brief fixture `_FULL` with every section, and `test_the_outputs_of_each_mode_hold`: the literal stdout of `brief_check.main` for `--sections` and `--facts`, and the literal text of `--models` built by `chosen`, `models_of` and `modelsfile.text` as `main` builds it.
+- [x] 1.2 Create `tests/test_brief.py`: a docstring, `brief_check.py`, `cut_context.py` and `conduct.py` loaded by path as `tests/test_markdown_corpus.py` loads them, `conduct.py`'s namespace once at the top, a brief fixture `_FULL` with every section, and `test_the_outputs_of_each_mode_hold`: the literal stdout of `brief_check.main` for `--sections` and `--facts`, and the literal text of `--models` built by `chosen`, `models_of` and `modelsfile.text` as `main` builds it.
   Verify: `uv run pytest tests/test_brief.py -q -k test_the_outputs_of_each_mode_hold` exits `0`.
-- [ ] 1.3 Add `test_each_head_halt_holds_its_text` to `tests/test_brief.py`: the literal halt line of each failure of `ids` and `head`, from a direct call of each producer.
+- [x] 1.3 Add `test_each_head_halt_holds_its_text` to `tests/test_brief.py`: the literal halt line of each failure of `ids` and `head`, from a direct call of each producer.
   Verify: `uv run pytest tests/test_brief.py -q -k test_each_head_halt_holds_its_text` exits `0`.
-- [ ] 1.4 Add `test_each_models_halt_holds_its_text` to `tests/test_brief.py`: the literal halt line of each failure of `models`, the `MODELS` text, the skip rules, the host rules and the token rule among them, from a direct call.
+- [x] 1.4 Add `test_each_models_halt_holds_its_text` to `tests/test_brief.py`: the literal halt line of each failure of `models`, the `MODELS` text, the skip rules, the host rules and the token rule among them, from a direct call.
   Verify: `uv run pytest tests/test_brief.py -q -k test_each_models_halt_holds_its_text` exits `0`.
-- [ ] 1.5 Add `test_each_dependencies_halt_holds_its_text` to `tests/test_brief.py`: the literal line of `NEITHER`, of a row naming no item, of a row with no package, of an npm row at no exact version, and of `unapproved`, from direct calls of `packages` and `unapproved` with the namespace of `conduct.py`.
+- [x] 1.5 Add `test_each_dependencies_halt_holds_its_text` to `tests/test_brief.py`: the literal line of `NEITHER`, of a row naming no item, of a row with no package, of an npm row at no exact version, and of `unapproved`, from direct calls of `packages` and `unapproved` with the namespace of `conduct.py`.
   Verify: `uv run pytest tests/test_brief.py -q -k test_each_dependencies_halt_holds_its_text` exits `0`.
-- [ ] 1.6 Add `test_each_grammar_halt_holds_its_text` to `tests/test_brief.py`: the literal `outside the item grammar` line of `grammar` for a line before any head, a `| ` line under a head and an unindented line under a head.
+- [x] 1.6 Add `test_each_grammar_halt_holds_its_text` to `tests/test_brief.py`: the literal `outside the item grammar` line of `grammar` for a line before any head, a `| ` line under a head and an unindented line under a head.
   Verify: `uv run pytest tests/test_brief.py -q -k test_each_grammar_halt_holds_its_text` exits `0`.
-- [ ] 1.7 Add `test_the_scaffold_reads_hold` to `tests/test_brief.py`: of `cut_context.py`, the literal returns of `item_parts`, `item_flags`, `_ids`, `_cells`, `_rows` and `phases`, and of `design_text` for a `## Decisions` and a `## Dependencies` table.
+- [x] 1.7 Add `test_the_scaffold_reads_hold` to `tests/test_brief.py`: of `cut_context.py`, the literal returns of `item_parts`, `item_flags`, `_ids`, `_cells`, `_rows` and `phases`, and of `design_text` for a `## Decisions` and a `## Dependencies` table.
   Verify: `uv run pytest tests/test_brief.py -q -k test_the_scaffold_reads_hold` exits `0`.
-- [ ] 1.8 Add `test_the_table_reader_holds_its_cases` to `tests/test_brief.py`: the literal returns of `conduct.py`'s `_rows` for `None.`, a table, a row wider than its header, a second block under the heading, and no section.
+- [x] 1.8 Add `test_the_table_reader_holds_its_cases` to `tests/test_brief.py`: the literal returns of `conduct.py`'s `_rows` for `None.`, a table, a row wider than its header, a second block under the heading, and no section.
   Verify: `uv run pytest tests/test_brief.py -q -k test_the_table_reader_holds_its_cases` exits `0`.
-- [ ] 1.9 Add `test_an_approved_row_and_a_plain_row_hold` to `tests/test_brief.py`: `_approved` for a slug that has a row and one that has none, and for a header out of shape; `_plain_row` for a plain npm row and a ranged one.
+- [x] 1.9 Add `test_an_approved_row_and_a_plain_row_hold` to `tests/test_brief.py`: `_approved` for a slug that has a row and one that has none, and for a header out of shape; `_plain_row` for a plain npm row and a ranged one.
   Verify: `uv run pytest tests/test_brief.py -q -k test_an_approved_row_and_a_plain_row_hold` exits `0`.
-- [ ] 1.10 Add `test_the_lists_hold_as_literals` to `tests/test_brief.py`: `CHECKED` and `HEADINGS` of `brief_check.py` and `APPROVED` of `conduct.py` as literals. `PARTS`, `HOSTLESS` and `SKIPPABLE` stand pinned by `tests/test_list_pins.py`.
+- [x] 1.10 Add `test_the_lists_hold_as_literals` to `tests/test_brief.py`: `CHECKED` and `HEADINGS` of `brief_check.py` and `APPROVED` of `conduct.py` as literals. `PARTS`, `HOSTLESS` and `SKIPPABLE` stand pinned by `tests/test_list_pins.py`.
   Verify: `uv run pytest tests/test_brief.py -q -k test_the_lists_hold_as_literals` exits `0`.
 
 ## 2 — the module
