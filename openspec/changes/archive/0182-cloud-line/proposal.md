@@ -1,5 +1,6 @@
 ---
 bump: minor
+version: v0.147
 after: [0181-autonomous-plan]
 ---
 
