@@ -382,7 +382,9 @@ def test_line_with_a_kept_origin_that_differs_exits_two(
     code, out = _read_line(conduct, root, monkeypatch, capsys)
 
     assert code == 2
-    assert out[0].startswith("conduct: halt — the repo's git config points origin away")
+    assert out[0].startswith(
+        "line: cannot run — the repo's git config points origin away"
+    )
     assert _git(root, "for-each-ref") == before
 
 

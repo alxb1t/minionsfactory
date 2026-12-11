@@ -10540,7 +10540,8 @@ def _read_origin(cwd: Path) -> tuple[Path, str, str, list[str], str | None]:
     try:
         url = _read_url(primary, first_read=False)
     except Stop as refused:
-        raise Stop(2, str(refused)) from None
+        said = str(refused).removeprefix("conduct: halt — ")
+        raise Stop(2, f"line: cannot run — {said}") from None
     if url is None:
         raise Stop(2, "line: cannot run — no origin this repo kept")
     default = default_branch(primary)
