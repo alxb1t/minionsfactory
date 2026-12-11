@@ -10,7 +10,7 @@ The phases, each green on its own: the log on origin, the reader, the budget, th
 - [x] 4 — the loop · moderate
 - [x] 5 — the run's tests offline · moderate
 - [x] 6 — the lines no test reaches · moderate
-- [ ] 7 — the first read · moderate
+- [x] 7 — the first read · moderate
 
 ## 1 — the log on origin
 
@@ -104,13 +104,13 @@ The gate's diff coverage of the lines this change adds to `skills/mf-ship/script
 
 ## 7 — the first read
 
-- [ ] 7.1 Pin first: in `tests/test_line.py` change `test_line_without_origin_exits_two` so a repo with an `origin` no run kept is read: `line` keeps its URLs and prints `reservations:` with no exit 2, and `conduct["_keep_origin"]` is no longer called before it ([D31](design.md#d31)). Add `test_line_with_a_kept_origin_that_differs_exits_two`: after a keep, `origin` repointed to a second bare repo stops `line` with exit 2 and nothing fetched from the second.
+- [x] 7.1 Pin first: in `tests/test_line.py` change `test_line_without_origin_exits_two` so a repo with an `origin` no run kept is read: `line` keeps its URLs and prints `reservations:` with no exit 2, and `conduct["_keep_origin"]` is no longer called before it ([D31](design.md#d31)). Add `test_line_with_a_kept_origin_that_differs_exits_two`: after a keep, `origin` repointed to a second bare repo stops `line` with exit 2 and nothing fetched from the second.
   Verify: `uv run pytest tests/test_line.py -n auto -q -k origin` exits `0`.
-- [ ] 7.2 In `_read_origin` of `skills/mf-ship/scripts/conduct.py`, where the home folder keeps no `origin` file for the repo, call `_keep_origin(primary)` before `_read_url`; a reason it returns stops with exit 2, `line: cannot run — <why>`. A kept file the URLs differ from keeps its stop. A repo with no `origin` stops as before ([D31](design.md#d31)).
+- [x] 7.2 In `_read_origin` of `skills/mf-ship/scripts/conduct.py`, where the home folder keeps no `origin` file for the repo, call `_keep_origin(primary)` before `_read_url`; a reason it returns stops with exit 2, `line: cannot run — <why>`. A kept file the URLs differ from keeps its stop. A repo with no `origin` stops as before ([D31](design.md#d31)).
   Verify: `git grep -n -F '_keep_origin(primary)' -- skills/mf-ship/scripts/conduct.py` prints at least two lines.
-- [ ] 7.3 In `THREAT_MODEL.md` *Trust boundaries*, where "a first read is a run's alone": a first read is a run's, or `conduct.py line`'s, which keeps `origin`'s URLs as a run's start does before its read; `status`, `check` and `report` still make no remote call for a repo no run kept.
+- [x] 7.3 In `THREAT_MODEL.md` *Trust boundaries*, where "a first read is a run's alone": a first read is a run's, or `conduct.py line`'s, which keeps `origin`'s URLs as a run's start does before its read; `status`, `check` and `report` still make no remote call for a repo no run kept.
   Verify: `git grep -n -F 'conduct.py line' -- THREAT_MODEL.md` prints a line.
-- [ ] 7.4 In `skills/mf-ship/SKILL.md`, the `line` row says a first `line` keeps `origin`'s URLs as a run does.
+- [x] 7.4 In `skills/mf-ship/SKILL.md`, the `line` row says a first `line` keeps `origin`'s URLs as a run does.
   Verify: `uv run pytest tests/test_skills.py -n auto -q` exits `0`.
-- [ ] 7.5 Run the tests this phase reaches: the line, the structure rules and the guardrails.
+- [x] 7.5 Run the tests this phase reaches: the line, the structure rules and the guardrails.
   Verify: `uv run pytest tests/test_line.py tests/test_structure.py tests/test_guardrails.py -n auto -q` exits `0`.

@@ -10530,11 +10530,18 @@ def _next_row(primary: Path, default: str) -> str:
 def _read_origin(cwd: Path) -> tuple[Path, str, str, list[str], str | None]:
     """Return primary, read URL, default branch, reservations and the `mf/log` tip.
 
-    It fetches into the primary's store and writes nothing to origin.
+    A first read keeps origin by `_keep_origin(primary)`; it writes nothing to origin.
     Why: 0182-cloud-line design D31, D38.
     """
     primary = primary_of(cwd, kept=False)
-    if (url := _read_url(primary, first_read=False)) is None:
+    kept = not _has_origin(primary) or mflib.kept.origin_stands(primary)
+    if not kept and (unkept := _keep_origin(primary)):
+        raise Stop(2, f"line: cannot run — {unkept}")
+    try:
+        url = _read_url(primary, first_read=False)
+    except Stop as refused:
+        raise Stop(2, str(refused)) from None
+    if url is None:
         raise Stop(2, "line: cannot run — no origin this repo kept")
     default = default_branch(primary)
     try:

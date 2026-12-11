@@ -59,7 +59,8 @@ What a security review weighs MF's changes against. Read by the cut, build and c
   or removes the file; a kept origin that cannot be read stops the run. A changed config halts a run before its next push. A worker can redirect git with `commondir`
   or a swapped `.git`, so `conduct.py` halts when git
   names a repo outside the folder it runs in and no run kept that repo's URLs, and `status`, `check` and `report` make no
-  remote call for a repo no run kept, wherever they run: a first read is a run's alone. It pushes only a release a run took
+  remote call for a repo no run kept, wherever they run: a first read is a run's, or `conduct.py line`'s, which keeps
+  `origin`'s URLs as a run's start does before its read. It pushes only a release a run took
   to its release, save two pushes of no release: the upgrade step's commit (*Out of scope*, "The upgrade step's commit
   reaches the default branch with no gate"), and, where `ship.toml` sets `log = true`, which the cloud setup writes, the
   run log and `loop.md` to `origin`'s `mf/log`, scanned as every push is, under a lease, in three tries, and a hit holds

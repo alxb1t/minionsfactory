@@ -316,11 +316,13 @@ def test_line_without_origin_exits_two(
 ) -> None:
     conduct = _conduct()
     root, origin = _with_origin(tmp_path)
-    no_origin = "line: cannot run — no origin this repo kept"
+    _publish(tmp_path, origin, _roadmap(_FIRST))
 
-    # An origin no run kept is none.
-    assert _read_line(conduct, root, monkeypatch, capsys) == (2, [no_origin])
-    conduct["_keep_origin"](root)
+    # An origin no run kept is kept by the first read, which then reads it.
+    assert conduct["_kept_origin"](root) is None
+    code, out = _read_line(conduct, root, monkeypatch, capsys)
+    assert (code, out[0]) == (0, "reservations: none")
+    assert conduct["_kept_origin"](root) is not None
     # Origin without its default branch, and origin gone, cannot be read.
     _git(origin, "update-ref", "-d", "refs/heads/main")
     code, out = _read_line(conduct, root, monkeypatch, capsys)
@@ -333,6 +335,55 @@ def test_line_without_origin_exits_two(
     code, out = _read_line(conduct, root, monkeypatch, capsys)
     assert code == 2
     assert out[0].startswith("line: cannot run — origin cannot be read: ")
+
+
+@_FAKE
+@pytest.mark.slow
+def test_line_with_no_origin_keeps_nothing_and_exits_two(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    conduct = _conduct()
+    root, _ = _with_origin(tmp_path)
+    _git(root, "remote", "remove", "origin")
+
+    code, out = _read_line(conduct, root, monkeypatch, capsys)
+
+    assert (code, out) == (2, ["line: cannot run — no origin this repo kept"])
+    assert conduct["_kept_origin"](root) is None
+
+
+@_FAKE
+@pytest.mark.slow
+def test_line_stops_where_its_keep_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    conduct = _conduct()
+    root, _ = _with_origin(tmp_path)
+    names = conduct["main"].__globals__
+    monkeypatch.setitem(names, "_keep_origin", lambda _: "Permission denied")
+
+    code, out = _read_line(conduct, root, monkeypatch, capsys)
+
+    assert (code, out) == (2, ["line: cannot run — Permission denied"])
+
+
+@_FAKE
+@pytest.mark.slow
+def test_line_with_a_kept_origin_that_differs_exits_two(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    conduct, root, _ = _origin(tmp_path)
+    second = tmp_path / "second.git"
+    _git(tmp_path, "init", "-q", "--bare", str(second))
+    _git(root, "push", "-q", str(second), "main")
+    _git(root, "remote", "set-url", "origin", str(second))
+    before = _git(root, "for-each-ref")
+
+    code, out = _read_line(conduct, root, monkeypatch, capsys)
+
+    assert code == 2
+    assert out[0].startswith("conduct: halt — the repo's git config points origin away")
+    assert _git(root, "for-each-ref") == before
 
 
 @_FAKE

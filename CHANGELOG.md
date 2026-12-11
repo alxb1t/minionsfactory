@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `conduct.py line --loop` ends on `loop: next <slug> <bump>` (exit 0), `loop: done`, `loop: wait — <NNNN> stands` or `loop: stalled <NNNN>` (exit 1); a reservation is stalled when no commit of `mf/log` touched `runs/` for 6 h, and the loop writes `loop · stalled — <NNNN>` to `loop.md` of `mf/log` once. `cloud_setup.py` writes `log = true` and `run_usd = 40`, the README holds the line's session prompt, and D105 to D107 record the log, the budget and the loop (0182-cloud-line, phase 4).
 - `tests/test_origin_log.py` imports the fake `uv` fixture `_uv_sync` of `tests/test_conduct.py`, so its whole-run tests no longer sync scripts over the network and pass in the gate's sandbox (0182-cloud-line, phase 5).
 - `tests/test_pinfiles_pins.py` holds the stop on a `run_usd` that is no number above 0, and `tests/test_origin_log.py` holds `_fetch_log` raising `Unreachable` on a failed fetch, the lines of `_budget` and `_fetch_log` no test reached (0182-cloud-line, phase 6).
+- A first `conduct.py line` in a repo with an `origin` no run kept keeps its URLs as a run's start does, then reads, so `line --loop` works on a fresh cloud machine; a failed keep, and a kept origin the repo's URLs differ from, exit 2 with no fetch; `THREAT_MODEL.md` and `skills/mf-ship/SKILL.md` say so (0182-cloud-line, phase 7).
 
 ## [0.146.0] - 2026-12-10
 
