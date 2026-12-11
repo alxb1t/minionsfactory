@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 - `tests/test_brief.py` pins the brief's readers by literal before they move: the output of each `brief_check.py` mode, each halt text of the head, the models line, the dependencies table and the item grammar, the scaffold reads of `cut_context.py`, the table reader and row judge of `conduct.py`, and the lists (0183-brief, phase 1).
+- `skills/mflib/brief.py` holds the brief's schema: its headings, patterns and models-line lists, and the parsers of `brief_check.py` for the sections, items, facts, item head, models line and item grammar. It imports no package, and `brief_check.py` reads each part from it, so the format is spelt once (0183-brief, phase 2).
 
 ## [0.147.0] - 2026-12-11
 

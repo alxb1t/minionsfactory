@@ -67,8 +67,6 @@ LAYOUT_SITES: frozenset[tuple[str, str]] = frozenset(
 )
 FORMAT_SITES: frozenset[tuple[str, str]] = frozenset(
     {
-        # the Acceptance pattern, no card
-        ("brief_check.py", "- **"),
         # the spec template, no card
         ("cut_context.py", "- **"),
     }

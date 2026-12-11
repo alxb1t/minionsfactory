@@ -1,8 +1,9 @@
-"""The brief's readers pinned by literal, each at the name its script gives it.
+"""The brief's readers pinned by literal, each at the name its home or script gives it.
 
 Why: 0183-brief design D10.
 """
 
+import ast
 import importlib.util
 import json
 import runpy
@@ -11,6 +12,7 @@ from types import ModuleType
 from typing import Any
 
 import pytest
+from mflib import brief as schema
 from mflib import line, modelsfile
 
 _REPO = Path(__file__).resolve().parent.parent
@@ -81,7 +83,7 @@ def _write(tmp_path: Path, text: str) -> Path:
 
 
 def _models(text: str) -> list[str]:
-    return brief_check.models("1", text)
+    return schema.models("1", text)
 
 
 def test_the_outputs_of_each_mode_hold(
@@ -142,43 +144,41 @@ def test_the_outputs_of_each_mode_hold(
     )
 
     parts = brief_check.sections(_FULL)["## For the cut"]
-    chosen = brief_check.chosen(parts, "a-b")
+    chosen = schema.chosen(parts, "a-b")
     assert chosen is not None
-    assert brief_check.fields(chosen[1], line.SLUG) == []
-    assert modelsfile.text(*brief_check.models_of(*chosen)) == (
+    assert schema.fields(chosen[1], line.SLUG) == []
+    assert modelsfile.text(*schema.models_of(*chosen)) == (
         'decide = "recommended"\n\n'
         '[build]\nmodel = "m1"\neffort = "high"\n\n'
         '[converge]\nmodel = "m2"\neffort = "high"\nshadow = true\n\n'
         '[converge.conformance]\nmodel = "m5"\neffort = "high"\nexecutor = "codex"\n\n'
         '[release]\nmodel = "m3"\neffort = "low"\n'
     )
-    assert brief_check.chosen(parts, "other") is None
+    assert schema.chosen(parts, "other") is None
 
 
 def test_each_head_halt_holds_its_text() -> None:
     slug = line.SLUG
 
-    assert brief_check.ids("1", "a beside", " [x, a;b]", slug) == [
+    assert schema.ids("1", "a beside", " [x, a;b]", slug) == [
         "item 1 — not a beside id: `a;b`"
     ]
-    assert brief_check.ids("1", "an after", "none", slug) == []
-    assert brief_check.ids("1", "an after", "[`none`]", slug) == []
-    assert brief_check.head("1", ["**`a-b`**", "`minor`", "after: none"], slug) == []
-    assert brief_check.head("1", ["**`A_b`**"], slug) == [
+    assert schema.ids("1", "an after", "none", slug) == []
+    assert schema.ids("1", "an after", "[`none`]", slug) == []
+    assert schema.head("1", ["**`a-b`**", "`minor`", "after: none"], slug) == []
+    assert schema.head("1", ["**`A_b`**"], slug) == [
         "item 1 — not a slug: `A_b`",
         "item 1 — not a bump: ``",
         "item 1 — no after:",
     ]
-    assert brief_check.head(
-        "2", ["a", "major", "after: none", "after: none"], slug
-    ) == [
+    assert schema.head("2", ["a", "major", "after: none", "after: none"], slug) == [
         "item 2 — not a bump: `major`",
         "item 2 — more than one after:",
     ]
-    assert brief_check.head(
+    assert schema.head(
         "3", ["a", "patch", "after: a", "beside: b", "beside: c"], slug
     ) == ["item 3 — more than one beside:"]
-    assert brief_check.head(
+    assert schema.head(
         "4", ["a", "patch", "after: [b, c;d]", "beside: [e F]"], slug
     ) == [
         "item 4 — not an after id: `c;d`",
@@ -287,15 +287,15 @@ def test_each_dependencies_halt_holds_its_text() -> None:
 def test_each_grammar_halt_holds_its_text() -> None:
     held = "## For the cut line {}: outside the item grammar: `{}`"
 
-    assert brief_check.grammar(["stray"]) == [held.format(1, "stray")]
-    assert brief_check.grammar(["1. **`a`** · `minor`", "| x |"]) == [
+    assert schema.grammar(["stray"]) == [held.format(1, "stray")]
+    assert schema.grammar(["1. **`a`** · `minor`", "| x |"]) == [
         held.format(2, "| x |")
     ]
-    assert brief_check.grammar(["1. **`a`** · `minor`", "unindented"]) == [
+    assert schema.grammar(["1. **`a`** · `minor`", "unindented"]) == [
         held.format(2, "unindented")
     ]
     assert (
-        brief_check.grammar(
+        schema.grammar(
             [
                 "1. **`a`** · `minor`",
                 "   - models: build a b",
@@ -453,5 +453,31 @@ def test_the_lists_hold_as_literals() -> None:
         "HEADINGS": ("## Decisions", "## Dependencies", "## For the cut"),
     }
 
-    assert {name: getattr(brief_check, name) for name in expected} == expected
+    assert {name: getattr(schema, name) for name in expected} == expected
     assert conduct["APPROVED"] == ["item", "package", "constraint", "why"]
+
+
+def _absolute(source: str) -> set[str]:
+    found: set[str] = set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            found.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            found.add(node.module)
+    return found
+
+
+def test_the_module_imports_no_package() -> None:
+    module = (_SKILLS / "mflib" / "brief.py").read_text(encoding="utf-8")
+
+    assert _absolute(module) == {"re", "typing"}
+    assert _absolute(f"{module}\nimport markdown_it\n") == {
+        "markdown_it",
+        "re",
+        "typing",
+    }
+    assert _absolute(f"{module}\nfrom markdown_it import MarkdownIt\n") == {
+        "markdown_it",
+        "re",
+        "typing",
+    }

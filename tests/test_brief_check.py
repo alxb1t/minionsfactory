@@ -12,6 +12,7 @@ from pathlib import Path
 from types import ModuleType
 
 import pytest
+from mflib import brief as schema
 
 _REPO = Path(__file__).resolve().parent.parent
 _SCRIPT = _REPO / "skills" / "mf-plan" / "scripts" / "brief_check.py"
@@ -628,7 +629,7 @@ def test_the_models_line_takes_build_close(
     swapped = _READY.replace("cut opus high", f"cut opus high · {close} · {moderate}")
     assert brief_check.main([str(_write(tmp_path, swapped))]) == 1
     assert capsys.readouterr().out == (
-        f"brief: halt — ## For the cut: item 1 — {brief_check.MODELS}\n"
+        f"brief: halt — ## For the cut: item 1 — {schema.MODELS}\n"
     )
     hosted = _READY.replace(
         "cut opus high", "cut opus high · build-close claude/claude-sonnet-5-5 high"
@@ -650,7 +651,7 @@ def test_a_models_line_takes_rescue_and_supervise_after_fix(
     assert ordered != _READY
     assert brief_check.main([str(_write(tmp_path, ordered))]) == 0
     assert capsys.readouterr().out == "brief: ready for the cut\n"
-    assert "rescue" in brief_check.PARTS and "supervise" in brief_check.PARTS
+    assert "rescue" in schema.PARTS and "supervise" in schema.PARTS
 
 
 def test_a_models_line_out_of_order_or_with_a_host_halts(
@@ -672,8 +673,8 @@ def test_a_models_line_out_of_order_or_with_a_host_halts(
     )
     assert brief_check.main([str(_write(tmp_path, brief))]) == 1
     assert capsys.readouterr().out.splitlines() == [
-        f"brief: halt — ## For the cut: item 2 — {brief_check.MODELS}",
-        f"brief: halt — ## For the cut: item 3 — {brief_check.MODELS}",
+        f"brief: halt — ## For the cut: item 2 — {schema.MODELS}",
+        f"brief: halt — ## For the cut: item 3 — {schema.MODELS}",
         "brief: halt — ## For the cut: item 4 — rescue takes no host: `claude/a`",
         "brief: halt — ## For the cut: item 5 — supervise takes no host: `codex/a`",
     ]

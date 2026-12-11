@@ -5,7 +5,7 @@ The phases pin each reader's output, move the schema into `skills/mflib/brief.py
 ## Progress
 
 - [x] 1 — pins · moderate
-- [ ] 2 — the module · hard
+- [x] 2 — the module · hard
 - [ ] 3 — the readers bound · moderate
 - [ ] 4 — the gap and card · moderate
 - [ ] 5 — the record · moderate
@@ -35,23 +35,23 @@ The phases pin each reader's output, move the schema into `skills/mflib/brief.py
 
 ## 2 — the module
 
-- [ ] 2.1 Create `skills/mflib/brief.py`: a docstring ending `Why: 0183-brief design D3.`, imports of `re` and `line`, and the rows `headings` (`FACTS`, `DECISIONS`, `DEPENDENCIES`, `PHASES`, `NOT_IN_THIS`, `FOR_THE_CUT`, `CHECKED`, `HEADINGS`), `patterns` of `brief_check.py`, `line words` and the lists of `models line` of [design D3](design.md#d3), values unchanged.
+- [x] 2.1 Create `skills/mflib/brief.py`: a docstring ending `Why: 0183-brief design D3.`, imports of `re` and `line`, and the rows `headings` (`FACTS`, `DECISIONS`, `DEPENDENCIES`, `PHASES`, `NOT_IN_THIS`, `FOR_THE_CUT`, `CHECKED`, `HEADINGS`), `patterns` of `brief_check.py`, `line words` and the lists of `models line` of [design D3](design.md#d3), values unchanged.
   Verify: `uv run ruff check skills/mflib/brief.py` exits `0`.
-- [ ] 2.2 Add to `skills/mflib/brief.py` the imports of `Any` and `modelsfile`, and the functions of `brief_check.py` in the rows `models line`, `item`, `sections` and `facts` of [design D3](design.md#d3), each with its body, docstring and halt text, and `headed` and `sections` taking `lines, tokens`.
+- [x] 2.2 Add to `skills/mflib/brief.py` the imports of `Any` and `modelsfile`, and the functions of `brief_check.py` in the rows `models line`, `item`, `sections` and `facts` of [design D3](design.md#d3), each with its body, docstring and halt text, and `headed` and `sections` taking `lines, tokens`.
   Verify: `grep -c -E '^def [a-z]' skills/mflib/brief.py` prints `12`.
-- [ ] 2.3 Bind `skills/mf-plan/scripts/brief_check.py`: take each name moved in 2.1 and 2.2 (the [design D3](design.md#d3) rows) out of it, import `mflib.brief`, read its heading literals `## Facts`, `## For the cut`, `## Dependencies` and `## Phases` as `mflib.brief` names, and let `headed(brief)` and `sections(brief)` call the home with `parsed(brief)`. Leave `CONDUCT`, its `runpy` load, `NEITHER`, `packages` and `unapproved` as they stand.
+- [x] 2.3 Bind `skills/mf-plan/scripts/brief_check.py`: take each name moved in 2.1 and 2.2 (the [design D3](design.md#d3) rows) out of it, import `mflib.brief`, read its heading literals `## Facts`, `## For the cut`, `## Dependencies` and `## Phases` as `mflib.brief` names, and let `headed(brief)` and `sections(brief)` call the home with `parsed(brief)`. Leave `CONDUCT`, its `runpy` load, `NEITHER`, `packages` and `unapproved` as they stand.
   Verify: `git grep -n -E '^(AT|ITEM|HEAD|MARKER|ACCEPTANCE|PARTS|HOSTLESS|SKIPPABLE|MODELS|CHECKED|HEADINGS|FACT|CITE|BLOCK_HEADING) =' -- skills/mf-plan/scripts/brief_check.py` prints nothing.
-- [ ] 2.4 In `skills/mf-plan/scripts/brief_check.py`, read the heading literals `## Facts`, `## For the cut`, `## Dependencies` and `## Phases` as the heading names of `mflib.brief` (the `headings` row of [design D3](design.md#d3)), in `main`, `packages`, `unapproved` and `person_steps`.
+- [x] 2.4 In `skills/mf-plan/scripts/brief_check.py`, read the heading literals `## Facts`, `## For the cut`, `## Dependencies` and `## Phases` as the heading names of `mflib.brief` (the `headings` row of [design D3](design.md#d3)), in `main`, `packages`, `unapproved` and `person_steps`.
   Verify: `git grep -n -E '"## (Facts|For the cut|Dependencies|Phases)"' -- skills/mf-plan/scripts/brief_check.py` prints nothing.
-- [ ] 2.5 In `tests/test_brief_check.py`, reach `MODELS` and `PARTS` as `schema.MODELS` and `schema.PARTS`, with `from mflib import brief as schema`, since the file's `brief` is a local name; no assert changes.
+- [x] 2.5 In `tests/test_brief_check.py`, reach `MODELS` and `PARTS` as `schema.MODELS` and `schema.PARTS`, with `from mflib import brief as schema`, since the file's `brief` is a local name; no assert changes.
   Verify: `uv run pytest tests/test_brief_check.py -q -n auto` exits `0`.
-- [ ] 2.6 Re-point the reach lines, no assert changes, each file with `from mflib import brief as schema`: `tests/test_markdown_corpus.py` reads `HEADINGS` from it; `test_the_brief_lists_hold` of `tests/test_list_pins.py` reads `BUMPS`, `STATIONS`, `CHECKS`, `PARTS`, `HOSTLESS`, `SKIPPABLE` and `models` from it, and leaves `review["CHECKED"]` alone; `tests/test_brief.py` reads each name it pinned in `brief_check.py` from it.
+- [x] 2.6 Re-point the reach lines, no assert changes, each file with `from mflib import brief as schema`: `tests/test_markdown_corpus.py` reads `HEADINGS` from it; `test_the_brief_lists_hold` of `tests/test_list_pins.py` reads `BUMPS`, `STATIONS`, `CHECKS`, `PARTS`, `HOSTLESS`, `SKIPPABLE` and `models` from it, and leaves `review["CHECKED"]` alone; `tests/test_brief.py` reads each name it pinned in `brief_check.py` from it.
   Verify: `uv run pytest tests/test_markdown_corpus.py tests/test_list_pins.py tests/test_brief.py -q -n auto` exits `0`.
-- [ ] 2.7 In `docs/modules.md`, add the row of `skills/mflib/brief.py` (layer `home`, names `line.py, modelsfile.py`) in path order among the `skills/mflib/` rows, and set the names cell of `skills/mf-plan/scripts/brief_check.py` to `brief.py, conduct.py, layout.py, line.py, modelsfile.py, verify_check.py`.
+- [x] 2.7 In `docs/modules.md`, add the row of `skills/mflib/brief.py` (layer `home`, names `line.py, modelsfile.py`) in path order among the `skills/mflib/` rows, and set the names cell of `skills/mf-plan/scripts/brief_check.py` to `brief.py, conduct.py, layout.py, line.py, modelsfile.py, verify_check.py`.
   Verify: `uv run pytest tests/test_structure.py -q -k test_check_map_holds_on_the_tree` exits `0`.
-- [ ] 2.8 In `tests/test_structure.py`, take `("brief_check.py", "- **")` and its comment out of `FORMAT_SITES`, per [D20](design.md#d20).
+- [x] 2.8 In `tests/test_structure.py`, take `("brief_check.py", "- **")` and its comment out of `FORMAT_SITES`, per [D20](design.md#d20).
   Verify: `uv run pytest tests/test_structure.py -q -n auto` exits `0`.
-- [ ] 2.9 Add `test_the_module_imports_no_package` to `tests/test_brief.py`: read `skills/mflib/brief.py` with `ast` and assert its absolute imports are `re` and `typing` alone.
+- [x] 2.9 Add `test_the_module_imports_no_package` to `tests/test_brief.py`: read `skills/mflib/brief.py` with `ast` and assert its absolute imports are `re` and `typing` alone.
   Verify: `uv run pytest tests/test_brief.py -q -k test_the_module_imports_no_package` exits `0`.
 
 ## 3 — the readers bound

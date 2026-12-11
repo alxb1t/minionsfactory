@@ -54,7 +54,7 @@ name `integrate.py`, `"run integrate.py"` names nothing. The `names` cell lists 
 | `skills/mf-integrate/scripts/integrate.py` | station | commits.py, findings.py, layout.py, line.py, marks.py |
 | `skills/mf-mutate/scripts/mutate.py` | reader | layout.py, operators.py, statefile.py |
 | `skills/mf-mutate/scripts/operators.py` | reader | — |
-| `skills/mf-plan/scripts/brief_check.py` | station | conduct.py, layout.py, line.py, modelsfile.py, verify_check.py |
+| `skills/mf-plan/scripts/brief_check.py` | station | brief.py, conduct.py, layout.py, line.py, modelsfile.py, verify_check.py |
 | `skills/mf-plan/scripts/roadmap.py` | station | layout.py, line.py |
 | `skills/mf-release/scripts/next_tag.py` | station | line.py |
 | `skills/mf-release/scripts/release.py` | station | commits.py, debtfile.py, findings.py, gate_check.py, gate_run.py, halts.py, judged.py, layout.py, line.py, marks.py, metrics.py, modelsfile.py, next_tag.py, statefile.py |
@@ -63,6 +63,7 @@ name `integrate.py`, `"run integrate.py"` names nothing. The `names` cell lists 
 | `skills/mf-ship/scripts/pin.py` | conductor | kept.py, layout.py, line.py |
 | `skills/mf-ui/scripts/viewer.py` | reader | conduct.py, converge.py, findings.py, halts.py, kept.py, layout.py, line.py, platform.py, queue.py, runlog.py, statefile.py, statuslog.py |
 | `skills/mflib/__init__.py` | home | — |
+| `skills/mflib/brief.py` | home | line.py, modelsfile.py |
 | `skills/mflib/claim.py` | home | layout.py, statefile.py |
 | `skills/mflib/commits.py` | home | layout.py |
 | `skills/mflib/debtfile.py` | home | findings.py, kept.py, layout.py, statefile.py |
