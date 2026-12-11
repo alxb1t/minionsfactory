@@ -46,7 +46,7 @@ Where `ship.toml` holds `run_usd` under `[budget]`, a finite number over 0, `con
 
 ### Requirement: The line reads its own state from origin
 
-`conduct.py line` SHALL read `origin` and print, in order: `reservations:` and the numbers `refs/heads/mf/changes/*` lists, or `none`; `log:` the stamp of the newest run on the fetched `mf/log` and that run's last 20 lines; `final:` the run's last line when it is the run's closing `done` or `halt`, else `none — the run is live`; and `next:` the line `roadmap.py next` prints for origin's default branch. It SHALL write nothing to origin. With no `mf/log` it SHALL print `log: none` and no lines. With no `origin` the repository kept, or an `origin` it cannot read, it SHALL exit 2, printing `line: cannot run — <why>`.
+`conduct.py line` SHALL read `origin` and print, in order: `reservations:` and the numbers `refs/heads/mf/changes/*` lists, or `none`; `log:` the stamp of the newest run on the fetched `mf/log` and that run's last 20 lines; `final:` the run's last line when it is the run's closing `done` or `halt`, else `none — the run is live`; and `next:` the line `roadmap.py next` prints for origin's default branch. It SHALL write nothing to origin. With no `mf/log` it SHALL print `log: none` and no lines. Where the home folder keeps no `origin` for the repository, it SHALL keep `origin`'s URLs first, as a run's start does, and then read. With no `origin`, a kept `origin` the repository's URLs differ from, URLs it cannot keep, or an `origin` it cannot read, it SHALL exit 2, printing `line: cannot run — <why>`.
 
 #### Scenario: A run in progress
 - **WHEN** origin lists `mf/changes/0182` and `mf/log` holds a run whose last line is a `finish`
