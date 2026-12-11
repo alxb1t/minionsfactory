@@ -67,17 +67,7 @@ def headed(lines: list[str], tokens: list[Any]) -> list[tuple[str, list[str]]]:
 
     An `h1` or `h2` heading or HTML block opens one. Why: 0103-fewer-rounds design D6.
     """
-    starts = sorted(
-        {
-            token.map[0]
-            for token in tokens
-            if (token.type == "heading_open" and token.tag in ("h1", "h2"))
-            or (
-                token.type == "html_block"
-                and BLOCK_HEADING.match(token.content.lstrip())
-            )
-        }
-    )
+    starts = sorted({token.map[0] for token in tokens if boundary(token)})
     ends = [*starts[1:], len(lines)]
     return [(lines[a], lines[a + 1 : b]) for a, b in zip(starts, ends, strict=True)]
 
