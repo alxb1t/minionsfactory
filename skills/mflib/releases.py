@@ -1,6 +1,6 @@
 """Find the releases a head's first-parent merges hold, through a caller's git.
 
-The home runs no git: each site passes `git`, its own runner, and this reads the output.
+This module runs no git itself: a site passes `git`, the home's runner or its own.
 Why: 0176-cloud-tag design D2.
 """
 
