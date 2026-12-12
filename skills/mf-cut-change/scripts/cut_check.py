@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import mflib.git
 import mflib.halts
 import mflib.layout
 import mflib.line
@@ -551,10 +552,16 @@ def _plan() -> dict[str, Any]:
 
 def _git(*argv: str) -> tuple[int, list[str]]:
     """Return a git command's exit code and output lines; an exit above 1 stops."""
-    code, lines = _spawn(["git", *argv], "git")
-    if code > 1:
+    try:
+        done = mflib.git.run(Path(), *argv, timeout=TIMEOUT_SECONDS)
+    except mflib.git.Unavailable as error:
+        raise Stop(str(error)) from None
+    except OSError as error:
+        raise Stop(f"git: {error}") from None
+    lines = [*done.stdout.splitlines(), *done.stderr.splitlines()]
+    if done.returncode > 1:
         raise Stop(f"git {argv[0]} failed: {' '.join(lines)}")
-    return code, lines
+    return done.returncode, lines
 
 
 def _words(command: str) -> list[str]:

@@ -653,14 +653,20 @@ def test_pin_git_returns_the_finished_call_under_its_options(
     assert cut_pre._git("log", "-1", ok=(0, 1)) is done
     assert seen == [
         (
-            ["git", "log", "-1"],
+            ["git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"]
+            + ["log", "-1"],
             {
-                "env": None,
+                "cwd": Path(),
                 "capture_output": True,
-                "text": True,
+                "encoding": "utf-8",
+                "env": {
+                    **os.environ,
+                    "GIT_NO_LAZY_FETCH": "1",
+                    "GIT_NO_REPLACE_OBJECTS": "1",
+                },
                 "errors": "replace",
+                "input": None,
                 "timeout": 60,
-                "check": False,
             },
         )
     ]

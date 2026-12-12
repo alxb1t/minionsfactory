@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import mflib.git
 import mflib.layout
 import mflib.progress
 import mflib.proposal
@@ -195,16 +196,19 @@ def run_metric(root: Path, metric: Metric, env: dict[str, str]) -> Value:
     return _unavailable("no number on the last line")
 
 
+def _run(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    """Return a finished git command run in `root`; a git that cannot run raises."""
+    try:
+        return mflib.git.run(root, *args, timeout=TIMEOUT_SECONDS)
+    except mflib.git.Unavailable as error:
+        raise OSError(str(error)) from None
+
+
 def _git(root: Path, *args: str) -> str:
     """Return a git command's stripped stdout; a failure raises."""
-    return subprocess.run(
-        ["git", *args],
-        cwd=root,
-        capture_output=True,
-        text=True,
-        check=True,
-        timeout=TIMEOUT_SECONDS,
-    ).stdout.strip()
+    done = _run(root, *args)
+    done.check_returncode()
+    return done.stdout.strip()
 
 
 def _primary(root: Path) -> Path:
@@ -259,22 +263,12 @@ def mf_version(package: Path) -> str:
     A checkout that tracks the collector anywhere but `MF_PATH` is not MF's.
     """
     try:
-        tracked = subprocess.run(
-            ["git", "ls-files", "--error-unmatch", "--full-name", MF_PATH.name],
-            cwd=package,
-            capture_output=True,
-            text=True,
-            timeout=TIMEOUT_SECONDS,
+        tracked = _run(
+            package, "ls-files", "--error-unmatch", "--full-name", MF_PATH.name
         )
         if tracked.returncode != 0 or tracked.stdout.strip() != MF_PATH.as_posix():
             return _installed(package)
-        done = subprocess.run(
-            ["git", "describe", "--tags", "--always", "--dirty"],
-            cwd=package,
-            capture_output=True,
-            text=True,
-            timeout=TIMEOUT_SECONDS,
-        )
+        done = _run(package, "describe", "--tags", "--always", "--dirty")
     except OSError:
         return _installed(package)
     return (done.returncode == 0 and done.stdout.strip()) or "unknown"

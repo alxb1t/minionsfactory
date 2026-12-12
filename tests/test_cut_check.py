@@ -1656,30 +1656,36 @@ def test_pin_git_returns_the_exit_and_the_lines_of_both_streams(
     )
     with pytest.raises(cut_check.Stop) as failed:
         cut_check._git("log", "-1")
-    assert str(failed.value) == "git log failed: fatal: boom more"
+    assert str(failed.value) == "git log failed: more fatal: boom"
 
 
-def test_pin_git_passes_its_arguments_and_the_spawn_options(
+def test_pin_git_passes_its_arguments_and_the_runner_options(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     seen: list[tuple[list[str], dict[str, object]]] = []
 
     def run(argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
         seen.append((argv, kwargs))
-        return subprocess.CompletedProcess(argv, 0, "a\nb\n", None)  # type: ignore[arg-type]
+        return subprocess.CompletedProcess(argv, 0, "a\nb\n", "")
 
     monkeypatch.setattr(subprocess, "run", run)
     assert cut_check._git("grep", "-n", "x") == (0, ["a", "b"])
     assert seen == [
         (
-            ["git", "grep", "-n", "x"],
+            ["git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"]
+            + ["grep", "-n", "x"],
             {
-                "stdout": subprocess.PIPE,
-                "stderr": subprocess.STDOUT,
-                "text": True,
+                "cwd": Path(),
+                "capture_output": True,
+                "encoding": "utf-8",
+                "env": {
+                    **os.environ,
+                    "GIT_NO_LAZY_FETCH": "1",
+                    "GIT_NO_REPLACE_OBJECTS": "1",
+                },
                 "errors": "replace",
+                "input": None,
                 "timeout": 600,
-                "check": False,
             },
         )
     ]
@@ -1694,7 +1700,7 @@ def test_pin_git_a_missing_git_and_a_timeout_stop(
     monkeypatch.setattr(subprocess, "run", missing)
     with pytest.raises(cut_check.Stop) as absent:
         cut_check._git("log")
-    assert str(absent.value) == "git is not on PATH"
+    assert str(absent.value) == "git is missing"
 
     def slow(*args: object, **kwargs: object) -> None:
         raise subprocess.TimeoutExpired(["git", "log"], 600)
@@ -1702,9 +1708,7 @@ def test_pin_git_a_missing_git_and_a_timeout_stop(
     monkeypatch.setattr(subprocess, "run", slow)
     with pytest.raises(cut_check.Stop) as late:
         cut_check._git("log")
-    assert str(late.value) == (
-        "git: Command '['git', 'log']' timed out after 600 seconds"
-    )
+    assert str(late.value) == "git log timed out"
 
     def denied(*args: object, **kwargs: object) -> None:
         raise PermissionError(13, "Permission denied")

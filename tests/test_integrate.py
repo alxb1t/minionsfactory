@@ -1134,8 +1134,13 @@ def test_integrate_git_pin_g6_the_argv_and_environment(
                 "cwd": tmp_path,
                 "capture_output": True,
                 "encoding": "utf-8",
-                "env": {**os.environ, "GIT_NO_LAZY_FETCH": "1"},
+                "env": {
+                    **os.environ,
+                    "GIT_NO_LAZY_FETCH": "1",
+                    "GIT_NO_REPLACE_OBJECTS": "1",
+                },
                 "errors": "replace",
+                "input": None,
                 "timeout": 60,
             },
         )

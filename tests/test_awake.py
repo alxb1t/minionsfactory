@@ -352,8 +352,22 @@ def test_pin_record_asks_git_for_the_common_dir_and_names_the_run_folder(
     )
     assert seen == [
         (
-            ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
-            {"capture_output": True, "text": True, "timeout": 600},
+            ["git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"]
+            + ["rev-parse", "--path-format=absolute", "--git-common-dir"],
+            {
+                "cwd": Path(),
+                "capture_output": True,
+                "encoding": "utf-8",
+                "env": {
+                    **os.environ,
+                    "LC_ALL": "C",
+                    "GIT_NO_LAZY_FETCH": "1",
+                    "GIT_NO_REPLACE_OBJECTS": "1",
+                },
+                "errors": "replace",
+                "input": None,
+                "timeout": 600,
+            },
         )
     ]
 
@@ -393,19 +407,21 @@ def test_pin_record_names_the_english_line_or_the_first_stderr_line(
     )
 
 
-def test_pin_record_a_missing_git_and_a_timeout_are_raw(
+def test_pin_record_a_missing_git_and_a_timeout_stop_with_the_runners_words(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     def missing(*args: object, **kwargs: object) -> None:
         raise FileNotFoundError(2, "No such file or directory")
 
     monkeypatch.setattr(subprocess, "run", missing)
-    with pytest.raises(FileNotFoundError):
+    with pytest.raises(awake.Stop) as absent:
         awake._record("0001-a")
+    assert str(absent.value) == "awake: cannot run — git is missing"
 
     def slow(*args: object, **kwargs: object) -> None:
         raise subprocess.TimeoutExpired(["git"], 600)
 
     monkeypatch.setattr(subprocess, "run", slow)
-    with pytest.raises(subprocess.TimeoutExpired):
+    with pytest.raises(awake.Stop) as late:
         awake._record("0001-a")
+    assert str(late.value) == "awake: cannot run — git rev-parse timed out"

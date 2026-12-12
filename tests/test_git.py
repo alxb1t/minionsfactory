@@ -19,6 +19,7 @@ from mflib import git
 _REPO = Path(__file__).resolve().parent.parent
 _CONVERGE = _REPO / "skills" / "mf-converge" / "scripts" / "converge.py"
 _PIN = _REPO / "skills" / "mf-ship" / "scripts" / "pin.py"
+_GUARDED = {"GIT_NO_LAZY_FETCH": "1", "GIT_NO_REPLACE_OBJECTS": "1"}
 
 
 class _Calls:
@@ -135,18 +136,19 @@ def test_conductor_git_pin_the_argv_and_environment(
             "cwd": tmp_path,
             "capture_output": True,
             "encoding": "utf-8",
-            "env": {**os.environ, "GIT_NO_LAZY_FETCH": "1"},
+            "env": {**os.environ, **_GUARDED},
             "errors": "replace",
+            "input": None,
             "timeout": 60,
         }
     ]
     assert calls.kwargs[0]["env"]["MF_PIN_KEPT"] == "yes"
 
-    # a given env is taken whole, the lazy fetch set over it, and a timeout is kept
+    # a given env is taken whole, both guards set over it, and a timeout is kept
     conduct["_run"](
         tmp_path, "log", env={"ONLY": "this", "GIT_NO_LAZY_FETCH": "0"}, timeout=7
     )
-    assert calls.kwargs[1]["env"] == {"ONLY": "this", "GIT_NO_LAZY_FETCH": "1"}
+    assert calls.kwargs[1]["env"] == {"ONLY": "this", **_GUARDED}
     assert calls.kwargs[1]["timeout"] == 7
     assert calls.argv[1] == [
         "git",
@@ -461,8 +463,9 @@ def test_git_run_the_argv_environment_and_timeout(
             "cwd": tmp_path,
             "capture_output": True,
             "encoding": "utf-8",
-            "env": {**os.environ, "GIT_NO_LAZY_FETCH": "1"},
+            "env": {**os.environ, **_GUARDED},
             "errors": "replace",
+            "input": None,
             "timeout": 60,
         }
     ]
@@ -474,8 +477,24 @@ def test_git_run_a_given_env_is_taken_whole_and_a_timeout_kept(
 ) -> None:
     calls = _patch(monkeypatch, _done(0, "out\n"))
     git.run(tmp_path, "log", env={"ONLY": "this", "GIT_NO_LAZY_FETCH": "0"}, timeout=7)
-    assert calls.kwargs[0]["env"] == {"ONLY": "this", "GIT_NO_LAZY_FETCH": "1"}
+    assert calls.kwargs[0]["env"] == {"ONLY": "this", **_GUARDED}
     assert calls.kwargs[0]["timeout"] == 7
+
+
+def test_git_run_passes_input_whole_and_sets_the_replace_guard(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("GIT_NO_REPLACE_OBJECTS", "0")
+    calls = _patch(monkeypatch, _done(0, "out\n"))
+    git.run(tmp_path, "apply", "--check", input="text\n")
+    git.run(tmp_path, "status")
+    assert [call["input"] for call in calls.kwargs] == ["text\n", None]
+    assert [call["env"]["GIT_NO_REPLACE_OBJECTS"] for call in calls.kwargs] == [
+        "1",
+        "1",
+    ]
+    git.run(tmp_path, "log", env={"GIT_NO_REPLACE_OBJECTS": "0"})
+    assert calls.kwargs[2]["env"]["GIT_NO_REPLACE_OBJECTS"] == "1"
 
 
 def test_git_run_a_missing_git_and_a_timeout_are_unavailable(

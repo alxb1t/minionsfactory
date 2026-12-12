@@ -30,10 +30,12 @@ def run(
     *args: str,
     env: dict[str, str] | None = None,
     timeout: int = line.GIT_TIMEOUT,
+    input: str | None = None,
 ) -> subprocess.CompletedProcess[str]:
     """Return a finished git command run in `cwd`, whatever its exit.
 
-    A given `env` is taken whole, else `os.environ`; `GIT_NO_LAZY_FETCH` is set over it.
+    A given `env` is taken whole, else `os.environ`; `GIT_NO_LAZY_FETCH` and
+    `GIT_NO_REPLACE_OBJECTS` are set over it. `input` is the command's stdin.
     """
     try:
         return subprocess.run(
@@ -41,8 +43,13 @@ def run(
             cwd=cwd,
             capture_output=True,
             encoding="utf-8",
-            env={**(os.environ if env is None else env), "GIT_NO_LAZY_FETCH": "1"},
+            env={
+                **(os.environ if env is None else env),
+                "GIT_NO_LAZY_FETCH": "1",
+                "GIT_NO_REPLACE_OBJECTS": "1",
+            },
             errors="replace",
+            input=input,
             timeout=timeout,
         )
     except FileNotFoundError:

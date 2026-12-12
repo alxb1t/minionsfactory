@@ -5,6 +5,7 @@ Why: 0030-change-impact design D2…D5.
 
 import importlib.util
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -425,6 +426,26 @@ def test_the_page_defaults_to_the_primary_run_directory(
     assert not (worktree / ".minions").exists()
 
 
+_GIT = ["git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"]
+
+
+def _kwargs(cwd: Path) -> dict[str, object]:
+    """Return the keywords the runner gives `subprocess.run` for the collector."""
+    return {
+        "cwd": cwd,
+        "capture_output": True,
+        "encoding": "utf-8",
+        "env": {
+            **os.environ,
+            "GIT_NO_LAZY_FETCH": "1",
+            "GIT_NO_REPLACE_OBJECTS": "1",
+        },
+        "errors": "replace",
+        "input": None,
+        "timeout": 300,
+    }
+
+
 def _recording(
     monkeypatch: pytest.MonkeyPatch, *done: subprocess.CompletedProcess[str]
 ) -> list[tuple[list[str], dict[str, object]]]:
@@ -452,38 +473,27 @@ def test_pin_git_returns_the_stripped_stdout_and_raises_on_a_failed_exit(
         subprocess.CompletedProcess([], 128, "", "fatal: boom\n"),
     )
     assert metrics._git(tmp_path, "log", "-1") == "out"
-    assert seen == [
-        (
-            ["git", "log", "-1"],
-            {
-                "cwd": tmp_path,
-                "capture_output": True,
-                "text": True,
-                "check": True,
-                "timeout": 300,
-            },
-        )
-    ]
+    assert seen == [(_GIT + ["log", "-1"], _kwargs(tmp_path))]
     with pytest.raises(subprocess.CalledProcessError) as failed:
         metrics._git(tmp_path, "log")
     assert (failed.value.returncode, failed.value.stderr) == (128, "fatal: boom\n")
 
 
-def test_pin_git_a_missing_git_and_a_timeout_are_raw(
+def test_pin_git_a_missing_git_and_a_timeout_are_an_os_error(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def missing(*args: object, **kwargs: object) -> None:
         raise FileNotFoundError(2, "No such file or directory")
 
     monkeypatch.setattr(subprocess, "run", missing)
-    with pytest.raises(FileNotFoundError):
+    with pytest.raises(OSError, match=r"^git is missing$"):
         metrics._git(tmp_path, "log")
 
     def slow(*args: object, **kwargs: object) -> None:
         raise subprocess.TimeoutExpired(["git"], 300)
 
     monkeypatch.setattr(subprocess, "run", slow)
-    with pytest.raises(subprocess.TimeoutExpired):
+    with pytest.raises(OSError, match=r"^git log timed out$"):
         metrics._git(tmp_path, "log")
 
 
@@ -498,13 +508,10 @@ def test_pin_mf_version_asks_ls_files_then_describe(
     assert metrics.mf_version(tmp_path) == "v0.9-3-gabc"
     assert seen == [
         (
-            ["git", "ls-files", "--error-unmatch", "--full-name", "metrics.py"],
-            {"cwd": tmp_path, "capture_output": True, "text": True, "timeout": 300},
+            _GIT + ["ls-files", "--error-unmatch", "--full-name", "metrics.py"],
+            _kwargs(tmp_path),
         ),
-        (
-            ["git", "describe", "--tags", "--always", "--dirty"],
-            {"cwd": tmp_path, "capture_output": True, "text": True, "timeout": 300},
-        ),
+        (_GIT + ["describe", "--tags", "--always", "--dirty"], _kwargs(tmp_path)),
     ]
 
 
@@ -536,7 +543,7 @@ def test_pin_mf_version_a_checkout_not_tracking_the_collector_reads_the_release(
     assert len(seen) == 1
 
 
-def test_pin_mf_version_a_missing_git_reads_the_release_and_a_timeout_is_raw(
+def test_pin_mf_version_a_missing_git_and_a_timeout_read_the_release(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     release = tmp_path / "minionsfactory" / "v0.56.0"
@@ -554,5 +561,4 @@ def test_pin_mf_version_a_missing_git_reads_the_release_and_a_timeout_is_raw(
         raise subprocess.TimeoutExpired(["git"], 300)
 
     monkeypatch.setattr(subprocess, "run", slow)
-    with pytest.raises(subprocess.TimeoutExpired):
-        metrics.mf_version(package)
+    assert metrics.mf_version(package) == "v0.56.0"

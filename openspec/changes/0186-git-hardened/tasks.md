@@ -5,7 +5,7 @@ Every local git call runs through the home's runner: pin each wrapper, move them
 ## Progress
 
 - [x] 1 — pins · moderate
-- [ ] 2 — the runner and the cut · moderate
+- [x] 2 — the runner and the cut · moderate
 - [ ] 3 — converge · hard
 - [ ] 4 — the rest · moderate
 - [ ] 5 — the record · moderate
@@ -39,23 +39,23 @@ Each pin reaches the code by what it runs, per [D12](design.md#d12), and holds o
 
 The runner gains its guard and `input` first, then each wrapper of the cut, plan, build and release moves onto it, per [D1](design.md#d1), [D8](design.md#d8) and [D9](design.md#d9).
 
-- [ ] 2.1 **HALT CHECK** `skills/mflib/git.py` holds no `input` yet.
+- [x] 2.1 **HALT CHECK** `skills/mflib/git.py` holds no `input` yet.
   Verify: `git grep -c -F input -- skills/mflib/git.py` exits `1`.
-- [ ] 2.2 In `skills/mflib/git.py`, give `run` an `input` parameter passed to `subprocess.run`, and set `GIT_NO_REPLACE_OBJECTS=1` beside `GIT_NO_LAZY_FETCH=1` over the environment; say both in its docstring.
+- [x] 2.2 In `skills/mflib/git.py`, give `run` an `input` parameter passed to `subprocess.run`, and set `GIT_NO_REPLACE_OBJECTS=1` beside `GIT_NO_LAZY_FETCH=1` over the environment; say both in its docstring.
   Verify: `git grep -l -F GIT_NO_REPLACE_OBJECTS -- skills/mflib/git.py` prints `skills/mflib/git.py`.
-- [ ] 2.3 Edit the 8a pins that name the runner's environment and keywords in `tests/test_git.py` and `tests/test_integrate.py`, and add a test of `input` and of the replace guard, naming `GIT_NO_REPLACE_OBJECTS`, in `tests/test_git.py`.
+- [x] 2.3 Edit the 8a pins that name the runner's environment and keywords in `tests/test_git.py` and `tests/test_integrate.py`, and add a test of `input` and of the replace guard, naming `GIT_NO_REPLACE_OBJECTS`, in `tests/test_git.py`.
   Verify: `git grep -l -F GIT_NO_REPLACE_OBJECTS -- tests/test_git.py` prints `tests/test_git.py`; `uv run pytest tests/test_git.py tests/test_integrate.py -q` exits `0`.
-- [ ] 2.4 Move `awake.py`'s `_record`, `cut_pre.py`'s `_git` and `facts.py`'s `_git` onto `mflib.git.run` per [the table](design.md#the-wrappers), `awake.py` with `LC_ALL=C` set over `os.environ` in its `env`; no `["git"` list is left in them; add `git.py` to their rows of `docs/modules.md`.
+- [x] 2.4 Move `awake.py`'s `_record`, `cut_pre.py`'s `_git` and `facts.py`'s `_git` onto `mflib.git.run` per [the table](design.md#the-wrappers), `awake.py` with `LC_ALL=C` set over `os.environ` in its `env`; no `["git"` list is left in them; add `git.py` to their rows of `docs/modules.md`.
   Verify: `git grep -c -F '["git"' -- skills/mf-cut-change/scripts/awake.py skills/mf-cut-change/scripts/cut_pre.py skills/mf-cut-change/scripts/facts.py` prints nothing.
-- [ ] 2.5 Move `cut_check.py`'s `_git` and `cut_context.py`'s `git show` and `git rev-parse` calls onto `mflib.git.run`, so no `_spawn(["git"`, `_run(["git"` or `["git", "rev-parse"` is left; `_spawn` and `_run` stay for the programs that are no git; add `git.py` to their rows.
+- [x] 2.5 Move `cut_check.py`'s `_git` and `cut_context.py`'s `git show` and `git rev-parse` calls onto `mflib.git.run`, so no `_spawn(["git"`, `_run(["git"` or `["git", "rev-parse"` is left; `_spawn` and `_run` stay for the programs that are no git; add `git.py` to their rows.
   Verify: `git grep -c -F -e '_spawn(["git"' -e '_run(["git"' -e '["git", "rev-parse"' -- skills/mf-cut-change/scripts/cut_check.py skills/mf-cut-change/scripts/cut_context.py` prints nothing.
-- [ ] 2.6 Move `verify_check.py`'s `_git`, `Head.run`, `resolves`, `index` and `export` onto `mflib.git.run`, so no `_spawn(["git"`, `argv = ["git"` or `_spawn(argv, "git grep"` is left; `export` writes the tar with `-o` into the scratch directory per [D10](design.md#d10); `search`'s `git` head stays and `Head.run` passes its tail to `run`; `_spawn` stays for `grep`; add `git.py` to its row.
+- [x] 2.6 Move `verify_check.py`'s `_git`, `Head.run`, `resolves`, `index` and `export` onto `mflib.git.run`, so no `_spawn(["git"`, `argv = ["git"` or `_spawn(argv, "git grep"` is left; `export` writes the tar with `-o` into the scratch directory per [D10](design.md#d10); `search`'s `git` head stays and `Head.run` passes its tail to `run`; `_spawn` stays for `grep`; add `git.py` to its row.
   Verify: `git grep -c -F -e '_spawn(["git"' -e 'argv = ["git"' -e '_spawn(argv, "git grep"' -- skills/mf-cut-change/scripts/verify_check.py` prints nothing.
-- [ ] 2.7 Move `roadmap.py`'s `git`, `brief_check.py`'s `write` and the build's `metrics.py` `_git` and `mf_version` onto `mflib.git.run`, so no `["git"` is left; add `git.py` to their rows.
+- [x] 2.7 Move `roadmap.py`'s `git`, `brief_check.py`'s `write` and the build's `metrics.py` `_git` and `mf_version` onto `mflib.git.run`, so no `["git"` is left; add `git.py` to their rows.
   Verify: `git grep -c -F '["git"' -- skills/mf-plan/scripts/roadmap.py skills/mf-plan/scripts/brief_check.py skills/mf-build/scripts/metrics.py` prints nothing.
-- [ ] 2.8 Move the release's `Git.result` and `next_tag.py`'s calls onto `mflib.git.run`, so no `["git"` is left, the run options ahead of `args` only under `--run`; `_exec` stays for the programs that are no git; add `git.py` to the row of `next_tag.py`.
+- [x] 2.8 Move the release's `Git.result` and `next_tag.py`'s calls onto `mflib.git.run`, so no `["git"` is left, the run options ahead of `args` only under `--run`; `_exec` stays for the programs that are no git; add `git.py` to the row of `next_tag.py`.
   Verify: `git grep -c -F '["git"' -- skills/mf-release/scripts/release.py skills/mf-release/scripts/next_tag.py` prints nothing.
-- [ ] 2.9 Edit each phase-1 pin whose text and keywords [D3](design.md#d3) and [D9](design.md#d9) change, in the test files of 1.3, 1.7, 1.8 and 1.9, and pin the runner's words for a missing git and a timeout there.
+- [x] 2.9 Edit each phase-1 pin whose text and keywords [D3](design.md#d3) and [D9](design.md#d9) change, in the test files of 1.3, 1.7, 1.8 and 1.9, and pin the runner's words for a missing git and a timeout there.
   Verify: `uv run pytest tests/test_release.py tests/test_next_tag.py tests/test_cut_check.py tests/test_cut_context.py tests/test_cut_pre.py tests/test_facts.py tests/test_verify_check.py tests/test_awake.py tests/test_metrics.py tests/test_roadmap.py tests/test_brief_check.py tests/test_structure.py -q` exits `0`.
 
 ## 3 — converge

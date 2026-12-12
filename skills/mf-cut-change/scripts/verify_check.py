@@ -10,7 +10,6 @@ Why: 0066-plan-halts design D1.
 """
 
 import argparse
-import io
 import os
 import re
 import runpy
@@ -22,6 +21,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any, NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import mflib.git
 import mflib.halts
 
 TIMEOUT_SECONDS = 60
@@ -116,11 +116,21 @@ def _spawn(
         raise Stop(2, f"verify: cannot check — {what} timed out") from None
 
 
-def _git(argv: list[str], what: str, env: dict[str, str] | None = None) -> bytes:
+def _ran(
+    args: list[str], env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess[str]:
+    """Return a finished git command run here; a missing git or a timeout stops."""
+    try:
+        return mflib.git.run(Path.cwd(), *args, env=env, timeout=TIMEOUT_SECONDS)
+    except mflib.git.Unavailable as error:
+        raise Stop(2, f"verify: cannot check — {error}") from None
+
+
+def _git(argv: list[str], what: str, env: dict[str, str] | None = None) -> str:
     """Return a git command's stdout, run here; a failure stops with exit 2."""
-    done = _spawn(["git", *argv], what, Path.cwd(), env)
+    done = _ran(argv, env)
     if done.returncode != 0:
-        first = done.stderr.decode(errors="replace").strip().partition("\n")[0]
+        first = done.stderr.strip().partition("\n")[0]
         raise Stop(2, f"verify: cannot check — {what} failed: {first}")
     return done.stdout
 
@@ -270,21 +280,22 @@ class Head:
         """
         argv = query.argv
         if argv[0] == "grep":
-            done = _spawn(argv, "grep", self.export())
-        elif query.revision is not None and self.resolves(query.revision):
-            done = _spawn(argv, "git grep", Path.cwd())
+            found = _spawn(argv, "grep", self.export())
+            out = found.stdout.decode(errors="replace")
+            err = found.stderr.decode(errors="replace").splitlines()
         else:
-            argv = [*argv[:2], "--cached", *argv[2:]]
-            done = _spawn(argv, "git grep", Path.cwd(), self.index())
-        err = done.stderr.decode(errors="replace").splitlines()
-        if argv[0] == "git" and done.returncode > 1:
-            raise Unparsed(f"git grep failed: {(err or ['no message'])[0]}")
-        return done.stdout.decode(errors="replace").splitlines() + err
+            if query.revision is not None and self.resolves(query.revision):
+                done = _ran(argv[1:])
+            else:
+                done = _ran([*argv[1:2], "--cached", *argv[2:]], self.index())
+            out, err = done.stdout, done.stderr.splitlines()
+            if done.returncode > 1:
+                raise Unparsed(f"git grep failed: {(err or ['no message'])[0]}")
+        return out.splitlines() + err
 
     def resolves(self, word: str) -> bool:
         """Return whether git reads `word` as a revision, as `git grep` does."""
-        argv = ["git", "rev-parse", "--verify", "--quiet", word]
-        return _spawn(argv, "git rev-parse", Path.cwd()).returncode == 0
+        return _ran(["rev-parse", "--verify", "--quiet", word]).returncode == 0
 
     def outside(self, path: str, git: bool) -> bool:
         """Return whether a search's path is absolute, climbs, or leaves HEAD's tree.
@@ -302,9 +313,10 @@ class Head:
     def export(self) -> Path:
         """Return HEAD's tree, written out once; a link out of it raises `Unparsed`."""
         if self.tree is None:
-            archive = _git(["archive", "--format=tar", "HEAD"], "git archive")
+            archive = self.scratch / "tree.tar"
+            _git(["archive", "--format=tar", "-o", str(archive), "HEAD"], "git archive")
             self.tree = self.scratch / "tree"
-            with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+            with tarfile.open(archive) as tar:
                 try:
                     tar.extractall(self.tree, filter="data")
                 except tarfile.TarError as error:

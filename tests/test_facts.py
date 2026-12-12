@@ -4,6 +4,7 @@ Why: 0106-cut-scripts design D4.
 """
 
 import importlib.util
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -608,13 +609,20 @@ def test_pin_git_returns_the_finished_call_under_its_options(
     assert facts._git("diff", "--quiet") is done
     assert seen == [
         (
-            ["git", "diff", "--quiet"],
+            ["git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"]
+            + ["diff", "--quiet"],
             {
+                "cwd": Path(),
                 "capture_output": True,
-                "text": True,
+                "encoding": "utf-8",
+                "env": {
+                    **os.environ,
+                    "GIT_NO_LAZY_FETCH": "1",
+                    "GIT_NO_REPLACE_OBJECTS": "1",
+                },
                 "errors": "replace",
+                "input": None,
                 "timeout": 60,
-                "check": False,
             },
         )
     ]
@@ -644,7 +652,7 @@ def test_pin_git_a_missing_git_and_a_timeout_stop_with_2(
         facts._git("log")
     assert (absent.value.code, str(absent.value)) == (
         2,
-        "facts: cannot place — git: [Errno 2] No such file or directory",
+        "facts: cannot place — git: git is missing",
     )
 
     def slow(*args: object, **kwargs: object) -> None:
@@ -655,5 +663,15 @@ def test_pin_git_a_missing_git_and_a_timeout_stop_with_2(
         facts._git("log")
     assert (late.value.code, str(late.value)) == (
         2,
-        "facts: cannot place — git: Command '['git']' timed out after 60 seconds",
+        "facts: cannot place — git: git log timed out",
+    )
+
+    def denied(*args: object, **kwargs: object) -> None:
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(subprocess, "run", denied)
+    with pytest.raises(facts.Stop) as refused:
+        facts._git("log")
+    assert (
+        str(refused.value) == "facts: cannot place — git: [Errno 13] Permission denied"
     )

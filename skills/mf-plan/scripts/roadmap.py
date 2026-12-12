@@ -11,12 +11,12 @@ Why: 0181-autonomous-plan design D25 and D26.
 
 import argparse
 import re
-import subprocess
 import sys
 from pathlib import Path
 from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import mflib.git
 import mflib.layout
 import mflib.line
 
@@ -44,17 +44,11 @@ class Row(NamedTuple):
 def git(*args: str) -> str:
     """Return git's output; raise `Refused` with its message when it fails."""
     try:
-        done = subprocess.run(
-            ["git", *args],
-            capture_output=True,
-            text=True,
-            check=True,
-            timeout=TIMEOUT_SECONDS,
-        )
-    except subprocess.CalledProcessError as error:
-        raise Refused(error.stderr.strip()) from error
-    except (OSError, subprocess.SubprocessError) as error:
+        done = mflib.git.run(Path(), *args, timeout=TIMEOUT_SECONDS)
+    except (OSError, mflib.git.Unavailable) as error:
         raise Refused(f"cannot run git: {error}") from error
+    if done.returncode != 0:
+        raise Refused(done.stderr.strip())
     return done.stdout
 
 

@@ -13,7 +13,6 @@ import html
 import json
 import re
 import runpy
-import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -23,6 +22,7 @@ from markdown_it import MarkdownIt
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import mflib.brief
+import mflib.git
 import mflib.layout
 import mflib.line
 import mflib.modelsfile
@@ -328,23 +328,23 @@ def write(change: str, text: str) -> int:
         print(f"brief: cannot write — not a change id: `{change}`")
         return 2
     shown = mflib.layout.models_file(Path(), change)
+    why: str | None = None
     try:
-        common = subprocess.run(
-            ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            check=True,
-            timeout=mflib.line.GIT_TIMEOUT,
-        ).stdout.strip()
-        mflib.modelsfile.write(mflib.layout.primary_of(common), change, text)
-    except subprocess.CalledProcessError as error:
-        why = next(iter(error.stderr.splitlines()), f"git exit {error.returncode}")
-    except (OSError, subprocess.TimeoutExpired) as error:
+        common = mflib.git.run(
+            Path(), "rev-parse", "--path-format=absolute", "--git-common-dir"
+        )
+        if common.returncode != 0:
+            why = next(
+                iter(common.stderr.splitlines()), f"git exit {common.returncode}"
+            )
+        else:
+            primary = mflib.layout.primary_of(common.stdout.strip())
+            mflib.modelsfile.write(primary, change, text)
+    except (OSError, mflib.git.Unavailable) as error:
         why = str(error)
     except mflib.modelsfile.statefile.WriteFailed as error:
         why = f"{shown}: {error.error.strerror}"
-    else:
+    if why is None:
         print(f"brief: wrote {shown}")
         return 0
     print(f"brief: cannot write — {why}")

@@ -10,11 +10,11 @@ Why: 0081-cut-awake design D1.
 import argparse
 import os
 import signal
-import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import mflib.git
 import mflib.layout
 import mflib.line
 import mflib.platform
@@ -37,12 +37,15 @@ def _record(change_id: str) -> Path:
     """
     if not CHANGE_ID.fullmatch(change_id):
         raise Stop(f"awake: cannot run — not a change id: {change_id}")
-    done = subprocess.run(
-        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
-        capture_output=True,
-        text=True,
-        timeout=TIMEOUT_SECONDS,
-    )
+    try:
+        done = mflib.git.run(
+            Path(),
+            *("rev-parse", "--path-format=absolute", "--git-common-dir"),
+            env={**os.environ, "LC_ALL": "C"},
+            timeout=TIMEOUT_SECONDS,
+        )
+    except mflib.git.Unavailable as error:
+        raise Stop(f"awake: cannot run — {error}") from None
     if done.returncode != 0 and "not a git repository" in done.stderr:
         raise Stop("awake: cannot run — not in a git repository")
     if done.returncode != 0:

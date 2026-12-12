@@ -3,6 +3,7 @@
 Why: 0047-version-at-merge design D2.
 """
 
+import os
 import runpy
 import subprocess
 import sys
@@ -79,6 +80,26 @@ def _answers(
     return seen
 
 
+_GIT = ["git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"]
+
+
+def _kwargs() -> dict[str, Any]:
+    """Return the keywords the runner gives `subprocess.run` here."""
+    return {
+        "cwd": Path(),
+        "capture_output": True,
+        "encoding": "utf-8",
+        "env": {
+            **os.environ,
+            "GIT_NO_LAZY_FETCH": "1",
+            "GIT_NO_REPLACE_OBJECTS": "1",
+        },
+        "errors": "replace",
+        "input": None,
+        "timeout": 60,
+    }
+
+
 def test_the_calls_pin_their_argv_and_options(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -92,13 +113,10 @@ def test_the_calls_pin_their_argv_and_options(
     assert capsys.readouterr().out == "v0.11.0\n"
     assert seen == [
         (
-            ["git", "symbolic-ref", "--short", "refs/remotes/origin/HEAD"],
-            {"capture_output": True, "text": True, "check": False, "timeout": 60},
+            _GIT + ["symbolic-ref", "--short", "refs/remotes/origin/HEAD"],
+            _kwargs(),
         ),
-        (
-            ["git", "tag", "--list", "v*", "--merged", "trunk"],
-            {"capture_output": True, "text": True, "check": True, "timeout": 60},
-        ),
+        (_GIT + ["tag", "--list", "v*", "--merged", "trunk"], _kwargs()),
     ]
 
 
@@ -113,15 +131,18 @@ def test_no_origin_head_names_main(monkeypatch: pytest.MonkeyPatch) -> None:
     [
         (
             FileNotFoundError(2, "No such file or directory"),
-            "next_tag: cannot run — [Errno 2] No such file or directory",
+            "next_tag: cannot run — git is missing",
         ),
         (
             subprocess.TimeoutExpired(["git", "tag"], 60),
-            "next_tag: cannot run — "
-            "Command '['git', 'tag']' timed out after 60 seconds",
+            "next_tag: cannot run — git symbolic-ref timed out",
+        ),
+        (
+            PermissionError(13, "Permission denied"),
+            "next_tag: cannot run — [Errno 13] Permission denied",
         ),
     ],
-    ids=["missing", "timeout"],
+    ids=["missing", "timeout", "denied"],
 )
 def test_a_call_that_cannot_run_exits_2_on_stderr(
     monkeypatch: pytest.MonkeyPatch,
@@ -146,18 +167,17 @@ def test_a_failed_listing_exits_2_on_stderr(
     script = _script()
 
     def run(argv: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:  # noqa: ANN401
-        if kwargs["check"]:
-            raise subprocess.CalledProcessError(128, argv)
+        if "tag" in argv:
+            return subprocess.CompletedProcess(argv, 128, "", "")
         return subprocess.CompletedProcess(argv, 0, "origin/main\n", "")
 
     monkeypatch.setattr(subprocess, "run", run)
     assert script["main"](["patch"]) == 2
     captured = capsys.readouterr()
     assert captured.out == ""
-    assert captured.err == (
-        "next_tag: cannot run — Command '['git', 'tag', '--list', 'v*', "
-        "'--merged', 'main']' returned non-zero exit status 128.\n"
-    )
+    listing = [*_GIT, "tag", "--list", "v*", "--merged", "main"]
+    said = f"Command '{listing}' returned non-zero exit status 128."
+    assert captured.err == f"next_tag: cannot run — {said}\n"
 
 
 @pytest.mark.slow
