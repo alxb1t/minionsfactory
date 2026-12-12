@@ -19,6 +19,7 @@ from types import ModuleType
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import mflib.brief
 import mflib.debtfile
 import mflib.layout
 import mflib.line
@@ -32,20 +33,11 @@ FACTS = SCRIPTS / "facts.py"
 BUNDLE = SCRIPTS.parents[1] / "mf-converge" / "scripts" / "bundle.py"
 SLICE_LINES = 80
 TIMEOUT_SECONDS = 60
-FOR_THE_CUT = "## For the cut"
-ITEM_HEAD = re.compile(r"\d+\. (\S.*)")
 REQUIREMENT = "### Requirement: "
 FENCE = "~~~~"
 CHANGE_ID = mflib.line.CHANGE_ID
-PHASES = "## Phases"
-DECISIONS = "## Decisions"
-DEPENDENCIES = "## Dependencies"
-NOT_IN_THIS = "## Not in this"
 FRONT_KEYS = ("after", "beside", "debt")
-PHASE_HEAD = re.compile(r"(\d+) {2,}(\S.*)")
-RATED = re.compile(rf"(.*) · ({'|'.join(mflib.line.RATINGS)})\b")
 DECISION_ID = re.compile(r"[QC]\d+")
-FENCE_OPENERS = ("```", "~~~")
 # The headings of each artifact in order, per the cut's rule A1.
 SKELETONS = {
     "proposal.md": """\
@@ -241,19 +233,6 @@ def outside_lines(brief: Path) -> list[str]:
     return done.stdout.splitlines()
 
 
-def item_parts(sections: dict[str, list[str]], slug: str) -> list[str] | None:
-    """Return the ` · ` parts of the `## For the cut` item `slug` heads, or None.
-
-    e.g. "1. **`a-b`** · `minor`" → ["**`a-b`**", "`minor`"]
-    """
-    for line in sections.get(FOR_THE_CUT, []):
-        if head := ITEM_HEAD.match(line):
-            parts = [part.strip() for part in head[1].split(" · ")]
-            if parts[0].strip("*` ") == slug:
-                return parts
-    return None
-
-
 def cite_lines(cite: tuple[str, int, int]) -> list[str]:
     """Return a cite's numbered lines at HEAD, cut at `SLICE_LINES`, or one saying none.
 
@@ -389,7 +368,8 @@ def debt_section(item: list[str] | None, placed: list[Any]) -> str:
     except mflib.debtfile.Unreadable as unread:
         raise Stop(2, f"cut_context: cannot write — {unread.reason}") from None
     cited = {cite.path for one in placed for cite in one.cites}
-    listed = set(_ids(item_flags(item or []).get("debt", "")))
+    flags = mflib.brief.item_flags(item or [])
+    listed = set(mflib.brief.id_list(flags.get("debt", "")))
     pool = mflib.debtfile.pool(folder.cards, old)
     kept = [
         card.strip()
@@ -398,23 +378,6 @@ def debt_section(item: list[str] | None, placed: list[Any]) -> str:
     ]
     bad = [f"Bad debt entry, read past — {reason}" for reason in folder.bad]
     return _section("Debt cards", [*kept, *bad])
-
-
-def item_flags(parts: list[str]) -> dict[str, str]:
-    """Return each `key: value` part of an item, from its third part on.
-
-    e.g. ["**`a`**", "`minor`", "after: none", "debt: [x]"] → {"after": "none", ...}
-    """
-    flags = (part.partition(":") for part in parts[2:])
-    return {key.strip(): value.strip() for key, _, value in flags}
-
-
-def _ids(value: str) -> list[str]:
-    """Return the ids of a `[a, b]` list, a bare one or `none`.
-
-    e.g. "[0113·S4, 0114·S1]" → ["0113·S4", "0114·S1"]
-    """
-    return [one for entry in value.split(",") if (one := entry.strip("[]` "))]
 
 
 def skeletons_section() -> str:
@@ -474,7 +437,7 @@ def pack(brief: Path, change: str) -> int:
     slug = _slug(change)
     text = _read(brief)
     sections = brief_sections(brief)
-    item = item_parts(sections, slug)
+    item = mflib.brief.item_parts(sections, slug)
     facts_text, placed = facts_section(brief)
     named, index = requirements_sections(brief)
     parts = [
@@ -515,48 +478,26 @@ def title_of(slug: str) -> str:
     return words[:1].upper() + words[1:]
 
 
-def _cells(line: str) -> list[str]:
-    """Return a table row's cells, split on `|` outside code spans and escapes.
-
-    e.g. "| a | `b | c` |" → ["a", "`b | c`"]
-    """
-    cells: list[str] = []
-    current, code, previous = "", False, ""
-    for char in line.strip():
-        code ^= char == "`"
-        if char == "|" and not code and previous != "\\":
-            cells.append(current.strip())
-            current = ""
-        else:
-            current += char
-        previous = char
-    return cells[1:]
-
-
-def _rows(lines: list[str]) -> list[list[str]]:
-    """Return the cells of each table row among `lines`."""
-    return [_cells(line) for line in lines if line.lstrip().startswith("|")]
-
-
 def proposal_text(sections: dict[str, list[str]], slug: str) -> str:
     """Return the proposal scaffold: frontmatter, title, one line, what is out.
 
     A slug with no `## For the cut` item stops with exit 2.
     """
-    item = item_parts(sections, slug)
+    item = mflib.brief.item_parts(sections, slug)
     if item is None or len(item) < 2:
         raise Stop(2, f"cut_context: cannot write — no `## For the cut` item `{slug}`")
-    flags = item_flags(item)
+    flags = mflib.brief.item_flags(item)
     front = [f"bump: {item[1].strip('` ')}"]
     for key in FRONT_KEYS:
-        ids = [one for one in _ids(flags.get(key, "")) if one != "none"]
+        ids = [one for one in mflib.brief.id_list(flags.get(key, "")) if one != "none"]
         if ids:
             front.append(f"{key}: [{', '.join(ids)}]")
     under = next(
         (lines for head, lines in sections.items() if head.startswith("# ")), []
     )
     one = next((line.strip().strip("*") for line in under if line.strip()), "")
-    out = [line.rstrip() for line in sections.get(NOT_IN_THIS, []) if line.strip()]
+    named = sections.get(mflib.brief.NOT_IN_THIS, [])
+    out = [line.rstrip() for line in named if line.strip()]
     return "\n".join(
         ["---", *front, "---", "", f"# {title_of(slug)}", "", one, ""]
         + ["## Not in this change", "", *(out or ["None."])]
@@ -572,7 +513,7 @@ def design_text(sections: dict[str, list[str]], slug: str) -> str:
     """
     kept = [
         cells
-        for cells in _rows(sections.get(DECISIONS, []))
+        for cells in mflib.brief.line_rows(sections.get(mflib.brief.DECISIONS, []))
         if len(cells) >= 3
         and DECISION_ID.fullmatch(cells[0].strip("*` "))
         and cells[1] != "—"
@@ -583,7 +524,7 @@ def design_text(sections: dict[str, list[str]], slug: str) -> str:
     ]
     mine = [
         cells[1:4]
-        for cells in _rows(sections.get(DEPENDENCIES, []))
+        for cells in mflib.brief.line_rows(sections.get(mflib.brief.DEPENDENCIES, []))
         if len(cells) >= 4 and cells[0].strip("*` ") == slug
     ]
     needs = (
@@ -593,38 +534,24 @@ def design_text(sections: dict[str, list[str]], slug: str) -> str:
         else ["None."]
     )
     return "\n".join(
-        [f"# {title_of(slug)} — design", "", DECISIONS, ""]
+        [f"# {title_of(slug)} — design", "", mflib.brief.DECISIONS, ""]
         + ["| id | decision | because | rejected |", "|---|---|---|---|", *table]
-        + ["", DEPENDENCIES, "", *needs, ""]
+        + ["", mflib.brief.DEPENDENCIES, "", *needs, ""]
     )
 
 
 def phases(sections: dict[str, list[str]]) -> list[tuple[str, str, str]]:
     """Return `(number, title, rating)` of each phase of the brief's `## Phases`.
 
-    A phase starts at `<n>  <text>` and runs over the lines indented below it; one
-    with no ` · hard` or ` · moderate` stops with exit 1.
+    One with no ` · hard` or ` · moderate` stops with exit 1, per the home's `phases`.
     """
-    body = [
-        line
-        for line in sections.get(PHASES, [])
-        if line.strip() and not line.lstrip().startswith(FENCE_OPENERS)
-    ]
-    margin = min((len(line) - len(line.lstrip()) for line in body), default=0)
-    found: list[list[str]] = []
-    for line in body:
-        indent = len(line) - len(line.lstrip())
-        head = PHASE_HEAD.fullmatch(line.strip()) if indent == margin else None
-        if head:
-            found.append([head[1], head[2]])
-        elif found and indent > margin:
-            found[-1].append(line.strip())
     done: list[tuple[str, str, str]] = []
-    for number, *words in found:
-        rated = RATED.match(" ".join(" ".join(words).split()))
-        if rated is None:
+    for number, title, rating in mflib.brief.phases(
+        sections.get(mflib.brief.PHASES, [])
+    ):
+        if rating is None:
             raise Stop(1, f"cut_context: scaffold — phase {number} has no rating")
-        done.append((number, rated[1], rated[2]))
+        done.append((number, title, rating))
     return done
 
 

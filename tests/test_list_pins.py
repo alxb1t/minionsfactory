@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from mflib import brief as schema
 from mflib import line, queue
 
 _REPO = Path(__file__).resolve().parent.parent
@@ -59,7 +60,7 @@ def test_the_conductor_lists_hold() -> None:
 
 
 def test_the_brief_lists_hold() -> None:
-    brief = _names(_BRIEF)
+    brief = vars(schema)
 
     assert brief["BUMPS"] == ("minor", "patch")
     assert brief["STATIONS"] == ("build", "converge", "release", "cut")

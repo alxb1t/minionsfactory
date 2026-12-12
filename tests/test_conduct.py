@@ -51,6 +51,7 @@ from fake_worker import (
     _findings,
     _git,
 )
+from mflib import brief as schema
 from mflib import commits, layout, marks, platform, runlog
 from old_layout import ENTRIES, LOG, ROLES
 from old_layout import plant as plant_old
@@ -6092,7 +6093,7 @@ def test_a_cut_queues_a_codex_fixer(tmp_path: Path, fake: Callable[..., Path]) -
 
 
 def test_an_npm_row_is_plain_only_at_an_exact_version() -> None:
-    plain_row = _conduct()["_plain_row"]
+    plain_row = schema.plain_row
     plain = (
         ("npm:vue", "3.5.43"),
         ("npm:@vitejs/plugin-vue", "6.0.1"),

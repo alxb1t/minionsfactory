@@ -20,7 +20,6 @@ _SEATS = {"conductor": "skills/mf-ship/scripts/", "home": "skills/mflib/"}
 
 LOADS_OUTSIDE: frozenset[tuple[str, str]] = frozenset(
     {
-        ("brief_check.py", "conduct.py"),
         ("brief_check.py", "verify_check.py"),
         ("converge.py", "integrate.py"),
         ("cut_check.py", "gate_check.py"),
@@ -39,11 +38,9 @@ LOADS_OUTSIDE: frozenset[tuple[str, str]] = frozenset(
         ("viewer.py", "converge.py"),
     }
 )
-CYCLE_FILES: frozenset[str] = frozenset({"brief_check.py", "conduct.py"})
+CYCLE_FILES: frozenset[str] = frozenset()
 PRIVATE_REACH: frozenset[tuple[str, str]] = frozenset(
     {
-        ("brief_check.py", "_plain_row"),
-        ("brief_check.py", "_rows"),
         ("review_metrics.py", "_STYLE"),
         ("viewer.py", "_build_halt"),
         ("viewer.py", "_claim"),
@@ -67,8 +64,6 @@ LAYOUT_SITES: frozenset[tuple[str, str]] = frozenset(
 )
 FORMAT_SITES: frozenset[tuple[str, str]] = frozenset(
     {
-        # the Acceptance pattern, no card
-        ("brief_check.py", "- **"),
         # the spec template, no card
         ("cut_context.py", "- **"),
     }

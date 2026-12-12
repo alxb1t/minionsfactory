@@ -9,7 +9,7 @@ The layers:
 - **`station`** — a station's own scripts.
 - **`reader`** — the operator's readers of run data, and the metric scripts.
 - **`gate`** — the scripts `make gate` and `make corpus` run, the setup script a cloud environment runs, and the script CI's `tag` job runs.
-- **`home`** — the shared home, `skills/mflib/`: the port to the OS, the layout of the run directory and of the home folder, the formats of the state files, the line's own words, in `line.py`, the commit subjects and trailers, in `commits.py`, and the halt kinds' words, in `halts.py`.
+- **`home`** — the shared home, `skills/mflib/`: the port to the OS, the layout of the run directory and of the home folder, the formats of the state files, the line's own words, in `line.py`, the commit subjects and trailers, in `commits.py`, the halt kinds' words, in `halts.py`, and the brief's schema, in `brief.py`.
 
 A row gives a path once, and `check_map` fails on a `conductor` or `home` row outside its folder.
 
@@ -47,22 +47,23 @@ name `integrate.py`, `"run integrate.py"` names nothing. The `names` cell lists 
 | `skills/mf-converge/scripts/stamp.py` | station | statuslog.py |
 | `skills/mf-cut-change/scripts/awake.py` | station | layout.py, line.py, platform.py |
 | `skills/mf-cut-change/scripts/cut_check.py` | station | cut_pre.py, gate_check.py, halts.py, layout.py, line.py, plan_check.py, verify_check.py |
-| `skills/mf-cut-change/scripts/cut_context.py` | station | brief_check.py, bundle.py, debtfile.py, facts.py, layout.py, line.py, statefile.py |
+| `skills/mf-cut-change/scripts/cut_context.py` | station | brief.py, brief_check.py, bundle.py, debtfile.py, facts.py, layout.py, line.py, statefile.py |
 | `skills/mf-cut-change/scripts/cut_pre.py` | station | layout.py, line.py, statefile.py |
 | `skills/mf-cut-change/scripts/facts.py` | station | brief_check.py, statefile.py |
 | `skills/mf-cut-change/scripts/verify_check.py` | station | cut_pre.py, halts.py, plan_check.py |
 | `skills/mf-integrate/scripts/integrate.py` | station | commits.py, findings.py, layout.py, line.py, marks.py |
 | `skills/mf-mutate/scripts/mutate.py` | reader | layout.py, operators.py, statefile.py |
 | `skills/mf-mutate/scripts/operators.py` | reader | — |
-| `skills/mf-plan/scripts/brief_check.py` | station | conduct.py, layout.py, line.py, modelsfile.py, verify_check.py |
+| `skills/mf-plan/scripts/brief_check.py` | station | brief.py, layout.py, line.py, modelsfile.py, verify_check.py |
 | `skills/mf-plan/scripts/roadmap.py` | station | layout.py, line.py |
 | `skills/mf-release/scripts/next_tag.py` | station | line.py |
 | `skills/mf-release/scripts/release.py` | station | commits.py, debtfile.py, findings.py, gate_check.py, gate_run.py, halts.py, judged.py, layout.py, line.py, marks.py, metrics.py, modelsfile.py, next_tag.py, statefile.py |
 | `skills/mf-review-metrics/scripts/review_metrics.py` | reader | conduct.py, eras.py, findings.py, kept.py, layout.py, line.py, metrics.py, overlap.py, prices.py, runlog.py, statuslog.py |
-| `skills/mf-ship/scripts/conduct.py` | conductor | brief_check.py, claim.py, commits.py, converge.py, cut_check.py, debtfile.py, findings.py, gate_run.py, halts.py, integrate.py, judged.py, kept.py, layout.py, line.py, marks.py, metrics.py, modelsfile.py, pin.py, plan_check.py, platform.py, queue.py, release.py, releases.py, roadmap.py, runlog.py, statefile.py, statuslog.py |
+| `skills/mf-ship/scripts/conduct.py` | conductor | brief.py, brief_check.py, claim.py, commits.py, converge.py, cut_check.py, debtfile.py, findings.py, gate_run.py, halts.py, integrate.py, judged.py, kept.py, layout.py, line.py, marks.py, metrics.py, modelsfile.py, pin.py, plan_check.py, platform.py, queue.py, release.py, releases.py, roadmap.py, runlog.py, statefile.py, statuslog.py |
 | `skills/mf-ship/scripts/pin.py` | conductor | kept.py, layout.py, line.py |
 | `skills/mf-ui/scripts/viewer.py` | reader | conduct.py, converge.py, findings.py, halts.py, kept.py, layout.py, line.py, platform.py, queue.py, runlog.py, statefile.py, statuslog.py |
 | `skills/mflib/__init__.py` | home | — |
+| `skills/mflib/brief.py` | home | line.py, modelsfile.py |
 | `skills/mflib/claim.py` | home | layout.py, statefile.py |
 | `skills/mflib/commits.py` | home | layout.py |
 | `skills/mflib/debtfile.py` | home | findings.py, kept.py, layout.py, statefile.py |

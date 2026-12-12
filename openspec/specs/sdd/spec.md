@@ -3615,7 +3615,7 @@ line of `## For the cut` is none of: a blank line; a head, opening
 `<n>. ` and one space at the line's start; under a head, a `- models: ` or `- **Acceptance:** ` line indented three spaces or
 as far as its head's text; a line indented at least two spaces past its Acceptance line, after that line or its
 continuation; or the cut's `Cut <YYYY-MM-DD> as <id> at <sha>.` line. It SHALL also exit 1 when a head names a slug, an
-`after` entry or a `beside` entry that `conduct.py`'s `SLUG` refuses, a bump other than `minor` or `patch`, no `after:` or
+`after` entry or a `beside` entry that the home's `SLUG` of `skills/mflib/line.py` refuses, a bump other than `minor` or `patch`, no `after:` or
 more than one, or more than one `beside:`, or when an item has no `models:` line, more
 than one, or one not naming the build, converge, release and cut station in order, then any of the build-moderate,
 build-close, conformance, adversarial and fix parts in that order, each with a model and effort of `[A-Za-z0-9._-]` alone, then at most a
@@ -3635,7 +3635,9 @@ one of them as written; a line inside a fenced or indented code block SHALL be n
 package, constraint and why whose every row names a `## For the cut` item's slug, a package and a constraint. It SHALL also
 exit 1, naming the fact, when an item of `## Facts` does not end ``(`<path>:<line>[-<line>]`[, …] at `<sha>`)``, each path
 repository-relative with a `/` or a leading `./`, none absolute or holding `..`, each sha 7 to 40 lowercase hex digits: a
-basename, a bare line number and a legend are refused.
+basename, a bare line number and a legend are refused. It SHALL also exit 1, printing `brief: halt — ## Phases: phase <n> has no
+rating`, for each phase of `## Phases` that carries neither ` · hard` nor ` · moderate`, the phase read as `mflib.brief.phases`
+reads it for the scaffold; a brief with no phase line SHALL halt nothing here.
 It SHALL exit 0 printing `brief: ready for the cut` when none holds, and 2 when the brief cannot be read or a span cannot
 be parsed. It SHALL run no command it reads.
 `brief_check.py --facts <brief>` SHALL print each fact of `## Facts` as JSON — its text, each cited path with its first and
@@ -3737,6 +3739,12 @@ halts when its line is out of shape, and exit 2 when no item has that slug.
   is named, `skip = true` where the part skips, and `shadow = true` under `[converge]`
 - **AND WHEN** `<slug>` names no item
 - **THEN** it exits 2
+
+#### Scenario: A phase with no rating
+- **WHEN** a brief's `## Phases` holds a phase line `2  the module` that carries neither ` · hard` nor ` · moderate`
+- **THEN** `brief_check.py` exits 1, printing `brief: halt — ## Phases: phase 2 has no rating`
+- **AND WHEN** every phase carries a rating, or `## Phases` holds no phase line
+- **THEN** that section halts nothing
 
 ### Requirement: The plan's close queues the cut on the person's yes
 
@@ -6428,7 +6436,7 @@ A claim that is no folder, a link or a file, SHALL stop each command that reads 
 
 ### Requirement: One module writes and parses the models file
 
-`skills/mflib/modelsfile.py` SHALL be the one writer and parser of `.minions/changes/<change-id>/models.toml`: the map of its tables and keys, the text `brief_check.py --models` prints, the parser, each key's reader, the token rule, the hash and the write. `brief_check.py` and `conduct.py` SHALL go through it; `conduct.py` SHALL keep each station's executor, model and effort defaults, the comparison with the plan and its child run of `brief_check.py`. The module SHALL find the file through `skills/mflib/layout.py`. The models line's grammar SHALL stay `brief_check.py`'s, and its `cut` part SHALL write no table: the cut's model goes on `conduct.py cut`'s own arguments.
+`skills/mflib/modelsfile.py` SHALL be the one writer and parser of `.minions/changes/<change-id>/models.toml`: the map of its tables and keys, the text `brief_check.py --models` prints, the parser, each key's reader, the token rule, the hash and the write. `brief_check.py` and `conduct.py` SHALL go through it; `conduct.py` SHALL keep each station's executor, model and effort defaults, the comparison with the plan and its child run of `brief_check.py`. The module SHALL find the file through `skills/mflib/layout.py`. The models line's grammar SHALL stay in `skills/mflib/brief.py`, and its `cut` part SHALL write no table: the cut's model goes on `conduct.py cut`'s own arguments.
 
 The module's one map SHALL name `rescue` and `supervise`, each a model and an effort with no host, among the parts a models line writes, after `fix`, as the `[rescue]` and `[supervise]` tables; it SHALL name `auto_grant` as the person's key, which a tool reads and never writes. A key the map does not name SHALL be ignored, `tier` among them, and `[converge.review]` and `[converge.security]` SHALL be read no more. Every `model` and `effort` of every table of the map SHALL be letters, digits, `.`, `_` and `-` alone, and a table that holds another word SHALL halt its version, naming the table and the word. `brief_check.py` SHALL take `rescue` and `supervise` as optional parts, after `fix` and before an optional last `shadow`, each of three words and with no host, and SHALL halt a part out of that order or with a host.
 
@@ -8300,3 +8308,19 @@ Where `ship.toml` holds `run_usd` under `[budget]`, a finite number over 0, `con
 #### Scenario: The roadmap is done
 - **WHEN** no reservation stands and `roadmap.py next` prints `done`
 - **THEN** the last line is `loop: done` and the exit is 1
+
+### Requirement: One module holds the brief's schema
+
+`skills/mflib/brief.py` SHALL hold the brief's schema and read it, and SHALL import no package: its section names, item head, models line, `## Phases` lines, `## Dependencies` rows and `## Facts` grammar, each spelt there once. `brief_check.py`, `cut_context.py` and `conduct.py` SHALL read a brief through it. A caller that declares `markdown-it-py` SHALL make the tokens and hand the module its lines and tokens; the module SHALL make none. `brief_check.py` SHALL not load `conduct.py`. The child runs `brief_check.py --sections`, `--facts` and `--models` SHALL stay, each printing what it printed before.
+
+#### Scenario: The module imports no package
+- **WHEN** `skills/mflib/brief.py` is read
+- **THEN** it holds no import of `markdown_it`, and no script header gains a dependency
+
+#### Scenario: The check loads no conductor
+- **WHEN** `brief_check.py` runs on a hard brief
+- **THEN** it loads `verify_check.py` alone, and `tests/test_structure.py` lists no cycle file
+
+#### Scenario: The scaffold and the check read one head
+- **WHEN** `cut_context.py` reads the `## For the cut` item of a slug and `brief_check.py` checks the same head
+- **THEN** both match that head with `brief.HEAD`, the one pattern of the home

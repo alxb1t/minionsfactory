@@ -12,6 +12,7 @@ from pathlib import Path
 from types import ModuleType
 
 import pytest
+from mflib import brief as schema
 
 _REPO = Path(__file__).resolve().parent.parent
 _SCRIPT = _REPO / "skills" / "mf-plan" / "scripts" / "brief_check.py"
@@ -209,7 +210,6 @@ def test_a_slash_command_and_a_gitignore_line_are_no_path(
     assert capsys.readouterr().out == "brief: ready for the cut\n"
 
 
-@pytest.mark.slow
 def test_a_brief_naming_a_place_outside_halts(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -266,7 +266,6 @@ def test_the_outside_flag_prints_those_lines_alone(
     assert "brief: cannot check" in capsys.readouterr().out
 
 
-@pytest.mark.slow
 def test_decided_halts_on_a_dependencies_row(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -615,6 +614,34 @@ def test_brief_phases_without_one_are_ready(
     assert capsys.readouterr().out == "brief: ready for the cut\n"
 
 
+def _with_fenced_phases(*phases: str) -> str:
+    listed = "".join(f"{phase}\n" for phase in phases)
+    return _READY.replace(
+        "## For the cut\n", f"## Phases\n\n```\n{listed}```\n\n## For the cut\n", 1
+    )
+
+
+def test_a_phase_with_no_rating_halts(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    brief = _write(tmp_path, _with_fenced_phases("1  a · hard", "2  b"))
+    assert brief_check.main([str(brief)]) == 1
+    assert capsys.readouterr().out == (
+        "brief: halt — ## Phases: phase 2 has no rating\n"
+    )
+
+
+def test_a_rated_phase_is_ready(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    rated = _with_fenced_phases("1  a · hard", "2  b · moderate")
+    assert brief_check.main([str(_write(tmp_path, rated))]) == 0
+    assert capsys.readouterr().out == "brief: ready for the cut\n"
+    assert "## Phases" not in _READY
+    assert brief_check.main([str(_write(tmp_path, _READY))]) == 0
+    assert capsys.readouterr().out == "brief: ready for the cut\n"
+
+
 def test_the_models_line_takes_build_close(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -628,7 +655,7 @@ def test_the_models_line_takes_build_close(
     swapped = _READY.replace("cut opus high", f"cut opus high · {close} · {moderate}")
     assert brief_check.main([str(_write(tmp_path, swapped))]) == 1
     assert capsys.readouterr().out == (
-        f"brief: halt — ## For the cut: item 1 — {brief_check.MODELS}\n"
+        f"brief: halt — ## For the cut: item 1 — {schema.MODELS}\n"
     )
     hosted = _READY.replace(
         "cut opus high", "cut opus high · build-close claude/claude-sonnet-5-5 high"
@@ -650,7 +677,7 @@ def test_a_models_line_takes_rescue_and_supervise_after_fix(
     assert ordered != _READY
     assert brief_check.main([str(_write(tmp_path, ordered))]) == 0
     assert capsys.readouterr().out == "brief: ready for the cut\n"
-    assert "rescue" in brief_check.PARTS and "supervise" in brief_check.PARTS
+    assert "rescue" in schema.PARTS and "supervise" in schema.PARTS
 
 
 def test_a_models_line_out_of_order_or_with_a_host_halts(
@@ -672,8 +699,8 @@ def test_a_models_line_out_of_order_or_with_a_host_halts(
     )
     assert brief_check.main([str(_write(tmp_path, brief))]) == 1
     assert capsys.readouterr().out.splitlines() == [
-        f"brief: halt — ## For the cut: item 2 — {brief_check.MODELS}",
-        f"brief: halt — ## For the cut: item 3 — {brief_check.MODELS}",
+        f"brief: halt — ## For the cut: item 2 — {schema.MODELS}",
+        f"brief: halt — ## For the cut: item 3 — {schema.MODELS}",
         "brief: halt — ## For the cut: item 4 — rescue takes no host: `claude/a`",
         "brief: halt — ## For the cut: item 5 — supervise takes no host: `codex/a`",
     ]
@@ -1171,11 +1198,6 @@ def test_what_cannot_be_checked_exits_2(
     assert brief_check.main([str(_write(tmp_path, unclosed))]) == 2
     assert capsys.readouterr().out == (
         "brief: cannot check — ## For the cut: No closing quotation: `grep -n 'x f`\n"
-    )
-    monkeypatch.setattr(brief_check, "CONDUCT", tmp_path / "conduct.py")
-    assert brief_check.main([str(_write(tmp_path, _READY))]) == 2
-    assert capsys.readouterr().out == (
-        "brief: cannot check — no conduct.py beside this skill\n"
     )
     monkeypatch.setattr(brief_check, "VERIFY_CHECK", tmp_path / "verify_check.py")
     assert brief_check.main([str(_write(tmp_path, _READY))]) == 2

@@ -14,6 +14,7 @@ from types import ModuleType
 from typing import Any
 
 from markdown_it import MarkdownIt
+from mflib import brief as schema
 
 _REPO = Path(__file__).resolve().parent.parent
 _CONDUCT = _REPO / "skills" / "mf-ship" / "scripts" / "conduct.py"
@@ -117,7 +118,7 @@ def _disagrees(heading: str, document: str) -> list[str]:
         found.append(f"conduct reads {rows!r}, the page {expected!r}")
     halted = brief_check.headings(document) or _LONE.search(document)
     if not halted:
-        fold = {brief_check.fold(h): h for h in brief_check.HEADINGS}
+        fold = {brief_check.fold(h): h for h in schema.HEADINGS}
         keys = sorted(
             key for key, _ in brief_check.headed(document) if key in fold.values()
         )

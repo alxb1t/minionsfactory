@@ -12,7 +12,7 @@ An id in force is never reused or renumbered. A new decision takes the next numb
     └─ Planning ─┘       └─ The check loop and the release ─┘
      D5…D10, D38, D58, D59, D62, D81, D65, D69, D77, D80, D103, D104  D11…D17, D40, D43, D49, D50, D82, D63, D64, D66, D68, D71, D73, D74, D75, D78, D79, D92
 
-  The shape D1…D4, D52, D83, D96, D98, D100, D102 · The target repo D18, D46, D48 · Repo conventions D19…D23, D36, D37, D39, D41, D42, D44, D45, D47, D51, D53, D55, D56, D57, D94, D60, D61, D67, D70, D72, D76, D84, D85, D95, D86, D101, D105, D106, D107, D87, D88, D89, D91, D93
+  The shape D1…D4, D52, D83, D96, D98, D100, D102, D108 · The target repo D18, D46, D48 · Repo conventions D19…D23, D36, D37, D39, D41, D42, D44, D45, D47, D51, D53, D55, D56, D57, D94, D60, D61, D67, D70, D72, D76, D84, D85, D95, D86, D101, D105, D106, D107, D87, D88, D89, D91, D93
 ```
 
 ## The shape
@@ -88,6 +88,7 @@ surface for each Python file under `skills/`, in `make gate` and `make check`.**
 - **Amends:** D2, D57 and D79, each edited where it lives; [D96](#d96--the-lines-own-words-live-once-in-skillsmflibline-py) adds the lists kind here.
 - **Fix note (D98):** the subjects kind. `check_subjects` of `tests/test_structure.py` fails a string constant outside `skills/mflib/` that holds a commit subject's head or `trailers:key=`; its `SUBJECT_SITES` list is empty.
 - **Fix note (D100):** the halts kind. `check_halts` of `tests/test_structure.py` fails a string constant, or the part of an f-string, outside `skills/mflib/` and outside a docstring that holds a halt kind's words; its `HALT_SITES` list is empty.
+- **Fix note (D108):** the cycle list is empty: `CYCLE_FILES` of `tests/test_structure.py` holds no file, and `brief_check.py` reads the `## Dependencies` table through the home, `skills/mflib/brief.py`, and loads no conductor.
 
 ### D96 · The line's own words live once, in `skills/mflib/line.py`
 
@@ -100,6 +101,7 @@ settings stand once in the home, `skills/mflib/line.py`. A script binds its list
   their own · the sites `LIST_SITES` lists, which only shrink.
 - **Rejected:** a module per list · a rename in each reader · a list of efforts.
 - **Amends:** D83, which gains the lists kind.
+- **Fix note (D108):** the lists of `brief_check.py` that hold a word of their own stand in the home, `skills/mflib/brief.py`, with the parts that read them.
 
 ### D98 · Commit subjects and trailers live once, in `skills/mflib/commits.py`
 
@@ -154,6 +156,22 @@ and `release.py` writes it through it. The readers are unchanged, and `tests/tes
 - **Rejected:** a command line in `skills/mflib/marks.py` · a subcommand a mark · an agent-typed sha, checked by the
   command · a reader changed to fit the prose · a phrase scan of the prose.
 - **Amends:** D57, closed with a Fix note.
+
+### D108 · The brief's schema lives once, in `skills/mflib/brief.py`
+
+**The brief's sections, item head, models line, `## Phases` lines, `## Dependencies` rows and `## Facts` grammar stand
+once in the home, `skills/mflib/brief.py`, which imports no package. `brief_check.py`, `cut_context.py` and `conduct.py`
+read a brief through it. A caller that declares `markdown-it-py` makes the tokens and hands the home its lines and
+tokens. `brief_check.py` loads `verify_check.py` alone, and no conductor.**
+
+- **Why:** a format spelt in three scripts changes in three places, and a phase line the check ignored stopped the
+  scaffold. One home gives the check and the scaffold one reading. A home with no package keeps each importer's script
+  header as it was.
+- **Accepts:** the child runs `--sections`, `--facts` and `--models` stay, each printing what it printed · a token
+  typed `Any` in the home, so a wrong token attribute is found by the tests alone.
+- **Rejected:** `--sections` read in process, which adds `markdown-it-py` to two script headers · a `Stop` in the home ·
+  a phase required in every hard brief · a `_` name in the home.
+- **Amends:** D83 and D96, each closed with a Fix note.
 
 ## Planning
 
