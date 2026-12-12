@@ -9,6 +9,7 @@ Every local git call runs through the home's runner: pin each wrapper, move them
 - [x] 3 — converge · hard
 - [x] 4 — the rest · moderate
 - [x] 5 — the record · moderate
+- [ ] 6 — debt's missing git · moderate
 
 ## 1 — pins
 
@@ -96,3 +97,10 @@ A rule holds it, and the record says it, per [D4](design.md#d4), [D11](design.md
   Verify: `git grep -l -F '### D111' -- docs/decisions.md` prints `docs/decisions.md`.
 - [x] 5.3 In `THREAT_MODEL.md`, say in the trust boundaries (`:52-62`, `:227-228`, `:294-296`) that every local git call runs through the runner with no hook, no lazy fetch and no replace object, and bring the shared-home surface line (`:183`) to the same.
   Verify: `git grep -l -F 'replace object' -- THREAT_MODEL.md` prints `THREAT_MODEL.md`.
+
+## 6 — debt's missing git
+
+Round 1's S1 moved `scripts/metrics/conformance.py` and `scripts/metrics/debt.py` onto the runner and out of `GIT_SITES`; `debt.cards`' arm that turns `Unavailable` into `OSError` is reached by no test, and the gate's changed-line coverage fails on it.
+
+- [ ] 6.1 In `tests/test_metric_scripts.py`, beside `test_pin_conformance_a_missing_git_is_an_os_error`, add `test_pin_debt_a_missing_git_is_an_os_error`: with `subprocess.run` raising `FileNotFoundError`, `debt.cards` raises `OSError` matching `^git is missing$`.
+  Verify: `uv run pytest tests/test_metric_scripts.py -q -k debt_a_missing_git` exits `0` with `1 passed`; `make gate` exits `0`.
