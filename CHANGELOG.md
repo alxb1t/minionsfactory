@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `run` in `skills/mflib/git.py` sets `GIT_NO_REPLACE_OBJECTS` and takes `input`. The cut, plan, build and release wrappers call it: no hook, no lazy fetch and no replace object runs there, and a git that cannot run reads `git is missing` or `git <command> timed out` (0186-git-hardened, phase 2).
 - Converge's git calls, the plan check's, the skip stub's, the gate check's and the gate run's call the runner, each with its own timeout. A git timeout there halts or stops with `git <command> timed out` rather than a traceback (0186-git-hardened, phase 3).
 - The conductor's temp-folder check and stdin call, `pin.py`, `mutate.py`, `review_metrics.py` and `scripts/metrics/run.py` call the runner too, so no hook, lazy fetch or replace object runs there. `pin.py`'s local calls gain the line's 60 s, and a git that cannot run is a `Stop`, a `Refused`, `[]` or an `OSError`, as each caller already reads it (0186-git-hardened, phase 4).
+- `check_git` of `tests/test_structure.py` fails a list literal that starts with `git` outside `skills/mflib/git.py`, its `GIT_SITES` holding the operator scripts and two argv builders. D111 records it, D110 gains a Fix note, and the threat model's trust boundaries say every local git call runs through the runner (0186-git-hardened, phase 5).
 
 ## [0.150.0] - 2026-12-12
 

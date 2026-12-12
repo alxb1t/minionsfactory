@@ -8,7 +8,7 @@ Every local git call runs through the home's runner: pin each wrapper, move them
 - [x] 2 — the runner and the cut · moderate
 - [x] 3 — converge · hard
 - [x] 4 — the rest · moderate
-- [ ] 5 — the record · moderate
+- [x] 5 — the record · moderate
 
 ## 1 — pins
 
@@ -90,9 +90,9 @@ The conductor's raw two, the pin, the mutation tool and the readers, per [D2](de
 
 A rule holds it, and the record says it, per [D4](design.md#d4), [D11](design.md#d11) and [D6](design.md#d6).
 
-- [ ] 5.1 In `tests/test_structure.py`, add the rule of [D11](design.md#d11) with `GIT_SITES` holding the `(file, function)` pairs of `scripts/corpus.py`, `scripts/release_tags.py`, `scripts/cloud_setup.py`, `scripts/docstrings.py`, `scripts/metrics/conformance.py` and `scripts/metrics/debt.py`, and `_evidence` of `converge.py` and `search` of `verify_check.py`, the stale-pair check, and its twin on a source holding a raw call.
+- [x] 5.1 In `tests/test_structure.py`, add the rule of [D11](design.md#d11) with `GIT_SITES` holding the `(file, function)` pairs of `scripts/corpus.py`, `scripts/release_tags.py`, `scripts/cloud_setup.py`, `scripts/docstrings.py`, `scripts/metrics/conformance.py` and `scripts/metrics/debt.py`, and `_evidence` of `converge.py` and `search` of `verify_check.py`, the stale-pair check, and its twin on a source holding a raw call.
   Verify: `git grep -l -F GIT_SITES -- tests/test_structure.py` prints `tests/test_structure.py`; `uv run pytest tests/test_structure.py -q` exits `0`.
-- [ ] 5.2 In `docs/decisions.md`, add the section `### D111` after D110, and give D110 a Fix note: its wrappers, `GIT_NO_REPLACE_OBJECTS` and `input` moved here.
+- [x] 5.2 In `docs/decisions.md`, add the section `### D111` after D110, and give D110 a Fix note: its wrappers, `GIT_NO_REPLACE_OBJECTS` and `input` moved here.
   Verify: `git grep -l -F '### D111' -- docs/decisions.md` prints `docs/decisions.md`.
-- [ ] 5.3 In `THREAT_MODEL.md`, say in the trust boundaries (`:52-62`, `:227-228`, `:294-296`) that every local git call runs through the runner with no hook, no lazy fetch and no replace object, and bring the shared-home surface line (`:183`) to the same.
+- [x] 5.3 In `THREAT_MODEL.md`, say in the trust boundaries (`:52-62`, `:227-228`, `:294-296`) that every local git call runs through the runner with no hook, no lazy fetch and no replace object, and bring the shared-home surface line (`:183`) to the same.
   Verify: `git grep -l -F 'replace object' -- THREAT_MODEL.md` prints `THREAT_MODEL.md`.
