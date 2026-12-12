@@ -22,6 +22,7 @@ from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import mflib.commits
+import mflib.git
 import mflib.halts
 import mflib.kept
 import mflib.layout
@@ -77,6 +78,11 @@ def _run(argv: list[str], cwd: Path, what: str) -> str:
         raise Stop(2, f"gate: cannot check — {argv[0]} is missing") from None
     except subprocess.TimeoutExpired:
         raise Stop(2, f"gate: cannot check — {what} timed out") from None
+    return _stdout(done, what)
+
+
+def _stdout(done: subprocess.CompletedProcess[str], what: str) -> str:
+    """Return a finished command's stdout; a failed exit stops the check with exit 2."""
     if done.returncode != 0:
         lines = [line for line in done.stderr.splitlines() if line.strip()]
         first = lines[0] if lines else f"exit {done.returncode}"
@@ -84,9 +90,18 @@ def _run(argv: list[str], cwd: Path, what: str) -> str:
     return done.stdout
 
 
+def _git_as(what: str, *args: str) -> str:
+    """Return the output of a git command run in the repository root, named `what`."""
+    try:
+        done = mflib.git.run(Path("."), *args, env=_env(), timeout=TIMEOUT_SECONDS)
+    except mflib.git.Unavailable as error:
+        raise Stop(2, f"gate: cannot check — {error}") from None
+    return _stdout(done, what)
+
+
 def _git(*args: str) -> str:
     """Return the output of a git command run in the repository root."""
-    return _run(["git", *args], Path("."), f"git {args[0]}")
+    return _git_as(f"git {args[0]}", *args)
 
 
 def _primary() -> Path:
@@ -316,8 +331,9 @@ def export(rev: str, dest: Path, side: str) -> None:
     """Write the tree at `rev` into `dest`, an empty directory it creates."""
     dest.mkdir(parents=True)
     archive = dest.with_suffix(".tar")
-    argv = ["git", "archive", "--format=tar", f"--output={archive}", rev]
-    _run(argv, Path("."), f"the {side}'s export")
+    _git_as(
+        f"the {side}'s export", "archive", "--format=tar", f"--output={archive}", rev
+    )
     try:
         with tarfile.open(archive) as tar:
             tar.extractall(dest, filter="data")

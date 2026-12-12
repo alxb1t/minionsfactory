@@ -6,7 +6,7 @@ Every local git call runs through the home's runner: pin each wrapper, move them
 
 - [x] 1 — pins · moderate
 - [x] 2 — the runner and the cut · moderate
-- [ ] 3 — converge · hard
+- [x] 3 — converge · hard
 - [ ] 4 — the rest · moderate
 - [ ] 5 — the record · moderate
 
@@ -62,13 +62,13 @@ The runner gains its guard and `input` first, then each wrapper of the cut, plan
 
 Converge's wrappers run at the conductor's rights, per [D2](design.md#d2) and [D9](design.md#d9).
 
-- [ ] 3.1 Move converge's `git`, `_runner`, `_shown`, `ancestor`, the show in `added` and `_debt_git` onto `mflib.git.run`, each with `timeout=TIMEOUT_SECONDS`, so none of `["git", *args]`, `["git", "show"`, `["git", "merge-base"` or `["git", *mflib` is left; one helper turns `Unavailable` into `Halt`; `_debt_git` keeps the run options and its lead; `_evidence`'s sandboxed `git grep` stays.
+- [x] 3.1 Move converge's `git`, `_runner`, `_shown`, `ancestor`, the show in `added` and `_debt_git` onto `mflib.git.run`, each with `timeout=TIMEOUT_SECONDS`, so none of `["git", *args]`, `["git", "show"`, `["git", "merge-base"` or `["git", *mflib` is left; one helper turns `Unavailable` into `Halt`; `_debt_git` keeps the run options and its lead; `_evidence`'s sandboxed `git grep` stays.
   Verify: `git grep -c -F -e '["git", *args]' -e '["git", "show"' -e '["git", "merge-base"' -e '["git", *mflib' -- skills/mf-converge/scripts/converge.py` prints nothing.
-- [ ] 3.2 Move `plan_check.py`'s `_git` and `skip_stub.py`'s `_git` onto `mflib.git.run`, so no `["git", *argv]` or `["git", *args]` is left; add `git.py` to their rows of `docs/modules.md`.
+- [x] 3.2 Move `plan_check.py`'s `_git` and `skip_stub.py`'s `_git` onto `mflib.git.run`, so no `["git", *argv]` or `["git", *args]` is left; add `git.py` to their rows of `docs/modules.md`.
   Verify: `git grep -c -F -e '["git", *argv]' -e '["git", *args]' -- skills/mf-converge/scripts/plan_check.py skills/mf-converge/scripts/skip_stub.py` prints nothing.
-- [ ] 3.3 Move `gate_check.py`'s `_git` and `export` and `gate_run.py`'s `_git` and `diff --quiet` call onto `mflib.git.run`, so none of `["git", *args]`, `["git", "archive"` or `["git", "diff"` is left, `gate_check.py` with `LC_ALL=C` set over `os.environ` in its `env`; `_run` stays for `make`; add `git.py` to their rows.
+- [x] 3.3 Move `gate_check.py`'s `_git` and `export` and `gate_run.py`'s `_git` and `diff --quiet` call onto `mflib.git.run`, so none of `["git", *args]`, `["git", "archive"` or `["git", "diff"` is left, `gate_check.py` with `LC_ALL=C` set over `os.environ` in its `env`; `_run` stays for `make`; add `git.py` to their rows.
   Verify: `git grep -c -F -e '["git", *args]' -e '["git", "archive"' -e '["git", "diff"' -- skills/mf-converge/scripts/gate_check.py skills/mf-converge/scripts/gate_run.py` prints nothing.
-- [ ] 3.4 Edit each phase-1 pin whose text and keywords [D3](design.md#d3) and [D9](design.md#d9) change, in `tests/test_git.py`, `tests/test_debt_pins_converge.py`, `tests/test_plan_check.py`, `tests/test_skip_stub.py`, `tests/test_gate_check.py` and `tests/test_gate_run.py`.
+- [x] 3.4 Edit each phase-1 pin whose text and keywords [D3](design.md#d3) and [D9](design.md#d9) change, in `tests/test_git.py`, `tests/test_debt_pins_converge.py`, `tests/test_plan_check.py`, `tests/test_skip_stub.py`, `tests/test_gate_check.py` and `tests/test_gate_run.py`.
   Verify: `uv run pytest tests/test_git.py tests/test_debt_pins_converge.py tests/test_plan_check.py tests/test_skip_stub.py tests/test_gate_check.py tests/test_gate_run.py tests/test_converge.py tests/test_structure.py -q` exits `0`.
 
 ## 4 — the rest

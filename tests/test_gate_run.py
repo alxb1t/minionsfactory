@@ -418,6 +418,9 @@ def test_diff_coverage_takes_the_stacked_base(tmp_path: Path) -> None:
     assert not made.exists()
 
 
+_HOOKED = ["git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"]
+
+
 class _Calls:
     """A stand-in for `subprocess.run`: records each call, answers in turn."""
 
@@ -440,9 +443,21 @@ def test_pin_git_returns_stdout_and_runs_with_the_inherited_environment(
     calls = _Calls(subprocess.CompletedProcess([], 0, "out\n", "noise\n"))
     monkeypatch.setattr(subprocess, "run", calls)
     assert gate_run._git("log", "-1") == "out\n"
-    assert calls.argv == [["git", "log", "-1"]]
+    assert calls.argv == [[*_HOOKED, "log", "-1"]]
     assert calls.kwargs == [
-        {"capture_output": True, "text": True, "env": None, "timeout": 600}
+        {
+            "cwd": Path(),
+            "capture_output": True,
+            "encoding": "utf-8",
+            "env": {
+                **os.environ,
+                "GIT_NO_LAZY_FETCH": "1",
+                "GIT_NO_REPLACE_OBJECTS": "1",
+            },
+            "errors": "replace",
+            "input": None,
+            "timeout": 600,
+        }
     ]
 
 
@@ -464,7 +479,7 @@ def test_pin_git_stops_with_2_naming_the_first_line_or_the_exit(
     assert str(silent.value) == "gate: cannot run — git log failed: exit 7"
 
 
-def test_pin_run_stops_for_a_missing_git_and_lets_a_timeout_through(
+def test_pin_git_stops_for_a_missing_git_and_a_timeout(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     def missing(*args: object, **kwargs: object) -> None:
@@ -482,8 +497,15 @@ def test_pin_run_stops_for_a_missing_git_and_lets_a_timeout_through(
         raise subprocess.TimeoutExpired(["git"], 600)
 
     monkeypatch.setattr(subprocess, "run", slow)
-    with pytest.raises(subprocess.TimeoutExpired):
+    with pytest.raises(gate_run.Stop) as late:
         gate_run._git("log")
+    assert (late.value.code, str(late.value)) == (
+        2,
+        "gate: cannot run — git log timed out",
+    )
+    with pytest.raises(gate_run.Stop) as quiet:
+        gate_run.settled_tree()
+    assert str(quiet.value) == "gate: cannot run — git diff timed out"
 
 
 def test_pin_settled_tree_asks_git_diff_quiet_first(
@@ -492,7 +514,7 @@ def test_pin_settled_tree_asks_git_diff_quiet_first(
     calls = _Calls(subprocess.CompletedProcess([], 1, "", ""))
     monkeypatch.setattr(subprocess, "run", calls)
     assert gate_run.settled_tree() is None
-    assert calls.argv == [["git", "diff", "--quiet"]]
+    assert calls.argv == [[*_HOOKED, "diff", "--quiet"]]
 
     calls = _Calls(
         subprocess.CompletedProcess([], 0, "", ""),
@@ -500,7 +522,7 @@ def test_pin_settled_tree_asks_git_diff_quiet_first(
     )
     monkeypatch.setattr(subprocess, "run", calls)
     assert gate_run.settled_tree() is None
-    assert calls.argv[1] == ["git", "ls-files", "--others", "--exclude-standard"]
+    assert calls.argv[1] == [*_HOOKED, "ls-files", "--others", "--exclude-standard"]
 
     calls = _Calls(
         subprocess.CompletedProcess([], 0, "", ""),
@@ -509,4 +531,4 @@ def test_pin_settled_tree_asks_git_diff_quiet_first(
     )
     monkeypatch.setattr(subprocess, "run", calls)
     assert gate_run.settled_tree() == "abc123"
-    assert calls.argv[2] == ["git", "write-tree"]
+    assert calls.argv[2] == [*_HOOKED, "write-tree"]

@@ -9,13 +9,13 @@ skip_stub.py <findings-file> <round>
 
 import argparse
 import errno
-import subprocess
 import sys
 from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import mflib.findings
+import mflib.git
 import mflib.line
 import mflib.statefile
 
@@ -34,13 +34,10 @@ def _today() -> date:
 
 def _git(*args: str, cwd: Path | None = None) -> str:
     """Return git's output for `args` in `cwd`, else the current directory, or stop."""
-    done = subprocess.run(
-        ["git", *args],
-        cwd=cwd,
-        capture_output=True,
-        text=True,
-        timeout=TIMEOUT_SECONDS,
-    )
+    try:
+        done = mflib.git.run(cwd or Path(), *args, timeout=TIMEOUT_SECONDS)
+    except mflib.git.Unavailable as error:
+        raise Stop(str(error)) from None
     if done.returncode != 0:
         raise Stop("no repository with a commit here")
     return done.stdout.strip()

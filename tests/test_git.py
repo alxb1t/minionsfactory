@@ -270,7 +270,20 @@ def test_conductor_git_input_pin_a_failed_exit_a_missing_git_and_a_timeout(
     )
 
 
-_CONVERGE_KWARGS = {"capture_output": True, "text": True, "timeout": 600}
+_HOOKED = ["git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"]
+
+
+def _converge_kwargs(cwd: Path) -> dict[str, Any]:
+    """Return the keywords the runner gives `subprocess.run` for converge's calls."""
+    return {
+        "cwd": cwd,
+        "capture_output": True,
+        "encoding": "utf-8",
+        "env": {**os.environ, **_GUARDED},
+        "errors": "replace",
+        "input": None,
+        "timeout": 600,
+    }
 
 
 def test_converge_git_pin_the_result_and_the_halt_text(
@@ -279,8 +292,8 @@ def test_converge_git_pin_the_result_and_the_halt_text(
     converge = runpy.run_path(str(_CONVERGE))
     calls = _patch(monkeypatch, _done(0, "out\n"))
     assert converge["git"](tmp_path, "log", "-1") == "out\n"
-    assert calls.argv == [["git", "log", "-1"]]
-    assert calls.kwargs == [{"cwd": tmp_path, **_CONVERGE_KWARGS}]
+    assert calls.argv == [[*_HOOKED, "log", "-1"]]
+    assert calls.kwargs == [_converge_kwargs(tmp_path)]
 
     _patch(monkeypatch, _done(128, "out\n", "  fatal: boom\nmore \n"))
     with pytest.raises(converge["Halt"]) as failed:
@@ -288,24 +301,27 @@ def test_converge_git_pin_the_result_and_the_halt_text(
     assert str(failed.value) == "git log failed: fatal: boom\nmore"
 
 
-def test_converge_git_pin_a_missing_git_and_a_timeout_are_raw(
+def test_converge_git_pin_a_missing_git_and_a_timeout_halt(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     converge = runpy.run_path(str(_CONVERGE))
-    context = SimpleNamespace(tree=tmp_path)
-    calls = (
-        lambda: converge["git"](tmp_path, "log"),
-        lambda: converge["_runner"](context)(["log"]),
-        lambda: converge["_shown"](context, "HEAD", "a.md"),
-        lambda: converge["ancestor"](context, "a", "b"),
-    )
-    for call in calls:
+    context = SimpleNamespace(change="0001-a", tree=tmp_path, base="base")
+    calls = [
+        ("log", lambda: converge["git"](tmp_path, "log")),
+        ("rev-parse", lambda: converge["_runner"](context)(["rev-parse"])),
+        ("show", lambda: converge["_shown"](context, "HEAD", "a.md")),
+        ("merge-base", lambda: converge["ancestor"](context, "a", "b")),
+        ("show", lambda: converge["added"](context, "judged")),
+    ]
+    for command, call in calls:
         _raising(monkeypatch, FileNotFoundError("git"))
-        with pytest.raises(FileNotFoundError):
+        with pytest.raises(converge["Halt"]) as missing:
             call()
+        assert str(missing.value) == "git is missing"
         _raising(monkeypatch, subprocess.TimeoutExpired(["git"], 600))
-        with pytest.raises(subprocess.TimeoutExpired):
+        with pytest.raises(converge["Halt"]) as slow:
             call()
+        assert str(slow.value) == f"git {command} timed out"
 
 
 def test_converge_runner_pin_the_exit_and_the_output(
@@ -315,8 +331,8 @@ def test_converge_runner_pin_the_exit_and_the_output(
     context = SimpleNamespace(tree=tmp_path)
     calls = _patch(monkeypatch, _done(1, "out\n", "boom\n"))
     assert converge["_runner"](context)(["rev-parse", "--verify", "x"]) == (1, "out\n")
-    assert calls.argv == [["git", "rev-parse", "--verify", "x"]]
-    assert calls.kwargs == [{"cwd": tmp_path, **_CONVERGE_KWARGS}]
+    assert calls.argv == [[*_HOOKED, "rev-parse", "--verify", "x"]]
+    assert calls.kwargs == [_converge_kwargs(tmp_path)]
 
 
 def test_converge_shown_pin_the_file_or_nothing(
@@ -326,8 +342,8 @@ def test_converge_shown_pin_the_file_or_nothing(
     context = SimpleNamespace(tree=tmp_path)
     calls = _patch(monkeypatch, _done(0, "body\n"))
     assert converge["_shown"](context, "abc^", "docs/a.md") == "body\n"
-    assert calls.argv == [["git", "show", "abc^:docs/a.md"]]
-    assert calls.kwargs == [{"cwd": tmp_path, **_CONVERGE_KWARGS}]
+    assert calls.argv == [[*_HOOKED, "show", "abc^:docs/a.md"]]
+    assert calls.kwargs == [_converge_kwargs(tmp_path)]
 
     _patch(monkeypatch, _done(128, "stale\n", "fatal: missing\n"))
     assert converge["_shown"](context, "abc^", "docs/a.md") == ""
@@ -340,8 +356,8 @@ def test_converge_ancestor_pin_the_exit(
     context = SimpleNamespace(tree=tmp_path)
     calls = _patch(monkeypatch, _done(0))
     assert converge["ancestor"](context, "old", "new") is True
-    assert calls.argv == [["git", "merge-base", "--is-ancestor", "old", "new"]]
-    assert calls.kwargs == [{"cwd": tmp_path, "capture_output": True, "timeout": 600}]
+    assert calls.argv == [[*_HOOKED, "merge-base", "--is-ancestor", "old", "new"]]
+    assert calls.kwargs == [_converge_kwargs(tmp_path)]
     _patch(monkeypatch, _done(1))
     assert converge["ancestor"](context, "old", "new") is False
     _patch(monkeypatch, _done(128))
@@ -360,8 +376,8 @@ def test_converge_added_pin_the_show_of_the_judged_tasks(
 
     calls = _patch(monkeypatch, _done(0, tasks))
     assert converge["added"](context, "judged") is None
-    assert calls.argv == [["git", "show", f"judged:{path}"]]
-    assert calls.kwargs == [{"cwd": tmp_path, **_CONVERGE_KWARGS}]
+    assert calls.argv == [[*_HOOKED, "show", f"judged:{path}"]]
+    assert calls.kwargs == [_converge_kwargs(tmp_path)]
 
     # a show that fails reads no earlier text, so every `Verify:` is added
     ran: list[list[str]] = []
@@ -390,17 +406,18 @@ def test_converge_debt_git_pin_the_halt_texts(
     _raising(monkeypatch, FileNotFoundError(errno.ENOENT, "No such file"))
     with pytest.raises(converge["Halt"]) as missing:
         converge["_debt_git"](context, "ls-tree", "HEAD")
-    assert str(missing.value) == (
-        f"{plain} git ls-tree could not run: [Errno 2] No such file"
-    )
+    assert str(missing.value) == f"{plain} git ls-tree could not run: git is missing"
 
+    # the run options stand ahead of the command, so the runner names `-c`
     _raising(monkeypatch, subprocess.TimeoutExpired(["git", "ls-tree"], 600))
     with pytest.raises(converge["Halt"]) as slow:
         converge["_debt_git"](context, "ls-tree", "HEAD")
-    assert str(slow.value) == (
-        f"{plain} git ls-tree could not run: "
-        "Command '['git', 'ls-tree']' timed out after 600 seconds"
-    )
+    assert str(slow.value) == f"{plain} git ls-tree could not run: git -c timed out"
+
+    _raising(monkeypatch, PermissionError("denied"))
+    with pytest.raises(converge["Halt"]) as denied:
+        converge["_debt_git"](context, "ls-tree", "HEAD")
+    assert str(denied.value) == f"{plain} git ls-tree could not run: denied"
 
 
 def test_other_git_pin_converges_debt_call(
@@ -411,13 +428,11 @@ def test_other_git_pin_converges_debt_call(
     context = SimpleNamespace(tree=tmp_path)
     assert converge["_debt_git"](context, "status", "-s") == "out\n"
     assert calls.argv == [
-        ["git", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"]
+        [*_HOOKED, "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"]
         + ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"]
         + ["status", "-s"]
     ]
-    assert calls.kwargs == [
-        {"cwd": tmp_path, "capture_output": True, "text": True, "timeout": 600}
-    ]
+    assert calls.kwargs == [_converge_kwargs(tmp_path)]
 
 
 def test_other_git_pin_the_pins_call(

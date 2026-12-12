@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The test files of every wrapper that runs git raw pin its result, error text, argv, environment and timeout by what it runs, and `tests/test_pin.py` pins the cases of `pin.py`'s survivors, before the wrappers move onto the runner (0186-git-hardened, phase 1).
 - `run` in `skills/mflib/git.py` sets `GIT_NO_REPLACE_OBJECTS` and takes `input`. The cut, plan, build and release wrappers call it: no hook, no lazy fetch and no replace object runs there, and a git that cannot run reads `git is missing` or `git <command> timed out` (0186-git-hardened, phase 2).
+- Converge's git calls, the plan check's, the skip stub's, the gate check's and the gate run's call the runner, each with its own timeout. A git timeout there halts or stops with `git <command> timed out` rather than a traceback (0186-git-hardened, phase 3).
 
 ## [0.150.0] - 2026-12-12
 

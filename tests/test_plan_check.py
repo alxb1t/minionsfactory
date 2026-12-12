@@ -1403,12 +1403,19 @@ def test_pin_git_returns_the_finished_call_and_stops_outside_ok(
     assert plan_check._git(tmp_path, "log", "-1") is done
     assert seen == [
         (
-            ["git", "log", "-1"],
+            ["git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"]
+            + ["log", "-1"],
             {
                 "cwd": tmp_path,
                 "capture_output": True,
-                "text": True,
+                "encoding": "utf-8",
+                "env": {
+                    **os.environ,
+                    "GIT_NO_LAZY_FETCH": "1",
+                    "GIT_NO_REPLACE_OBJECTS": "1",
+                },
                 "errors": "replace",
+                "input": None,
                 "timeout": 600,
             },
         )
@@ -1422,7 +1429,7 @@ def test_pin_git_returns_the_finished_call_and_stops_outside_ok(
     assert plan_check._git(tmp_path, "log", ok=(0, 1)) is failed
 
 
-def test_pin_git_a_missing_git_stops_and_a_timeout_is_raw(
+def test_pin_git_a_missing_git_and_a_timeout_stop(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def missing(*args: object, **kwargs: object) -> None:
@@ -1437,5 +1444,6 @@ def test_pin_git_a_missing_git_stops_and_a_timeout_is_raw(
         raise subprocess.TimeoutExpired(["git"], 600)
 
     monkeypatch.setattr(subprocess, "run", slow)
-    with pytest.raises(subprocess.TimeoutExpired):
+    with pytest.raises(plan_check.Stop) as late:
         plan_check._git(tmp_path, "log")
+    assert str(late.value) == "git log timed out"

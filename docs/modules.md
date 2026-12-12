@@ -37,13 +37,13 @@ name `integrate.py`, `"run integrate.py"` names nothing. The `names` cell lists 
 | `skills/mf-converge/scripts/converge.py` | station | bundle.py, commits.py, debt_match.py, debtfile.py, evidence.py, findings.py, gate_check.py, gate_integrity.py, gate_run.py, git.py, halts.py, integrate.py, judged.py, layout.py, line.py, marks.py, open_cards.py, overlap.py, plan_check.py, progress.py, skip_stub.py, statefile.py, statuslog.py |
 | `skills/mf-converge/scripts/debt_match.py` | station | debtfile.py, layout.py, statefile.py |
 | `skills/mf-converge/scripts/evidence.py` | station | — |
-| `skills/mf-converge/scripts/gate_check.py` | station | commits.py, halts.py, kept.py, layout.py, line.py |
+| `skills/mf-converge/scripts/gate_check.py` | station | commits.py, git.py, halts.py, kept.py, layout.py, line.py |
 | `skills/mf-converge/scripts/gate_integrity.py` | station | — |
-| `skills/mf-converge/scripts/gate_run.py` | station | layout.py, statefile.py |
+| `skills/mf-converge/scripts/gate_run.py` | station | git.py, layout.py, statefile.py |
 | `skills/mf-converge/scripts/open_cards.py` | station | findings.py, statefile.py |
 | `skills/mf-converge/scripts/overlap.py` | station | findings.py |
-| `skills/mf-converge/scripts/plan_check.py` | station | gate_run.py, progress.py, statefile.py |
-| `skills/mf-converge/scripts/skip_stub.py` | station | findings.py, line.py, statefile.py |
+| `skills/mf-converge/scripts/plan_check.py` | station | gate_run.py, git.py, progress.py, statefile.py |
+| `skills/mf-converge/scripts/skip_stub.py` | station | findings.py, git.py, line.py, statefile.py |
 | `skills/mf-converge/scripts/stamp.py` | station | statuslog.py |
 | `skills/mf-cut-change/scripts/awake.py` | station | git.py, layout.py, line.py, platform.py |
 | `skills/mf-cut-change/scripts/cut_check.py` | station | cut_pre.py, gate_check.py, git.py, halts.py, layout.py, line.py, plan_check.py, progress.py, proposal.py, verify_check.py |

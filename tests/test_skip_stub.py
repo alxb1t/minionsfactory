@@ -5,6 +5,7 @@ Why: 0105-converge-switches design D3.
 """
 
 import importlib.util
+import os
 import subprocess
 import sys
 from datetime import date
@@ -298,15 +299,18 @@ def test_pin_git_returns_stripped_output_and_stops_on_a_failed_exit(
     monkeypatch.setattr(subprocess, "run", run)
     assert skip_stub._git("rev-parse", "HEAD", cwd=tmp_path) == "out"
     assert skip_stub._git("status") == "out"
+    hooked = ["git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"]
+    kwargs = {
+        "capture_output": True,
+        "encoding": "utf-8",
+        "env": {**os.environ, "GIT_NO_LAZY_FETCH": "1", "GIT_NO_REPLACE_OBJECTS": "1"},
+        "errors": "replace",
+        "input": None,
+        "timeout": 600,
+    }
     assert seen == [
-        (
-            ["git", "rev-parse", "HEAD"],
-            {"cwd": tmp_path, "capture_output": True, "text": True, "timeout": 600},
-        ),
-        (
-            ["git", "status"],
-            {"cwd": None, "capture_output": True, "text": True, "timeout": 600},
-        ),
+        ([*hooked, "rev-parse", "HEAD"], {"cwd": tmp_path, **kwargs}),
+        ([*hooked, "status"], {"cwd": Path(), **kwargs}),
     ]
 
     done = subprocess.CompletedProcess([], 128, "", "fatal: no\n")
@@ -315,19 +319,21 @@ def test_pin_git_returns_stripped_output_and_stops_on_a_failed_exit(
     assert str(stopped.value) == "no repository with a commit here"
 
 
-def test_pin_git_a_missing_git_and_a_timeout_are_raw(
+def test_pin_git_a_missing_git_and_a_timeout_stop(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     def missing(*args: object, **kwargs: object) -> None:
         raise FileNotFoundError("git")
 
     monkeypatch.setattr(subprocess, "run", missing)
-    with pytest.raises(FileNotFoundError):
+    with pytest.raises(skip_stub.Stop) as absent:
         skip_stub._git("status")
+    assert str(absent.value) == "git is missing"
 
     def slow(*args: object, **kwargs: object) -> None:
         raise subprocess.TimeoutExpired(["git"], 600)
 
     monkeypatch.setattr(subprocess, "run", slow)
-    with pytest.raises(subprocess.TimeoutExpired):
+    with pytest.raises(skip_stub.Stop) as late:
         skip_stub._git("status")
+    assert str(late.value) == "git status timed out"

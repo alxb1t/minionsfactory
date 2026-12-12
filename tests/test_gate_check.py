@@ -743,6 +743,9 @@ def test_a_makefile_outside_the_tree_hides_none_inside(tmp_path: Path) -> None:
     assert sorted(gate_makefiles(root, trace)) == sorted(inside)
 
 
+_HOOKED = ["git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"]
+
+
 class _Calls:
     """A stand-in for `subprocess.run`: records each call, returns `done`."""
 
@@ -769,14 +772,22 @@ def test_pin_git_runs_in_the_root_under_the_c_locale(
     calls = _Calls(subprocess.CompletedProcess([], 0, "out\n", "noise\n"))
     monkeypatch.setattr(subprocess, "run", calls)
     assert names["_git"]("log", "-1") == "out\n"
-    assert calls.argv == [["git", "log", "-1"]]
+    assert calls.argv == [[*_HOOKED, "log", "-1"]]
     env = calls.kwargs[0].pop("env")
     assert calls.kwargs == [
-        {"cwd": Path("."), "capture_output": True, "text": True, "timeout": 300}
+        {
+            "cwd": Path("."),
+            "capture_output": True,
+            "encoding": "utf-8",
+            "errors": "replace",
+            "input": None,
+            "timeout": 300,
+        }
     ]
     assert isinstance(env, dict)
     assert env["LC_ALL"] == "C"
     assert env["MF_PIN_KEPT"] == "yes"
+    assert (env["GIT_NO_LAZY_FETCH"], env["GIT_NO_REPLACE_OBJECTS"]) == ("1", "1")
     assert "MAKEFLAGS" not in env
 
 
@@ -855,6 +866,18 @@ def test_pin_export_runs_git_archive_to_a_file_beside_the_destination(
     with pytest.raises(names["Stop"]):
         names["export"]("abc", tmp_path / "dest", "head")
     assert calls.argv == [
-        ["git", "archive", "--format=tar", f"--output={tmp_path / 'dest.tar'}", "abc"]
+        [*_HOOKED, "archive", "--format=tar", f"--output={tmp_path / 'dest.tar'}"]
+        + ["abc"]
     ]
     assert calls.kwargs[0]["cwd"] == Path(".")
+
+    def slow(*args: object, **kwargs: object) -> None:
+        raise subprocess.TimeoutExpired(["git"], 300)
+
+    monkeypatch.setattr(subprocess, "run", slow)
+    with pytest.raises(names["Stop"]) as late:
+        names["export"]("abc", tmp_path / "late", "head")
+    assert (late.value.code, str(late.value)) == (
+        2,
+        "gate: cannot check — git archive timed out",
+    )
