@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- The test files of every wrapper that runs git raw pin its result, error text, argv, environment and timeout by what it runs, and `tests/test_pin.py` pins the cases of `pin.py`'s survivors, before the wrappers move onto the runner (0186-git-hardened, phase 1).
+
 ## [0.150.0] - 2026-12-12
 
 Gate: local 11m40s · CI not read under mf-ship · 0.149.0: local 10m4s · CI not read under mf-ship

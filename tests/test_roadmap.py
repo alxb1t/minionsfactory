@@ -198,3 +198,52 @@ def test_the_tracked_plan_files_name_nothing_outside(
     for path in files:
         assert brief_check.main(["--outside", str(path)]) == 0, path
         assert capsys.readouterr().out == "", path
+
+
+def test_pin_git_returns_stdout_under_its_options(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: list[tuple[list[str], dict[str, object]]] = []
+
+    def run(argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        seen.append((argv, kwargs))
+        return subprocess.CompletedProcess(argv, 0, "out\n", "")
+
+    monkeypatch.setattr(subprocess, "run", run)
+    assert roadmap.git("show", "HEAD:a") == "out\n"
+    assert seen == [
+        (
+            ["git", "show", "HEAD:a"],
+            {"capture_output": True, "text": True, "check": True, "timeout": 60},
+        )
+    ]
+
+
+def test_pin_git_refuses_with_the_stripped_stderr_or_the_cannot_run_line(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def failed(argv: list[str], **kwargs: object) -> None:
+        raise subprocess.CalledProcessError(128, argv, "", "  fatal: boom\n")
+
+    monkeypatch.setattr(subprocess, "run", failed)
+    with pytest.raises(roadmap.Refused) as refused:
+        roadmap.git("show", "HEAD:a")
+    assert str(refused.value) == "fatal: boom"
+
+    def missing(*args: object, **kwargs: object) -> None:
+        raise FileNotFoundError(2, "No such file or directory")
+
+    monkeypatch.setattr(subprocess, "run", missing)
+    with pytest.raises(roadmap.Refused) as absent:
+        roadmap.git("show", "HEAD:a")
+    assert str(absent.value) == "cannot run git: [Errno 2] No such file or directory"
+
+    def slow(*args: object, **kwargs: object) -> None:
+        raise subprocess.TimeoutExpired(["git", "show"], 60)
+
+    monkeypatch.setattr(subprocess, "run", slow)
+    with pytest.raises(roadmap.Refused) as late:
+        roadmap.git("show", "HEAD:a")
+    assert str(late.value) == (
+        "cannot run git: Command '['git', 'show']' timed out after 60 seconds"
+    )

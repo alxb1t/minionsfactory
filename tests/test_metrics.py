@@ -423,3 +423,136 @@ def test_the_page_defaults_to_the_primary_run_directory(
     assert metrics.main(["page", "0002-x"]) == 0
     assert (primary / ".minions" / "metrics" / "0002-x.html").is_file()
     assert not (worktree / ".minions").exists()
+
+
+def _recording(
+    monkeypatch: pytest.MonkeyPatch, *done: subprocess.CompletedProcess[str]
+) -> list[tuple[list[str], dict[str, object]]]:
+    seen: list[tuple[list[str], dict[str, object]]] = []
+
+    def run(argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        seen.append((argv, kwargs))
+        result = done[len(seen) - 1]
+        if kwargs.get("check") and result.returncode:
+            raise subprocess.CalledProcessError(
+                result.returncode, argv, result.stdout, result.stderr
+            )
+        return result
+
+    monkeypatch.setattr(subprocess, "run", run)
+    return seen
+
+
+def test_pin_git_returns_the_stripped_stdout_and_raises_on_a_failed_exit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen = _recording(
+        monkeypatch,
+        subprocess.CompletedProcess([], 0, " out \n", ""),
+        subprocess.CompletedProcess([], 128, "", "fatal: boom\n"),
+    )
+    assert metrics._git(tmp_path, "log", "-1") == "out"
+    assert seen == [
+        (
+            ["git", "log", "-1"],
+            {
+                "cwd": tmp_path,
+                "capture_output": True,
+                "text": True,
+                "check": True,
+                "timeout": 300,
+            },
+        )
+    ]
+    with pytest.raises(subprocess.CalledProcessError) as failed:
+        metrics._git(tmp_path, "log")
+    assert (failed.value.returncode, failed.value.stderr) == (128, "fatal: boom\n")
+
+
+def test_pin_git_a_missing_git_and_a_timeout_are_raw(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def missing(*args: object, **kwargs: object) -> None:
+        raise FileNotFoundError(2, "No such file or directory")
+
+    monkeypatch.setattr(subprocess, "run", missing)
+    with pytest.raises(FileNotFoundError):
+        metrics._git(tmp_path, "log")
+
+    def slow(*args: object, **kwargs: object) -> None:
+        raise subprocess.TimeoutExpired(["git"], 300)
+
+    monkeypatch.setattr(subprocess, "run", slow)
+    with pytest.raises(subprocess.TimeoutExpired):
+        metrics._git(tmp_path, "log")
+
+
+def test_pin_mf_version_asks_ls_files_then_describe(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen = _recording(
+        monkeypatch,
+        subprocess.CompletedProcess([], 0, "skills/mf-build/scripts/metrics.py\n", ""),
+        subprocess.CompletedProcess([], 0, " v0.9-3-gabc \n", ""),
+    )
+    assert metrics.mf_version(tmp_path) == "v0.9-3-gabc"
+    assert seen == [
+        (
+            ["git", "ls-files", "--error-unmatch", "--full-name", "metrics.py"],
+            {"cwd": tmp_path, "capture_output": True, "text": True, "timeout": 300},
+        ),
+        (
+            ["git", "describe", "--tags", "--always", "--dirty"],
+            {"cwd": tmp_path, "capture_output": True, "text": True, "timeout": 300},
+        ),
+    ]
+
+
+def test_pin_mf_version_is_unknown_when_describe_fails_or_prints_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tracked = subprocess.CompletedProcess(
+        [], 0, "skills/mf-build/scripts/metrics.py\n", ""
+    )
+    _recording(monkeypatch, tracked, subprocess.CompletedProcess([], 128, "v1\n", ""))
+    assert metrics.mf_version(tmp_path) == "unknown"
+    _recording(monkeypatch, tracked, subprocess.CompletedProcess([], 0, " \n", ""))
+    assert metrics.mf_version(tmp_path) == "unknown"
+
+
+def test_pin_mf_version_a_checkout_not_tracking_the_collector_reads_the_release(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    release = tmp_path / "minionsfactory" / "v0.56.0"
+    package = release / "skills/mf-build/scripts"
+    package.mkdir(parents=True)
+    (release / "VERSION").write_text("v0.56.0\n")
+    elsewhere = subprocess.CompletedProcess([], 0, "other/metrics.py\n", "")
+    seen = _recording(monkeypatch, elsewhere)
+    assert metrics.mf_version(package) == "v0.56.0"
+    assert len(seen) == 1
+    seen = _recording(monkeypatch, subprocess.CompletedProcess([], 1, "", "fatal\n"))
+    assert metrics.mf_version(package) == "v0.56.0"
+    assert len(seen) == 1
+
+
+def test_pin_mf_version_a_missing_git_reads_the_release_and_a_timeout_is_raw(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    release = tmp_path / "minionsfactory" / "v0.56.0"
+    package = release / "skills/mf-build/scripts"
+    package.mkdir(parents=True)
+    (release / "VERSION").write_text("v0.56.0\n")
+
+    def missing(*args: object, **kwargs: object) -> None:
+        raise FileNotFoundError(2, "No such file or directory")
+
+    monkeypatch.setattr(subprocess, "run", missing)
+    assert metrics.mf_version(package) == "v0.56.0"
+
+    def slow(*args: object, **kwargs: object) -> None:
+        raise subprocess.TimeoutExpired(["git"], 300)
+
+    monkeypatch.setattr(subprocess, "run", slow)
+    with pytest.raises(subprocess.TimeoutExpired):
+        metrics.mf_version(package)

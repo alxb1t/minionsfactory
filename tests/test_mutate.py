@@ -2226,3 +2226,70 @@ def test_the_folder_of_an_interpreter_given_as_a_link_is_the_links(
 
     captured = capsys.readouterr()
     assert (status, captured.out.splitlines()[-1:]) == (0, [ALL_KILLED]), captured.err
+
+
+def test_pin_git_returns_the_finished_bytes_call_under_its_options(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: list[tuple[list[str], dict[str, object]]] = []
+    done = subprocess.CompletedProcess([], 0, b"out\n", b"")
+
+    def run(argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[bytes]:
+        seen.append((argv, kwargs))
+        return done
+
+    monkeypatch.setattr(subprocess, "run", run)
+    assert MUTATE["git"]("-C", "x", "status") is done
+    assert seen == [
+        (
+            ["git", "-C", "x", "status"],
+            {"capture_output": True, "check": True, "timeout": 120},
+        )
+    ]
+
+
+def test_pin_git_a_failed_exit_raises_with_its_stderr_in_bytes(tmp_path: Path) -> None:
+    with pytest.raises(subprocess.CalledProcessError) as failed:
+        MUTATE["git"]("-C", str(tmp_path), "apply", "--", str(tmp_path / "none.patch"))
+    assert isinstance(failed.value.stderr, bytes)
+    assert failed.value.stderr.strip()
+
+
+def test_pin_git_a_missing_git_and_a_timeout_are_raw(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def missing(*args: object, **kwargs: object) -> None:
+        raise FileNotFoundError(2, "No such file or directory")
+
+    monkeypatch.setattr(subprocess, "run", missing)
+    with pytest.raises(FileNotFoundError):
+        MUTATE["git"]("status")
+
+    def slow(*args: object, **kwargs: object) -> None:
+        raise subprocess.TimeoutExpired(["git"], 120)
+
+    monkeypatch.setattr(subprocess, "run", slow)
+    with pytest.raises(subprocess.TimeoutExpired):
+        MUTATE["git"]("status")
+
+
+def test_pin_the_callers_read_what_git_prints(tmp_path: Path) -> None:
+    root = tmp_path / "repo"
+    root.mkdir()
+    _git(root, "init", "-q")
+    (root / "naïve name.py").write_text("x = 1\n")
+    (root / "b.py").write_text("y = 2\n")
+    _git(root, "add", ".")
+    _git(root, "commit", "-q", "-m", "base")
+    sha = _git(root, "rev-parse", "HEAD")
+
+    assert MUTATE["repo_root"](str(root)) == root.resolve()
+    assert sorted(MUTATE["tracked_files"](root)) == ["b.py", "naïve name.py"]
+    assert MUTATE["resolve_commit"](root, "HEAD") == sha
+    assert MUTATE["resolve_commit"](root, None) is None
+    with pytest.raises(MUTATE["Refused"]) as outside:
+        MUTATE["repo_root"](str(tmp_path / "nowhere"))
+    assert str(outside.value) == f"{tmp_path / 'nowhere'} is in no git repository"
+    with pytest.raises(MUTATE["Refused"]) as unknown:
+        MUTATE["resolve_commit"](root, "no-such-ref")
+    assert str(unknown.value) == f"--commit no-such-ref names no commit in {root}"

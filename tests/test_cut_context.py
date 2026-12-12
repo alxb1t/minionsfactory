@@ -937,3 +937,107 @@ def test_the_scaffold_refuses_a_brief_naming_a_place_outside(
         True,
     )
     assert not folder.parent.exists()
+
+
+class _Calls:
+    """A stand-in for `subprocess.run`: records each call, returns `done`."""
+
+    def __init__(self, done: subprocess.CompletedProcess[str]) -> None:
+        self.done = done
+        self.argv: list[list[str]] = []
+        self.kwargs: list[dict[str, object]] = []
+
+    def __call__(
+        self, argv: list[str], **kwargs: object
+    ) -> subprocess.CompletedProcess[str]:
+        self.argv.append(argv)
+        self.kwargs.append(kwargs)
+        return self.done
+
+
+def _raising(monkeypatch: pytest.MonkeyPatch, error: BaseException) -> None:
+    def fail(*args: object, **kwargs: object) -> None:
+        raise error
+
+    monkeypatch.setattr(subprocess, "run", fail)
+
+
+def test_pin_the_show_of_a_cite_runs_git_show_at_head(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = _Calls(subprocess.CompletedProcess([], 0, "one\ntwo\nthree\n", ""))
+    monkeypatch.setattr(subprocess, "run", calls)
+    assert cut_context.cite_lines(("src/a.py", 2, 3)) == ["2: two", "3: three"]
+    assert calls.argv == [["git", "show", "HEAD:src/a.py"]]
+    assert calls.kwargs == [
+        {
+            "capture_output": True,
+            "text": True,
+            "errors": "replace",
+            "timeout": 60,
+            "check": False,
+        }
+    ]
+    monkeypatch.setattr(
+        subprocess, "run", _Calls(subprocess.CompletedProcess([], 128, "", "fatal\n"))
+    )
+    assert cut_context.cite_lines(("src/a.py", 1, 2)) == ["src/a.py — missing at HEAD"]
+
+
+def test_pin_the_show_of_a_cite_stops_with_2_for_a_missing_git_and_a_timeout(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _raising(monkeypatch, FileNotFoundError(2, "No such file or directory"))
+    with pytest.raises(cut_context.Stop) as absent:
+        cut_context.cite_lines(("src/a.py", 1, 2))
+    assert (absent.value.code, str(absent.value)) == (
+        2,
+        "cut_context: cannot write — git show: [Errno 2] No such file or directory",
+    )
+    _raising(monkeypatch, subprocess.TimeoutExpired(["git", "show"], 60))
+    with pytest.raises(cut_context.Stop) as late:
+        cut_context.cite_lines(("src/a.py", 1, 2))
+    assert (late.value.code, str(late.value)) == (
+        2,
+        "cut_context: cannot write — git show: "
+        "Command '['git', 'show']' timed out after 60 seconds",
+    )
+
+
+def test_pin_the_primary_comes_from_the_common_dir(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = _Calls(subprocess.CompletedProcess([], 0, f"{tmp_path}/main/.git\n", ""))
+    monkeypatch.setattr(subprocess, "run", calls)
+    assert cut_context._primary() == tmp_path / "main"
+    assert calls.argv == [
+        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"]
+    ]
+    assert calls.kwargs[0]["timeout"] == 60
+
+    failed = subprocess.CompletedProcess([], 128, "", "\n fatal: no repo\nmore\n")
+    monkeypatch.setattr(subprocess, "run", _Calls(failed))
+    with pytest.raises(cut_context.Stop) as stopped:
+        cut_context._primary()
+    assert (stopped.value.code, str(stopped.value)) == (
+        2,
+        "cut_context: cannot write — git rev-parse failed: fatal: no repo",
+    )
+
+
+def test_pin_the_primary_stops_with_2_for_a_missing_git_and_a_timeout(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _raising(monkeypatch, FileNotFoundError(2, "No such file or directory"))
+    with pytest.raises(cut_context.Stop) as absent:
+        cut_context._primary()
+    assert (absent.value.code, str(absent.value)) == (
+        2,
+        "cut_context: cannot write — git: [Errno 2] No such file or directory",
+    )
+    _raising(monkeypatch, subprocess.TimeoutExpired(["git"], 60))
+    with pytest.raises(cut_context.Stop) as late:
+        cut_context._primary()
+    assert str(late.value) == (
+        "cut_context: cannot write — git: Command '['git']' timed out after 60 seconds"
+    )

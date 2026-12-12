@@ -1380,3 +1380,62 @@ def test_what_the_plan_check_cannot_read_exits_2(
     code, said = check()
     assert code == 2
     assert said.startswith("plan: cannot check — git rev-parse failed: fatal:")
+
+
+def _recorded(
+    monkeypatch: pytest.MonkeyPatch, done: subprocess.CompletedProcess[str]
+) -> list[tuple[list[str], dict[str, object]]]:
+    seen: list[tuple[list[str], dict[str, object]]] = []
+
+    def run(argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        seen.append((argv, kwargs))
+        return done
+
+    monkeypatch.setattr(subprocess, "run", run)
+    return seen
+
+
+def test_pin_git_returns_the_finished_call_and_stops_outside_ok(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    done = subprocess.CompletedProcess([], 0, "out\n", "")
+    seen = _recorded(monkeypatch, done)
+    assert plan_check._git(tmp_path, "log", "-1") is done
+    assert seen == [
+        (
+            ["git", "log", "-1"],
+            {
+                "cwd": tmp_path,
+                "capture_output": True,
+                "text": True,
+                "errors": "replace",
+                "timeout": 600,
+            },
+        )
+    ]
+
+    failed = subprocess.CompletedProcess([], 1, "", "\n  fatal: boom\nmore\n")
+    _recorded(monkeypatch, failed)
+    with pytest.raises(plan_check.Stop) as stopped:
+        plan_check._git(tmp_path, "log")
+    assert str(stopped.value) == "git log failed: fatal: boom"
+    assert plan_check._git(tmp_path, "log", ok=(0, 1)) is failed
+
+
+def test_pin_git_a_missing_git_stops_and_a_timeout_is_raw(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def missing(*args: object, **kwargs: object) -> None:
+        raise FileNotFoundError("git")
+
+    monkeypatch.setattr(subprocess, "run", missing)
+    with pytest.raises(plan_check.Stop) as stopped:
+        plan_check._git(tmp_path, "log")
+    assert str(stopped.value) == "git is missing"
+
+    def slow(*args: object, **kwargs: object) -> None:
+        raise subprocess.TimeoutExpired(["git"], 600)
+
+    monkeypatch.setattr(subprocess, "run", slow)
+    with pytest.raises(subprocess.TimeoutExpired):
+        plan_check._git(tmp_path, "log")

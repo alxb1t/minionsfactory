@@ -416,3 +416,97 @@ def test_diff_coverage_takes_the_stacked_base(tmp_path: Path) -> None:
     stacked_on.write_text(f'x"; touch {made}; "\n')
     assert compared() == ["--compare-branch=main"]
     assert not made.exists()
+
+
+class _Calls:
+    """A stand-in for `subprocess.run`: records each call, answers in turn."""
+
+    def __init__(self, *done: subprocess.CompletedProcess[str]) -> None:
+        self.done = list(done)
+        self.argv: list[list[str]] = []
+        self.kwargs: list[dict[str, object]] = []
+
+    def __call__(
+        self, argv: list[str], **kwargs: object
+    ) -> subprocess.CompletedProcess[str]:
+        self.argv.append(argv)
+        self.kwargs.append(kwargs)
+        return self.done[len(self.argv) - 1]
+
+
+def test_pin_git_returns_stdout_and_runs_with_the_inherited_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = _Calls(subprocess.CompletedProcess([], 0, "out\n", "noise\n"))
+    monkeypatch.setattr(subprocess, "run", calls)
+    assert gate_run._git("log", "-1") == "out\n"
+    assert calls.argv == [["git", "log", "-1"]]
+    assert calls.kwargs == [
+        {"capture_output": True, "text": True, "env": None, "timeout": 600}
+    ]
+
+
+def test_pin_git_stops_with_2_naming_the_first_line_or_the_exit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    done = subprocess.CompletedProcess([], 1, "", "\n fatal: boom\nlater\n")
+    monkeypatch.setattr(subprocess, "run", _Calls(done))
+    with pytest.raises(gate_run.Stop) as failed:
+        gate_run._git("log")
+    assert (failed.value.code, str(failed.value)) == (
+        2,
+        "gate: cannot run — git log failed:  fatal: boom",
+    )
+    done = subprocess.CompletedProcess([], 7, "", " \n")
+    monkeypatch.setattr(subprocess, "run", _Calls(done))
+    with pytest.raises(gate_run.Stop) as silent:
+        gate_run._git("log")
+    assert str(silent.value) == "gate: cannot run — git log failed: exit 7"
+
+
+def test_pin_run_stops_for_a_missing_git_and_lets_a_timeout_through(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def missing(*args: object, **kwargs: object) -> None:
+        raise FileNotFoundError("git")
+
+    monkeypatch.setattr(subprocess, "run", missing)
+    with pytest.raises(gate_run.Stop) as absent:
+        gate_run._git("log")
+    assert (absent.value.code, str(absent.value)) == (
+        2,
+        "gate: cannot run — git is missing",
+    )
+
+    def slow(*args: object, **kwargs: object) -> None:
+        raise subprocess.TimeoutExpired(["git"], 600)
+
+    monkeypatch.setattr(subprocess, "run", slow)
+    with pytest.raises(subprocess.TimeoutExpired):
+        gate_run._git("log")
+
+
+def test_pin_settled_tree_asks_git_diff_quiet_first(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = _Calls(subprocess.CompletedProcess([], 1, "", ""))
+    monkeypatch.setattr(subprocess, "run", calls)
+    assert gate_run.settled_tree() is None
+    assert calls.argv == [["git", "diff", "--quiet"]]
+
+    calls = _Calls(
+        subprocess.CompletedProcess([], 0, "", ""),
+        subprocess.CompletedProcess([], 0, "new.txt\n", ""),
+    )
+    monkeypatch.setattr(subprocess, "run", calls)
+    assert gate_run.settled_tree() is None
+    assert calls.argv[1] == ["git", "ls-files", "--others", "--exclude-standard"]
+
+    calls = _Calls(
+        subprocess.CompletedProcess([], 0, "", ""),
+        subprocess.CompletedProcess([], 0, "\n", ""),
+        subprocess.CompletedProcess([], 0, "abc123\n", ""),
+    )
+    monkeypatch.setattr(subprocess, "run", calls)
+    assert gate_run.settled_tree() == "abc123"
+    assert calls.argv[2] == ["git", "write-tree"]

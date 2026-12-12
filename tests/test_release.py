@@ -239,6 +239,99 @@ def test_a_command_that_cannot_start_or_runs_long_cannot_run(
         assert said in str(failed.value)
 
 
+class _Calls:
+    """A stand-in for `subprocess.run`: records each call, returns `done`."""
+
+    def __init__(self, done: subprocess.CompletedProcess[str]) -> None:
+        self.done = done
+        self.argv: list[list[str]] = []
+        self.kwargs: list[dict[str, object]] = []
+
+    def __call__(
+        self,
+        argv: list[str],
+        **kwargs: object,
+    ) -> subprocess.CompletedProcess[str]:
+        self.argv.append(argv)
+        self.kwargs.append(kwargs)
+        return self.done
+
+
+def test_the_git_helper_pins_its_call_and_its_results(
+    repo: Repo, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    git, stop = repo.ns.Git, repo.ns.Stop
+    calls = _Calls(subprocess.CompletedProcess([], 0, "out\n", ""))
+    monkeypatch.setattr(subprocess, "run", calls)
+    assert git(repo.root).result("status", "-s").stdout == "out\n"
+    assert git(repo.root).out("log") == "out\n"
+    assert git(repo.root).ok("log")
+    assert calls.kwargs[0] == {
+        "cwd": repo.root,
+        "capture_output": True,
+        "encoding": "utf-8",
+        "errors": "replace",
+        "timeout": 60,
+        "check": False,
+    }
+    assert calls.argv[0][0] == "git"
+    assert calls.argv[0][-2:] == ["status", "-s"]
+    assert len(calls.argv[0]) == 3
+
+    # the run options stand ahead of the arguments under `--run` and not otherwise
+    git(repo.root, True).result("status")
+    options = calls.argv[3][1:-1]
+    assert options[:4] == ["-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"]
+    assert "core.hooksPath=/dev/null" in options
+    assert "core.fsmonitor=false" in options
+    assert calls.argv[3][-1] == "status"
+
+    # a failed exit reads the last line of stdout and stderr, else its exit
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        _Calls(subprocess.CompletedProcess([], 1, "first\n", "boom\n \n")),
+    )
+    assert not git(repo.root).ok("log")
+    with pytest.raises(stop) as failed:
+        git(repo.root).out("log", "-1")
+    assert (failed.value.code, str(failed.value)) == (
+        2,
+        "release: cannot run — git log failed: boom",
+    )
+    monkeypatch.setattr(
+        subprocess, "run", _Calls(subprocess.CompletedProcess([], 4, "", " \n"))
+    )
+    with pytest.raises(stop) as silent:
+        git(repo.root).out("log")
+    assert str(silent.value) == "release: cannot run — git log failed: exit 4"
+
+
+def test_the_git_helper_pins_a_missing_git_and_a_timeout(
+    repo: Repo, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def start(*_: object, **__: object) -> None:
+        raise FileNotFoundError(2, "No such file or directory")
+
+    def long(*_: object, **__: object) -> None:
+        raise subprocess.TimeoutExpired("git", 1)
+
+    monkeypatch.setattr(subprocess, "run", start)
+    with pytest.raises(repo.ns.Stop) as missing:
+        repo.ns.Git(repo.root).result("status")
+    assert (missing.value.code, str(missing.value)) == (
+        2,
+        "release: cannot run — git status could not run: No such file or directory",
+    )
+    monkeypatch.setattr(subprocess, "run", long)
+    with pytest.raises(repo.ns.Stop) as slow:
+        repo.ns.Git(repo.root).ok("fetch")
+    assert (slow.value.code, str(slow.value)) == (
+        2,
+        "release: cannot run — git fetch timed out",
+    )
+
+
 def test_pre_halts_on_an_old_layout(repo: Repo) -> None:
     old = repo.root / ".minions" / "findings" / f"{CHANGE}_review.md"
     old.parent.mkdir(parents=True)

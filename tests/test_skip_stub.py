@@ -283,3 +283,51 @@ def test_fix_ids_skip_stub_keeps_a_malformed_file(tmp_path: Path) -> None:
     stub.write_text(_PIN_CLEAN + _pin_status("verified"))
     skip_stub.write(stub, "stub\n")
     assert stub.read_text() == "stub\n"
+
+
+def test_pin_git_returns_stripped_output_and_stops_on_a_failed_exit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[tuple[list[str], dict[str, object]]] = []
+    done = subprocess.CompletedProcess([], 0, "  out\n", "")
+
+    def run(argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        seen.append((argv, kwargs))
+        return done
+
+    monkeypatch.setattr(subprocess, "run", run)
+    assert skip_stub._git("rev-parse", "HEAD", cwd=tmp_path) == "out"
+    assert skip_stub._git("status") == "out"
+    assert seen == [
+        (
+            ["git", "rev-parse", "HEAD"],
+            {"cwd": tmp_path, "capture_output": True, "text": True, "timeout": 600},
+        ),
+        (
+            ["git", "status"],
+            {"cwd": None, "capture_output": True, "text": True, "timeout": 600},
+        ),
+    ]
+
+    done = subprocess.CompletedProcess([], 128, "", "fatal: no\n")
+    with pytest.raises(skip_stub.Stop) as stopped:
+        skip_stub._git("status")
+    assert str(stopped.value) == "no repository with a commit here"
+
+
+def test_pin_git_a_missing_git_and_a_timeout_are_raw(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def missing(*args: object, **kwargs: object) -> None:
+        raise FileNotFoundError("git")
+
+    monkeypatch.setattr(subprocess, "run", missing)
+    with pytest.raises(FileNotFoundError):
+        skip_stub._git("status")
+
+    def slow(*args: object, **kwargs: object) -> None:
+        raise subprocess.TimeoutExpired(["git"], 600)
+
+    monkeypatch.setattr(subprocess, "run", slow)
+    with pytest.raises(subprocess.TimeoutExpired):
+        skip_stub._git("status")

@@ -4,6 +4,7 @@ Each pin reaches the code by what it runs, a patched `subprocess.run`: a test th
 a constant dies with the move that removes it. Why: 0185-git-runner design D12.
 """
 
+import errno
 import os
 import runpy
 import subprocess
@@ -177,6 +178,227 @@ def test_other_git_pin_the_conductors_input_call(
             "timeout": 60,
         }
     ]
+
+
+def test_conductor_temp_folder_pin_the_result_and_the_call(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    conduct = _conduct()
+    monkeypatch.setenv("TMPDIR", str(tmp_path))
+    calls = _patch(monkeypatch, _done(128, "", "fatal: not a git repository\n"))
+    made = conduct["_temp_folder"]("mf-pin-")
+    assert made.parent == tmp_path.resolve()
+    assert made.name.startswith("mf-pin-")
+    assert made.is_dir()
+    assert calls.argv == [["git", "-C", str(tmp_path), "rev-parse", "--git-dir"]]
+    assert calls.kwargs == [
+        {"stdin": subprocess.DEVNULL, "capture_output": True, "timeout": 60}
+    ]
+
+
+def test_conductor_temp_folder_pin_a_folder_inside_a_repo_stops(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    conduct = _conduct()
+    monkeypatch.setenv("TMPDIR", str(tmp_path))
+    _patch(monkeypatch, _done(0, ".git\n"))
+    with pytest.raises(conduct["Stop"]) as inside:
+        conduct["_temp_folder"]("mf-pin-")
+    assert (inside.value.code, str(inside.value)) == (
+        2,
+        f"conduct: cannot run — TMPDIR {tmp_path} lies inside a git repository",
+    )
+    assert list(tmp_path.glob("mf-pin-*")) == []
+
+
+def test_conductor_temp_folder_pin_a_missing_folder_stops(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    conduct = _conduct()
+    absent = tmp_path / "absent"
+    monkeypatch.setenv("TMPDIR", str(absent))
+    with pytest.raises(conduct["Stop"]) as missing:
+        conduct["_temp_folder"]("mf-pin-")
+    assert missing.value.code == 2
+    assert str(missing.value).startswith(
+        f"conduct: cannot run — TMPDIR {absent}: [Errno 2] No such file or directory"
+    )
+
+
+def test_conductor_temp_folder_pin_a_missing_git_and_a_timeout_are_raw(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    conduct = _conduct()
+    monkeypatch.setenv("TMPDIR", str(tmp_path))
+    _raising(monkeypatch, FileNotFoundError("git"))
+    with pytest.raises(FileNotFoundError):
+        conduct["_temp_folder"]("mf-pin-")
+
+    _raising(monkeypatch, subprocess.TimeoutExpired(["git"], 60))
+    with pytest.raises(subprocess.TimeoutExpired):
+        conduct["_temp_folder"]("mf-pin-")
+
+
+def test_conductor_git_input_pin_a_failed_exit_a_missing_git_and_a_timeout(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    conduct = _conduct()
+    _patch(monkeypatch, _done(1, "", "earlier\nfatal: boom\n\n"))
+    with pytest.raises(conduct["Stop"]) as failed:
+        conduct["_git_input"](tmp_path, "text\n", "apply", "--check")
+    assert (failed.value.code, str(failed.value)) == (
+        2,
+        "conduct: cannot run — git apply failed: fatal: boom",
+    )
+
+    _raising(monkeypatch, OSError(errno.ENOENT, "No such file or directory"))
+    with pytest.raises(conduct["Stop"]) as missing:
+        conduct["_git_input"](tmp_path, "text\n", "apply")
+    assert (missing.value.code, str(missing.value)) == (
+        2,
+        "conduct: cannot run — git apply: [Errno 2] No such file or directory",
+    )
+
+    _raising(monkeypatch, subprocess.TimeoutExpired(["git"], 60))
+    with pytest.raises(conduct["Stop"]) as slow:
+        conduct["_git_input"](tmp_path, "text\n", "apply")
+    assert (slow.value.code, str(slow.value)) == (
+        2,
+        "conduct: cannot run — git apply: Command '['git']' timed out after 60 seconds",
+    )
+
+
+_CONVERGE_KWARGS = {"capture_output": True, "text": True, "timeout": 600}
+
+
+def test_converge_git_pin_the_result_and_the_halt_text(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    converge = runpy.run_path(str(_CONVERGE))
+    calls = _patch(monkeypatch, _done(0, "out\n"))
+    assert converge["git"](tmp_path, "log", "-1") == "out\n"
+    assert calls.argv == [["git", "log", "-1"]]
+    assert calls.kwargs == [{"cwd": tmp_path, **_CONVERGE_KWARGS}]
+
+    _patch(monkeypatch, _done(128, "out\n", "  fatal: boom\nmore \n"))
+    with pytest.raises(converge["Halt"]) as failed:
+        converge["git"](tmp_path, "log")
+    assert str(failed.value) == "git log failed: fatal: boom\nmore"
+
+
+def test_converge_git_pin_a_missing_git_and_a_timeout_are_raw(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    converge = runpy.run_path(str(_CONVERGE))
+    context = SimpleNamespace(tree=tmp_path)
+    calls = (
+        lambda: converge["git"](tmp_path, "log"),
+        lambda: converge["_runner"](context)(["log"]),
+        lambda: converge["_shown"](context, "HEAD", "a.md"),
+        lambda: converge["ancestor"](context, "a", "b"),
+    )
+    for call in calls:
+        _raising(monkeypatch, FileNotFoundError("git"))
+        with pytest.raises(FileNotFoundError):
+            call()
+        _raising(monkeypatch, subprocess.TimeoutExpired(["git"], 600))
+        with pytest.raises(subprocess.TimeoutExpired):
+            call()
+
+
+def test_converge_runner_pin_the_exit_and_the_output(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    converge = runpy.run_path(str(_CONVERGE))
+    context = SimpleNamespace(tree=tmp_path)
+    calls = _patch(monkeypatch, _done(1, "out\n", "boom\n"))
+    assert converge["_runner"](context)(["rev-parse", "--verify", "x"]) == (1, "out\n")
+    assert calls.argv == [["git", "rev-parse", "--verify", "x"]]
+    assert calls.kwargs == [{"cwd": tmp_path, **_CONVERGE_KWARGS}]
+
+
+def test_converge_shown_pin_the_file_or_nothing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    converge = runpy.run_path(str(_CONVERGE))
+    context = SimpleNamespace(tree=tmp_path)
+    calls = _patch(monkeypatch, _done(0, "body\n"))
+    assert converge["_shown"](context, "abc^", "docs/a.md") == "body\n"
+    assert calls.argv == [["git", "show", "abc^:docs/a.md"]]
+    assert calls.kwargs == [{"cwd": tmp_path, **_CONVERGE_KWARGS}]
+
+    _patch(monkeypatch, _done(128, "stale\n", "fatal: missing\n"))
+    assert converge["_shown"](context, "abc^", "docs/a.md") == ""
+
+
+def test_converge_ancestor_pin_the_exit(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    converge = runpy.run_path(str(_CONVERGE))
+    context = SimpleNamespace(tree=tmp_path)
+    calls = _patch(monkeypatch, _done(0))
+    assert converge["ancestor"](context, "old", "new") is True
+    assert calls.argv == [["git", "merge-base", "--is-ancestor", "old", "new"]]
+    assert calls.kwargs == [{"cwd": tmp_path, "capture_output": True, "timeout": 600}]
+    _patch(monkeypatch, _done(1))
+    assert converge["ancestor"](context, "old", "new") is False
+    _patch(monkeypatch, _done(128))
+    assert converge["ancestor"](context, "old", "new") is False
+
+
+def test_converge_added_pin_the_show_of_the_judged_tasks(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    converge = runpy.run_path(str(_CONVERGE))
+    path = "openspec/changes/0001-a/tasks.md"
+    tasks = "## 1 — x\n\n- [ ] 1.1 Do it.\n  Verify: `true` exits `0`.\n"
+    (tmp_path / path).parent.mkdir(parents=True)
+    (tmp_path / path).write_text(tasks)
+    context = SimpleNamespace(change="0001-a", tree=tmp_path, base="base")
+
+    calls = _patch(monkeypatch, _done(0, tasks))
+    assert converge["added"](context, "judged") is None
+    assert calls.argv == [["git", "show", f"judged:{path}"]]
+    assert calls.kwargs == [{"cwd": tmp_path, **_CONVERGE_KWARGS}]
+
+    # a show that fails reads no earlier text, so every `Verify:` is added
+    ran: list[list[str]] = []
+
+    def captured(_: object, argv: list[str]) -> tuple[int, str]:
+        ran.append(argv)
+        return 0, ""
+
+    monkeypatch.setitem(converge["added"].__globals__, "_captured", captured)
+    _patch(monkeypatch, _done(128, "", "fatal: missing\n"))
+    assert converge["added"](context, "judged") is None
+    assert ran[0][-3:] == ["base", "--only", "1.1"]
+
+
+def test_converge_debt_git_pin_the_halt_texts(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    converge = runpy.run_path(str(_CONVERGE))
+    context = SimpleNamespace(tree=tmp_path)
+    plain = converge["PLAIN"]
+    _patch(monkeypatch, _done(128, "", "fatal:  boom\n  and\nmore\n"))
+    with pytest.raises(converge["Halt"]) as failed:
+        converge["_debt_git"](context, "ls-tree", "HEAD")
+    assert str(failed.value) == f"{plain} git ls-tree failed: fatal: boom and more"
+
+    _raising(monkeypatch, FileNotFoundError(errno.ENOENT, "No such file"))
+    with pytest.raises(converge["Halt"]) as missing:
+        converge["_debt_git"](context, "ls-tree", "HEAD")
+    assert str(missing.value) == (
+        f"{plain} git ls-tree could not run: [Errno 2] No such file"
+    )
+
+    _raising(monkeypatch, subprocess.TimeoutExpired(["git", "ls-tree"], 600))
+    with pytest.raises(converge["Halt"]) as slow:
+        converge["_debt_git"](context, "ls-tree", "HEAD")
+    assert str(slow.value) == (
+        f"{plain} git ls-tree could not run: "
+        "Command '['git', 'ls-tree']' timed out after 600 seconds"
+    )
 
 
 def test_other_git_pin_converges_debt_call(

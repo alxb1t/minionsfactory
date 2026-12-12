@@ -4,7 +4,7 @@ Every local git call runs through the home's runner: pin each wrapper, move them
 
 ## Progress
 
-- [ ] 1 — pins · moderate
+- [x] 1 — pins · moderate
 - [ ] 2 — the runner and the cut · moderate
 - [ ] 3 — converge · hard
 - [ ] 4 — the rest · moderate
@@ -14,25 +14,25 @@ Every local git call runs through the home's runner: pin each wrapper, move them
 
 Each pin reaches the code by what it runs, per [D12](design.md#d12), and holds on both sides of the move: its `Verify:` passes now.
 
-- [ ] 1.1 Pin the conductor's `_temp_folder` and `_git_input` in `tests/test_git.py`: `_temp_folder`'s result, its `Stop` text for a temp folder inside a repo and for a missing one, and a raw `FileNotFoundError` and `subprocess.TimeoutExpired` out of it; `_git_input`'s `Stop` text on a failed exit, a missing git and a timeout.
+- [x] 1.1 Pin the conductor's `_temp_folder` and `_git_input` in `tests/test_git.py`: `_temp_folder`'s result, its `Stop` text for a temp folder inside a repo and for a missing one, and a raw `FileNotFoundError` and `subprocess.TimeoutExpired` out of it; `_git_input`'s `Stop` text on a failed exit, a missing git and a timeout.
   Verify: `uv run pytest tests/test_git.py -q` exits `0`.
-- [ ] 1.2 Pin `pin.py` in `tests/test_pin.py` by the cases P1–P6 of [D5](design.md#d5), and its local `_git` call holding no timeout and its `_remote` call the line's.
+- [x] 1.2 Pin `pin.py` in `tests/test_pin.py` by the cases P1–P6 of [D5](design.md#d5), and its local `_git` call holding no timeout and its `_remote` call the line's.
   Verify: `uv run pytest tests/test_pin.py -q` exits `0`.
-- [ ] 1.3 Pin the release's `Git.result`, `out` and `ok` in `tests/test_release.py` (the text of a failed exit, a timeout and a missing git, and the run options only under `--run`), and `next_tag.py`'s calls in `tests/test_next_tag.py`.
+- [x] 1.3 Pin the release's `Git.result`, `out` and `ok` in `tests/test_release.py` (the text of a failed exit, a timeout and a missing git, and the run options only under `--run`), and `next_tag.py`'s calls in `tests/test_next_tag.py`.
   Verify: `uv run pytest tests/test_release.py tests/test_next_tag.py -q` exits `0`.
-- [ ] 1.4 Pin converge's `git`, `_runner`, `_shown`, `ancestor`, the show in `added` and `_debt_git` in `tests/test_git.py`: each result, each `Halt` text, and the raw `subprocess.TimeoutExpired` where none is caught.
+- [x] 1.4 Pin converge's `git`, `_runner`, `_shown`, `ancestor`, the show in `added` and `_debt_git` in `tests/test_git.py`: each result, each `Halt` text, and the raw `subprocess.TimeoutExpired` where none is caught.
   Verify: `uv run pytest tests/test_git.py -q` exits `0`.
-- [ ] 1.5 Pin `plan_check.py`'s `_git` in `tests/test_plan_check.py` and `skip_stub.py`'s `_git` in `tests/test_skip_stub.py`: each `Stop` text and the raw timeout.
+- [x] 1.5 Pin `plan_check.py`'s `_git` in `tests/test_plan_check.py` and `skip_stub.py`'s `_git` in `tests/test_skip_stub.py`: each `Stop` text and the raw timeout.
   Verify: `uv run pytest tests/test_plan_check.py tests/test_skip_stub.py -q` exits `0`.
-- [ ] 1.6 Pin `gate_check.py`'s `_run`, `_git` and `export` in `tests/test_gate_check.py` (the `LC_ALL=C` environment among them) and `gate_run.py`'s `_run`, `_git` and `diff --quiet` call in `tests/test_gate_run.py`.
+- [x] 1.6 Pin `gate_check.py`'s `_run`, `_git` and `export` in `tests/test_gate_check.py` (the `LC_ALL=C` environment among them) and `gate_run.py`'s `_run`, `_git` and `diff --quiet` call in `tests/test_gate_run.py`.
   Verify: `uv run pytest tests/test_gate_check.py tests/test_gate_run.py -q` exits `0`.
-- [ ] 1.7 Pin `cut_check.py`'s `_git` in `tests/test_cut_check.py`, `cut_context.py`'s `git show` and `git rev-parse` calls in `tests/test_cut_context.py` and `cut_pre.py`'s `_git` in `tests/test_cut_pre.py`: each result and `Stop` text.
+- [x] 1.7 Pin `cut_check.py`'s `_git` in `tests/test_cut_check.py`, `cut_context.py`'s `git show` and `git rev-parse` calls in `tests/test_cut_context.py` and `cut_pre.py`'s `_git` in `tests/test_cut_pre.py`: each result and `Stop` text.
   Verify: `uv run pytest tests/test_cut_check.py tests/test_cut_context.py tests/test_cut_pre.py -q` exits `0`.
-- [ ] 1.8 Pin `facts.py`'s `_git` in `tests/test_facts.py`, `verify_check.py`'s git calls in `tests/test_verify_check.py` and `awake.py`'s `_record` in `tests/test_awake.py`, the English `not a git repository` match among them.
+- [x] 1.8 Pin `facts.py`'s `_git` in `tests/test_facts.py`, `verify_check.py`'s git calls in `tests/test_verify_check.py` and `awake.py`'s `_record` in `tests/test_awake.py`, the English `not a git repository` match among them.
   Verify: `uv run pytest tests/test_facts.py tests/test_verify_check.py tests/test_awake.py -q` exits `0`.
-- [ ] 1.9 Pin the build's `_git` and `mf_version` in `tests/test_metrics.py`, `roadmap.py`'s `git` in `tests/test_roadmap.py` and `brief_check.py`'s `write` in `tests/test_brief_check.py`: each result and error text.
+- [x] 1.9 Pin the build's `_git` and `mf_version` in `tests/test_metrics.py`, `roadmap.py`'s `git` in `tests/test_roadmap.py` and `brief_check.py`'s `write` in `tests/test_brief_check.py`: each result and error text.
   Verify: `uv run pytest tests/test_metrics.py tests/test_roadmap.py tests/test_brief_check.py -q` exits `0`.
-- [ ] 1.10 Pin `mutate.py`'s `git` in `tests/test_mutate.py` (its `CalledProcessError` and bytes), `review_metrics.py`'s `_git_lines` in `tests/test_review_metrics.py` and `scripts/metrics/run.py`'s `_git` in `tests/test_metric_scripts.py`.
+- [x] 1.10 Pin `mutate.py`'s `git` in `tests/test_mutate.py` (its `CalledProcessError` and bytes), `review_metrics.py`'s `_git_lines` in `tests/test_review_metrics.py` and `scripts/metrics/run.py`'s `_git` in `tests/test_metric_scripts.py`.
   Verify: `uv run pytest tests/test_mutate.py tests/test_review_metrics.py tests/test_metric_scripts.py -q` exits `0`.
 
 ## 2 — the runner and the cut

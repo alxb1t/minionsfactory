@@ -637,3 +637,57 @@ def test_the_script_runs_as_a_program(tmp_path: Path) -> None:
     assert done.stdout == (
         "cut_pre: cannot check — `bad_id` is not <digits>-<slug>\n"
     ), (done.returncode, done.stdout, done.stderr)
+
+
+def test_pin_git_returns_the_finished_call_under_its_options(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: list[tuple[list[str], dict[str, object]]] = []
+    done = subprocess.CompletedProcess([], 1, "out\n", "")
+
+    def run(argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        seen.append((argv, kwargs))
+        return done
+
+    monkeypatch.setattr(subprocess, "run", run)
+    assert cut_pre._git("log", "-1", ok=(0, 1)) is done
+    assert seen == [
+        (
+            ["git", "log", "-1"],
+            {
+                "env": None,
+                "capture_output": True,
+                "text": True,
+                "errors": "replace",
+                "timeout": 60,
+                "check": False,
+            },
+        )
+    ]
+
+
+def test_pin_git_stops_on_a_code_outside_ok_naming_the_first_line(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    done = subprocess.CompletedProcess([], 128, "", "  fatal: boom\nmore\n")
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: done)
+    with pytest.raises(cut_pre.Stop) as failed:
+        cut_pre._git("log")
+    assert str(failed.value) == "git log failed: fatal: boom"
+    assert cut_pre._git("log", ok=(0, 128)) is done
+
+
+def test_pin_git_that_cannot_start_or_hangs_did_not_run(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def missing(*args: object, **kwargs: object) -> None:
+        raise FileNotFoundError(2, "No such file or directory")
+
+    def slow(*args: object, **kwargs: object) -> None:
+        raise subprocess.TimeoutExpired(["git"], 60)
+
+    for fault in (missing, slow):
+        monkeypatch.setattr(subprocess, "run", fault)
+        with pytest.raises(cut_pre.Stop) as stopped:
+            cut_pre._git("log", "-1")
+        assert str(stopped.value) == "git log did not run"

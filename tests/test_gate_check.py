@@ -741,3 +741,120 @@ def test_a_makefile_outside_the_tree_hides_none_inside(tmp_path: Path) -> None:
     trace = "MAKEFILE_LIST := " + " ".join([*inside, *outside]) + "\n"
     gate_makefiles = runpy.run_path(str(_SCRIPT))["gate_makefiles"]
     assert sorted(gate_makefiles(root, trace)) == sorted(inside)
+
+
+class _Calls:
+    """A stand-in for `subprocess.run`: records each call, returns `done`."""
+
+    def __init__(self, done: subprocess.CompletedProcess[str]) -> None:
+        self.done = done
+        self.argv: list[list[str]] = []
+        self.kwargs: list[dict[str, object]] = []
+
+    def __call__(
+        self, argv: list[str], **kwargs: object
+    ) -> subprocess.CompletedProcess[str]:
+        self.argv.append(argv)
+        self.kwargs.append(kwargs)
+        return self.done
+
+
+def test_pin_git_runs_in_the_root_under_the_c_locale(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    names = runpy.run_path(str(_SCRIPT))
+    monkeypatch.setenv("LC_ALL", "de_DE.UTF-8")
+    monkeypatch.setenv("MAKEFLAGS", "-j4")
+    monkeypatch.setenv("MF_PIN_KEPT", "yes")
+    calls = _Calls(subprocess.CompletedProcess([], 0, "out\n", "noise\n"))
+    monkeypatch.setattr(subprocess, "run", calls)
+    assert names["_git"]("log", "-1") == "out\n"
+    assert calls.argv == [["git", "log", "-1"]]
+    env = calls.kwargs[0].pop("env")
+    assert calls.kwargs == [
+        {"cwd": Path("."), "capture_output": True, "text": True, "timeout": 300}
+    ]
+    assert isinstance(env, dict)
+    assert env["LC_ALL"] == "C"
+    assert env["MF_PIN_KEPT"] == "yes"
+    assert "MAKEFLAGS" not in env
+
+
+def test_pin_git_stops_with_2_naming_what_failed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    names = runpy.run_path(str(_SCRIPT))
+    stop = names["Stop"]
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        _Calls(subprocess.CompletedProcess([], 1, "", "\n fatal: boom\nlater\n")),
+    )
+    with pytest.raises(stop) as failed:
+        names["_git"]("log")
+    assert (failed.value.code, str(failed.value)) == (
+        2,
+        "gate: cannot check — git log failed:  fatal: boom",
+    )
+    monkeypatch.setattr(
+        subprocess, "run", _Calls(subprocess.CompletedProcess([], 5, "", " \n"))
+    )
+    with pytest.raises(stop) as silent:
+        names["_git"]("log")
+    assert str(silent.value) == "gate: cannot check — git log failed: exit 5"
+
+    def missing(*args: object, **kwargs: object) -> None:
+        raise FileNotFoundError("git")
+
+    monkeypatch.setattr(subprocess, "run", missing)
+    with pytest.raises(stop) as absent:
+        names["_git"]("log")
+    assert (absent.value.code, str(absent.value)) == (
+        2,
+        "gate: cannot check — git is missing",
+    )
+
+    def slow(*args: object, **kwargs: object) -> None:
+        raise subprocess.TimeoutExpired(["git"], 300)
+
+    monkeypatch.setattr(subprocess, "run", slow)
+    with pytest.raises(stop) as late:
+        names["_git"]("log")
+    assert (late.value.code, str(late.value)) == (
+        2,
+        "gate: cannot check — git log timed out",
+    )
+
+
+def test_pin_export_writes_the_tree_and_names_its_side(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    names = runpy.run_path(str(_SCRIPT))
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    _commit(repo, {"a/b.txt": "b\n"}, "base")
+    monkeypatch.chdir(repo)
+    names["export"]("HEAD", tmp_path / "out", "head")
+    assert (tmp_path / "out" / "a" / "b.txt").read_text() == "b\n"
+
+    with pytest.raises(names["Stop"]) as failed:
+        names["export"]("no-such-rev", tmp_path / "gone", "base")
+    assert failed.value.code == 2
+    assert str(failed.value).startswith(
+        "gate: cannot check — the base's export failed: fatal: "
+    )
+
+
+def test_pin_export_runs_git_archive_to_a_file_beside_the_destination(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    names = runpy.run_path(str(_SCRIPT))
+    calls = _Calls(subprocess.CompletedProcess([], 1, "", "fatal: no\n"))
+    monkeypatch.setattr(subprocess, "run", calls)
+    with pytest.raises(names["Stop"]):
+        names["export"]("abc", tmp_path / "dest", "head")
+    assert calls.argv == [
+        ["git", "archive", "--format=tar", f"--output={tmp_path / 'dest.tar'}", "abc"]
+    ]
+    assert calls.kwargs[0]["cwd"] == Path(".")
