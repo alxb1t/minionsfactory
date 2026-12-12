@@ -4,16 +4,16 @@ Each phase closes one halt of the unattended line, with its test and its spec de
 
 ## Progress
 
-- [ ] 1 — the plan check skips the brief · moderate
+- [x] 1 — the plan check skips the brief · moderate
 - [ ] 2 — after=none · moderate
 - [ ] 3 — no Verify runs the gate · moderate
 - [ ] 4 — the phase line's form · moderate
 
 ## 1 — the plan check skips the brief
 
-- [ ] 1.1 In `check_names` of `skills/mf-converge/scripts/plan_check.py`, add `or path == f"{folder}/brief.md"` to the `out` test, beside its `tasks.md` case, per [D1](design.md#d1); add no other mention of the file.
+- [x] 1.1 In `check_names` of `skills/mf-converge/scripts/plan_check.py`, add `or path == f"{folder}/brief.md"` to the `out` test, beside its `tasks.md` case, per [D1](design.md#d1); add no other mention of the file.
   Verify: `grep -c -F 'brief.md' skills/mf-converge/scripts/plan_check.py` prints `1`.
-- [ ] 1.2 In `tests/test_plan_check.py`, extend `test_a_plan_check_finds_what_the_plan_left`: a `brief.md` naming `_gone` with no word of removal gives `(0, ["plan: clean"])`; a `proposal.md` naming it the same way gives exit 1 naming that line.
+- [x] 1.2 In `tests/test_plan_check.py`, extend `test_a_plan_check_finds_what_the_plan_left`: a `brief.md` naming `_gone` with no word of removal gives `(0, ["plan: clean"])`; a `proposal.md` naming it the same way gives exit 1 naming that line.
   Verify: `uv run pytest tests/test_plan_check.py -n auto -q -k a_plan_check_finds` exits `0`.
 
 ## 2 — after=none
