@@ -7,6 +7,7 @@ Why: 0184-plan-files design D1, D3.
 import re
 
 KEYS = ("after", "beside", "debt")
+LINES = re.compile(r"\r?\n")
 BUMP = re.compile(r"^bump:.*\n", re.MULTILINE)
 
 
@@ -16,7 +17,7 @@ def front(text: str) -> dict[str, str]:
     The block opens on line 1 and ends at the first line that is `---` once stripped.
     e.g. "---\nbump: minor\n---\n" → {"bump": "minor"}; "bump: minor\n" → {}
     """
-    lines = text.splitlines()
+    lines = LINES.split(text)
     keys: dict[str, str] = {}
     for line in lines[1:] if lines[:1] == ["---"] else []:
         if line.strip() == "---":

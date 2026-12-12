@@ -106,6 +106,7 @@ def test_the_cut_check_pins_the_frontmatter() -> None:
     assert {(ident, default) for ident, _, default in asked} == {("0184-x", "main")}
 
 
+@pytest.mark.slow
 def test_integrate_conductor_and_release_pin_the_frontmatter(tmp_path: Path) -> None:
     integrate = runpy.run_path(str(_INTEGRATE))
     conduct = _conduct()
@@ -191,6 +192,12 @@ def test_the_block_is_the_keys_between_the_dashes() -> None:
     assert proposal.front("---\n---\nbump: minor\n") == {}
     assert proposal.front("---\nbump: minor\n --- \nafter: [a]\n") == {"bump": "minor"}
     assert proposal.front("---\nno colon\nnote : a: b\n---\n") == {"note": "a: b"}
+    assert proposal.front("---\r\nbump: minor\r\n---\r\n") == {"bump": "minor"}
+    # Only a line feed ends a line: a form feed or U+2028 forges no key.
+    for mark in ("\x0b", "\x0c", "\x1c", "\x85", " ", " "):
+        assert proposal.front(f"---\nnote: a{mark}debt: [R1]\n---\n") == {
+            "note": f"a{mark}debt: [R1]"
+        }
 
 
 @pytest.mark.parametrize(

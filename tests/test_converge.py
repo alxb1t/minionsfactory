@@ -380,6 +380,16 @@ def _upper_tick(host: Host) -> None:
     _commit(host.tree, {f"openspec/changes/{_CHANGE}/tasks.md": tasks}, "a capital")
 
 
+def _indented(host: Host) -> None:
+    tasks = _TASKS.replace("- [x] 1", "  - [ ] 1")
+    _commit(host.tree, {f"openspec/changes/{_CHANGE}/tasks.md": tasks}, "indented")
+
+
+def _fenced(host: Host) -> None:
+    tasks = _TASKS.replace("- [x] 1 — One · moderate", "```\n- [ ] 1 — One\n```")
+    _commit(host.tree, {f"openspec/changes/{_CHANGE}/tasks.md": tasks}, "fenced")
+
+
 def _empty(host: Host) -> None:
     _git(host.tree, "reset", "-q", "--hard", "main")
 
@@ -445,6 +455,8 @@ _REFUSED: dict[str, tuple[Callable[[Host], None], int, str | None]] = {
     "unticked": (_unticked, 1, "phase 2 of tasks.md is unticked: mf-build owns it"),
     "no progress": (_no_progress, 1, "tasks.md has no ## Progress list"),
     "upper-case tick": (_upper_tick, 1, "tasks.md has no ## Progress list"),
+    "indented": (_indented, 1, "tasks.md has no ## Progress list"),
+    "fenced": (_fenced, 1, "tasks.md has no ## Progress list"),
     "unrelated": (_unrelated, 1, "git merge-base failed: "),
     "unreadable": (
         _unreadable,

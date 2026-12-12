@@ -192,6 +192,16 @@ def test_the_list_is_the_progress_section_alone_with_fences_skipped(
     assert [phase.number for phase in progress.phases(tasks)] == numbers
 
 
+def test_only_a_line_feed_ends_a_phase_line() -> None:
+    crlf = "## Progress\r\n\r\n- [ ] 1 — Setup\r\n- [x] 2 — Done\r\n"
+    assert [phase.number for phase in progress.phases(crlf)] == ["1", "2"]
+    for mark in ("\x0b", "\x0c", "\x1c", "\x85", " ", " "):
+        forged = f"## Progress\n\n- [ ] 1 — Setup{mark}- [x] 2 — Done\n"
+        assert progress.phases(forged) == [
+            progress.Phase("1", f"Setup{mark}- [x] 2 — Done", None, False)
+        ]
+
+
 def test_the_unticked_phases_keep_their_order() -> None:
     assert progress.unticked(_PHASES) == [_PHASES[1], _PHASES[2], _PHASES[3]]
     assert progress.unticked([_PHASES[0]]) == []

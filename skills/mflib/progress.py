@@ -11,6 +11,7 @@ from . import line as words
 
 PHASE = re.compile(rf"- \[([ x])\] (\d+) — (.+?)(?: · ({'|'.join(words.RATINGS)}))?")
 HEADING = re.compile(r"(\d+) — ")
+LINES = re.compile(r"\r?\n")
 SUBTASK = re.compile(r"^- \[([ x])\] (\d+)\.\d+ ", re.MULTILINE)
 PERSON = "**HUMAN"
 SECTION = "Progress"
@@ -32,7 +33,7 @@ def phases(tasks: str) -> list[Phase]:
     """
     found: list[Phase] = []
     inside = fenced = False
-    for line in tasks.splitlines():
+    for line in LINES.split(tasks):
         if line.lstrip().startswith("```"):
             fenced = not fenced
         elif fenced:
