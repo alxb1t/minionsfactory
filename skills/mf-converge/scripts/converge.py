@@ -53,7 +53,7 @@ TIMEOUT_SECONDS = 600
 SPAN = re.compile(r"(\w+)\.\.(\w+) · (\d+) commits? · (\d+) files?")
 HALTED = re.compile(r" · head (\w+)$")
 NO_COMMAND = ("is up to date", "Nothing to be done")
-PROGRESS = re.compile(r"^- \[([ x])\] (\d+) — ", re.MULTILINE)
+PROGRESS = re.compile(r"^- \[([ x])\] (\d+) — .+$")
 PLANNED = re.compile(r"(\d+\.\d+) — ")
 SUBTASK = re.compile(r"^  (\d+(?:\.\d+)+)(?: · uncommitted)?$", re.MULTILINE)
 REFERENCES = HERE.parent / "references"
@@ -373,6 +373,27 @@ def script(name: str, *args: str) -> list[str]:
     return [sys.executable, str(HERE / name), *args]
 
 
+def _boxes(tasks: str) -> list[tuple[str, str]]:
+    """Return the mark and number of each phase line of `## Progress`.
+
+    Fenced blocks are skipped. Why: 0184-plan-files design D2.
+    """
+    found: list[tuple[str, str]] = []
+    inside = fenced = False
+    for line in tasks.splitlines():
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+        elif fenced:
+            continue
+        elif line.startswith("## "):
+            if inside:
+                break
+            inside = line[3:].strip() == "Progress"
+        elif inside and (match := PROGRESS.match(line.rstrip())):
+            found.append((match[1], match[2]))
+    return found
+
+
 def preconditions(context: Context) -> str:
     """Check Step 1's preconditions, halting on the first that fails; return the base.
 
@@ -384,7 +405,7 @@ def preconditions(context: Context) -> str:
         raise Halt(f"the tree is dirty: {', '.join(line[3:] for line in dirty)}")
     tasks = tree / "openspec" / "changes" / context.change / "tasks.md"
     try:
-        boxes = PROGRESS.findall(tasks.read_text())
+        boxes = _boxes(tasks.read_text())
     except OSError as error:
         raise Halt(f"tasks.md cannot be read: {error.strerror}") from error
     if not boxes:

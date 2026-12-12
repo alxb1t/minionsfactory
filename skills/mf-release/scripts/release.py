@@ -470,9 +470,35 @@ def _proposal(git: Git, change: str) -> dict[str, str]:
     """Return the leading frontmatter of the change's `proposal.md`."""
     path = git.cwd / "openspec" / "changes" / change / "proposal.md"
     try:
-        return mflib.findings.front(mflib.statefile.read(path))[0]
+        return _front(mflib.statefile.read(path))
     except OSError as error:
         raise cannot(f"proposal.md cannot be read: {error.strerror}") from None
+
+
+def _front(text: str) -> dict[str, str]:
+    r"""Return the keys of a proposal's leading `---` block, both sides stripped.
+
+    e.g. "---\nbump: minor\n---\n" → {"bump": "minor"}
+    Why: 0184-plan-files design D3.
+    """
+    lines = text.splitlines()
+    keys: dict[str, str] = {}
+    for line in lines[1:] if lines[:1] == ["---"] else []:
+        if line.strip() == "---":
+            break
+        key, colon, value = line.partition(":")
+        if colon:
+            keys[key.strip()] = value.strip()
+    return keys
+
+
+def _items(value: str) -> list[str]:
+    """Return a frontmatter list's items: `[a, b]`, or one bare value kept whole.
+
+    e.g. "['a', b]" → ["a", "b"]; "a" → ["a"]. Why: 0184-plan-files design D3.
+    """
+    listed = value[1:-1].split(",") if value[:1] + value[-1:] == "[]" else [value]
+    return [item for raw in listed if (item := raw.strip(" `'\""))]
 
 
 def _tag(git: Git, keys: dict[str, str], origin: Origin) -> str:
@@ -523,7 +549,7 @@ def _shipped(git: Git, change: str, keys: dict[str, str], default: str) -> None:
             f"base: {default} is not an ancestor of HEAD — run /mf-integrate {change}"
         )
     _ok(f"base · {default} is merged in")
-    for named in mflib.findings.listed(keys.get("after", "[]")):
+    for named in _items(keys.get("after", "")):
         if not git.ok("cat-file", "-e", f"HEAD:openspec/changes/archive/{named}"):
             raise halt(f"after: {named} is not archived at HEAD")
     _ok("after · each dependency is archived")
@@ -972,7 +998,7 @@ def _cards(git: Git, primary: Path, keys: dict[str, str], default: str) -> Cards
     Why: 0167-factory-folder design D12, D13.
     """
     named = keys["debt"] if "debt" in keys else keys.get("backlog")
-    paid = list(dict.fromkeys(mflib.findings.listed(named or "[]")))
+    paid = list(dict.fromkeys(_items(named or "")))
     old, held = _old(primary), _held(git)
     dropped = sorted((held & _deleted(git, default)) - set(paid))
     skip = _skip(git, primary, default) | set(paid)
@@ -1087,9 +1113,7 @@ def _cut(
     workers = _workers(git)
     archived = _archive(git, change, version)
     proposal = git.cwd / archived / "proposal.md"
-    cards = _cards(
-        git, primary, mflib.findings.front(_text(proposal))[0], origin.default
-    )
+    cards = _cards(git, primary, _front(_text(proposal)), origin.default)
     _changelog(git, tag, int(gate), _ci(git, origin.default))
     number = tag.removeprefix("v")
     bumped = _pyproject(git, number) + _package(git, number)

@@ -31,6 +31,7 @@ _LINES = [
 ]
 _TASKS = "\n".join(
     ["# Plan — tasks", "", "Build it.", "", "## Progress", "", *_LINES, ""]
+    + ["```text", "- [ ] 9 — **HUMAN** Fenced in the list · hard", "```", ""]
     + ["## 1 — Ticked", "", "- [x] 1.1 A task.", "  Verify: `true` exits `0`."]
     + ["- [ ] 1.2 Another.", "  Verify: `true` exits `0`.", "  - [x] 1.3 Indented."]
     + ["", "## 2 — Open", "", "- [ ] 2.1 A task.", "  Verify: `true` exits `0`."]
@@ -39,10 +40,8 @@ _TASKS = "\n".join(
 _BOXES = [
     ("x", "1", "Ticked · hard"),
     (" ", "2", "Open · moderate"),
-    (" ", "4", ""),
     (" ", "5", "Bare"),
     (" ", "7", "**HUMAN** Sign · hard"),
-    (" ", "8", "**HUMAN** Fenced · hard"),
 ]
 
 
@@ -85,16 +84,18 @@ def test_the_cut_check_pins_the_progress_list() -> None:
     assert bool(cut.PERSON_PHASE.search("**HUMAN** Sign · hard"))
     assert cut.PERSON_PHASE.search("Human") is None
 
+    listed = [m.groups() for m in cut.progress(_TASKS)]
+    assert listed == [(number, title) for _, number, title in _BOXES]
+
     tasks = cut.Change("x", Path("x"), "", "", _TASKS)
     plan = cut._plan()
     assert cut.row_i4(tasks, plan) == (
-        "phase 3 has no `## 3 — …` section"
-        " · phase 5 lacks ` · moderate` or ` · hard`"
+        "phase 5 lacks ` · moderate` or ` · hard`"
         " · phase 5 has no `## 5 — …` section"
         " · phase 7 has no `## 7 — …` section"
     )
     assert cut.row_i14(tasks) == (
-        "phase 7, 8 is marked for a person: a person's step follows the release"
+        "phase 7 is marked for a person: a person's step follows the release"
     )
     assert (
         cut.row_i14(cut.Change("x", Path("x"), "", "", "# T\n\n## Progress\n")) is None
@@ -112,30 +113,23 @@ def test_the_cut_check_pins_the_progress_list() -> None:
 
 def test_the_plan_check_converge_and_integrate_pin_the_list() -> None:
     plan_check = _load("plan_check", _PLAN_CHECK)
-    found = [(m[1], m[2], m[3]) for m in plan_check.PHASE.finditer(_TASKS)]
-    assert found == [
-        ("x", "1", "Ticked · hard"),
-        (" ", "2", "Open · moderate"),
-        (" ", "3", "Indented · hard"),
-        (" ", "4", ""),
-        (" ", "5", "Bare"),
-        (" ", "7", "**HUMAN** Sign · hard"),
-        (" ", "8", "**HUMAN** Fenced · hard"),
-    ]
-    assert plan_check.phases(_TASKS) == ({1}, {7, 8})
+    found = [bool(plan_check.PHASE.match(line)) for line in _LINES]
+    assert found == [True, True, False, False, True, False, True]
+    assert [m.groups() for m in plan_check.progress(_TASKS)] == _BOXES
+    assert plan_check.phases(_TASKS) == ({1}, {7})
 
     marks = [(mark, number) for mark, number, _ in _BOXES]
     converge = runpy.run_path(str(_CONVERGE))
-    assert converge["PROGRESS"].findall(_TASKS) == marks
+    assert converge["_boxes"](_TASKS) == marks
     integrate = runpy.run_path(str(_INTEGRATE))
-    assert integrate["PROGRESS"].findall(_TASKS) == marks
+    assert integrate["_boxes"](_TASKS) == marks
 
 
 def test_the_conductor_and_viewer_pin_the_list(tmp_path: Path) -> None:
     conduct = _conduct()
-    assert conduct["PROGRESS"].findall(_TASKS) == _BOXES
+    assert conduct["_boxes"](_TASKS) == _BOXES
     ratings = [conduct["_rating"](title) for _, _, title in _BOXES]
-    assert ratings == ["hard", "moderate", "hard", "hard", "hard", "hard"]
+    assert ratings == ["hard", "moderate", "hard", "hard"]
 
     _committed(tmp_path, "0184-x", _TASKS)
     assert conduct["_progress"](tmp_path, "0184-x") == _BOXES
@@ -143,14 +137,7 @@ def test_the_conductor_and_viewer_pin_the_list(tmp_path: Path) -> None:
 
     viewer = runpy.run_path(str(_VIEWER))
     titles = [viewer["SUFFIX"].sub("", title) for _, _, title in _BOXES]
-    assert titles == [
-        "Ticked",
-        "Open",
-        "",
-        "Bare",
-        "**HUMAN** Sign",
-        "**HUMAN** Fenced",
-    ]
+    assert titles == ["Ticked", "Open", "Bare", "**HUMAN** Sign"]
     assert viewer["SUBTASK"].findall(_TASKS) == [("x", "1"), (" ", "1"), (" ", "2")]
     assert viewer["_count"](_TASKS, "1") == (1, 2)
     assert viewer["_count"](_TASKS, "2") == (0, 1)
@@ -165,5 +152,5 @@ def test_the_collector_pins_the_phase_count(tmp_path: Path) -> None:
     assert derived == {
         "diff-lines": {"value": 0},
         "diff-files": {"value": 0},
-        "phases": {"value": 5},
+        "phases": {"value": 4},
     }

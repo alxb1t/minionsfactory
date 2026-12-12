@@ -5,7 +5,7 @@
 ## Progress
 
 - [x] 1 — pins · moderate
-- [ ] 2 — agree · hard
+- [x] 2 — agree · hard
 - [ ] 3 — the progress module · moderate
 - [ ] 4 — the proposal module · moderate
 - [ ] 5 — the record · moderate
@@ -37,25 +37,25 @@
 
 ## 2 — agree
 
-- [ ] 2.1 In `skills/mf-cut-change/scripts/cut_check.py` make `row_i14` read the `## Progress` section alone at column 0, as `row_i4` does, and `row_i4` take no indented line, per [D2](design.md#d2).
+- [x] 2.1 In `skills/mf-cut-change/scripts/cut_check.py` make `row_i14` read the `## Progress` section alone at column 0, as `row_i4` does, and `row_i4` take no indented line, per [D2](design.md#d2).
   Change the asserts of its pins in `tests/test_progress.py` and the cases of `tests/test_cut_check.py` that turn.
   Verify: `uv run pytest tests/test_progress.py tests/test_cut_check.py -q` exits `0`.
-- [ ] 2.2 In `skills/mf-converge/scripts/plan_check.py`, `skills/mf-converge/scripts/converge.py` and `skills/mf-integrate/scripts/integrate.py` make each pattern read the section alone, at column 0, with a non-empty title, per [D2](design.md#d2).
+- [x] 2.2 In `skills/mf-converge/scripts/plan_check.py`, `skills/mf-converge/scripts/converge.py` and `skills/mf-integrate/scripts/integrate.py` make each pattern read the section alone, at column 0, with a non-empty title, per [D2](design.md#d2).
   Change the asserts of their pins and the cases of `tests/test_plan_check.py`, `tests/test_converge.py` and `tests/test_integrate.py` that turn.
   Verify: `uv run pytest tests/test_progress.py tests/test_plan_check.py tests/test_integrate.py -q` exits `0`.
-- [ ] 2.3 In `skills/mf-ship/scripts/conduct.py` and `_derived` of `skills/mf-build/scripts/metrics.py` make the pattern read the section alone, at column 0, with a non-empty title.
+- [x] 2.3 In `skills/mf-ship/scripts/conduct.py` and `_derived` of `skills/mf-build/scripts/metrics.py` make the pattern read the section alone, at column 0, with a non-empty title.
   Change the asserts of their pins and the cases of `tests/test_conduct.py` and `tests/test_metrics.py` that turn.
   Verify: `uv run pytest tests/test_progress.py tests/test_metrics.py -q` exits `0`.
-- [ ] 2.4 In `skills/mf-cut-change/scripts/cut_check.py` make `frontmatter` and `row_i17` strip the backquotes and quotes of an item and read a bare value, per [D3](design.md#d3).
+- [x] 2.4 In `skills/mf-cut-change/scripts/cut_check.py` make `frontmatter` and `row_i17` strip the backquotes and quotes of an item and read a bare value, per [D3](design.md#d3).
   Change the asserts of the pins of `tests/test_proposal.py` and the cases of `tests/test_cut_check.py` that turn.
   Verify: `uv run pytest tests/test_proposal.py tests/test_cut_check.py -q` exits `0`.
-- [ ] 2.5 In `skills/mf-integrate/scripts/integrate.py` and `skills/mf-ship/scripts/conduct.py` make `_after` open on `---` at line 1, end at the first stripped `---` line, and read a bare value and quoted items, per [D3](design.md#d3).
+- [x] 2.5 In `skills/mf-integrate/scripts/integrate.py` and `skills/mf-ship/scripts/conduct.py` make `_after` open on `---` at line 1, end at the first stripped `---` line, and read a bare value and quoted items, per [D3](design.md#d3).
   Change the asserts of the pins of `tests/test_proposal.py` and the cases of `tests/test_integrate.py` and `tests/test_conduct.py` that turn.
   Verify: `uv run pytest tests/test_proposal.py tests/test_integrate.py -q` exits `0`.
-- [ ] 2.6 In `skills/mf-release/scripts/release.py` make `_proposal` read the block as [D3](design.md#d3) says, and `_shipped` and `_cards` read their lists through a helper of the file that keeps a bare value whole.
+- [x] 2.6 In `skills/mf-release/scripts/release.py` make `_proposal` read the block as [D3](design.md#d3) says, and `_shipped` and `_cards` read their lists through a helper of the file that keeps a bare value whole.
   Change the asserts of the pins of `tests/test_proposal.py` and the cases of `tests/test_release.py` that turn.
   Verify: `uv run pytest tests/test_proposal.py tests/test_release.py -q` exits `0`.
-- [ ] 2.7 In `skills/mf-build/scripts/metrics.py` make `change_version` read a block closed by a stripped `---` line and a key stripped; in `scripts/metrics/run.py` make `paid` read the block alone, `[]` and an empty item as empty, `debt` before `backlog` by the key's presence.
+- [x] 2.7 In `skills/mf-build/scripts/metrics.py` make `change_version` read a block closed by a stripped `---` line and a key stripped; in `scripts/metrics/run.py` make `paid` read the block alone, `[]` and an empty item as empty, `debt` before `backlog` by the key's presence.
   Change the cases of `_PAID` in `tests/test_metric_pins.py` that turn, and the asserts of `tests/test_proposal.py` and `tests/test_metrics.py`.
   Verify: `uv run pytest tests/test_proposal.py tests/test_metric_pins.py tests/test_metrics.py -q` exits `0`.
 

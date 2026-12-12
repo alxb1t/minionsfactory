@@ -154,7 +154,7 @@ WAIT_SECONDS = 60
 # Why: 0145-halts-alone design D11.
 FINAL = mflib.halts.FINAL
 SHA256 = re.compile(r"[0-9a-f]{64}")
-PROGRESS = re.compile(r"^- \[([ x])\] (\d+) — (.*)$", re.MULTILINE)
+PROGRESS = re.compile(r"^- \[([ x])\] (\d+) — (.+)$")
 RELEASE_SUBJECT = mflib.commits.RELEASE
 # Both names stay bound for the conductor's own use and for tests/test_runlog.py.
 # Why: 0140-run-log design D2.
@@ -610,9 +610,19 @@ def _after(text: str) -> list[str]:
     r"""Return the change ids a proposal's `after:` names.
 
     e.g. "---\nafter: [0047-x, 0048-y]\n---\n" → ["0047-x", "0048-y"]
+    Why: 0184-plan-files design D3.
     """
-    found = re.search(r"^after:\s*\[(.*)\]", text.split("\n---", 1)[0], re.MULTILINE)
-    return re.findall(r"[^,\s]+", found[1]) if found else []
+    lines = text.splitlines()
+    keys: dict[str, str] = {}
+    for line in lines[1:] if lines[:1] == ["---"] else []:
+        if line.strip() == "---":
+            break
+        key, colon, value = line.partition(":")
+        if colon:
+            keys[key.strip()] = value.strip()
+    value = keys.get("after", "")
+    listed = value[1:-1].split(",") if value[:1] + value[-1:] == "[]" else [value]
+    return [item for raw in listed if (item := raw.strip(" `'\""))]
 
 
 def _agents_line(root: Path, key: str) -> str | None:
@@ -736,10 +746,31 @@ def find_version(primary: Path, change: str) -> Version | None:
     return Version(change, _worktrees(primary).get(change))
 
 
+def _boxes(tasks: str) -> list[tuple[str, str, str]]:
+    """Return each phase line of `## Progress` as (mark, number, title).
+
+    Fenced blocks are skipped. Why: 0184-plan-files design D2.
+    """
+    found: list[tuple[str, str, str]] = []
+    inside = fenced = False
+    for line in tasks.splitlines():
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+        elif fenced:
+            continue
+        elif line.startswith("## "):
+            if inside:
+                break
+            inside = line[3:].strip() == "Progress"
+        elif inside and (match := PROGRESS.match(line.rstrip())):
+            found.append((match[1], match[2], match[3]))
+    return found
+
+
 def _progress(tree: Path, change: str) -> list[tuple[str, str, str]]:
     """Return the `## Progress` lines as (mark, number, title); none stops with 1."""
     tasks = _show(tree, "HEAD", f"openspec/changes/{change}/tasks.md") or ""
-    boxes = PROGRESS.findall(tasks)
+    boxes = _boxes(tasks)
     if not boxes:
         raise Stop(1, f"conduct: halt — {change}: tasks.md has no ## Progress list")
     return boxes
@@ -1012,7 +1043,7 @@ def _built_head(primary: Path, change: str) -> str | None:
     if not _ancestor(primary, head, f"refs/heads/{change}"):
         return None
     tasks = _show(primary, head, f"openspec/changes/{change}/tasks.md") or ""
-    boxes = PROGRESS.findall(tasks)
+    boxes = _boxes(tasks)
     if not boxes or any(mark != "x" for mark, _, _ in boxes):
         return None
     return None if _replanned(primary, change, head) else head

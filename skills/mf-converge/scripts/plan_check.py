@@ -49,7 +49,7 @@ SHOWN = 5
 CHANGE = re.compile(r"[a-z0-9-]+")
 ID = re.compile(r"\d+\.\d+")
 SUBTASK = re.compile(r"- \[([ x])\] (\d+\.\d+\b.*)$")
-PHASE = re.compile(r"- \[([ x])\] (\d+) — (.*)$", re.MULTILINE)
+PHASE = re.compile(r"^- \[([ x])\] (\d+) — (.+)$")
 SPAN = re.compile(r"(`+)(.+?)(?<!`)\1(?!`)")
 MATCH = re.compile(r"^(.+?):(\d+):(.*)$", re.MULTILINE)
 OUTPUT_VERBS = {
@@ -411,11 +411,32 @@ def passed(command: Command, code: int, stdout: str) -> bool:
     return code == 1 and search and wanted in ("", "0") and printed in ("", wanted)
 
 
+def progress(tasks: str) -> list[re.Match[str]]:
+    """Return the match of each phase line of `## Progress`, fenced blocks skipped.
+
+    Why: 0184-plan-files design D2.
+    """
+    found: list[re.Match[str]] = []
+    inside = fenced = False
+    for line in tasks.splitlines():
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+        elif fenced:
+            continue
+        elif line.startswith("## "):
+            if inside:
+                break
+            inside = line[3:].strip() == "Progress"
+        elif inside and (match := PHASE.match(line.rstrip())):
+            found.append(match)
+    return found
+
+
 def phases(tasks: str) -> tuple[set[int], set[int]]:
     """Return the ticked phases of `## Progress`, and those a person does."""
     ticked: set[int] = set()
     human: set[int] = set()
-    for match in PHASE.finditer(tasks):
+    for match in progress(tasks):
         if match[1] == "x":
             ticked.add(int(match[2]))
         if "**HUMAN" in match[3]:

@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 - `tests/test_progress.py` and `tests/test_proposal.py` pin each reader of `tasks.md`'s `## Progress` and of the proposal's frontmatter by literal before they move: the cut check, plan check, converge, integrate, conductor, viewer, release and metrics, as they read today (0184-plan-files, phase 1).
+- Every copy of the two readings agrees. `## Progress` is the section alone, fences skipped, each phase line at column 0 with a title, so no reader counts a fenced, indented or empty-title line. A frontmatter list is `[a, b]` or one bare value, its items unquoted, in a block that opens on line 1: `after: 0047-x` reads `0047-x` everywhere, and `debt: []` pays no card (0184-plan-files, phase 2).
 
 ## [0.148.0] - 2026-12-12
 

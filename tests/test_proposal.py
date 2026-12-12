@@ -108,10 +108,13 @@ def test_the_cut_check_pins_the_frontmatter() -> None:
     assert [ids for _, ids, _ in asked] == [
         ["0047-x", "0048-y"],
         ["0047-x"],
-        ["'0047-x'", '"0048-y"'],
+        ["0047-x", "0048-y"],
         ["0047-x"],
         ["0047-x"],
     ]
+    assert cut.items("[`0047-x`, , 0048-y]") == ["0047-x", "0048-y"]
+    assert cut.items("0047-x, 0048-y") == ["0047-x, 0048-y"]
+    assert cut.items("[ ]") == []
     assert {(ident, default) for ident, _, default in asked} == {("0184-x", "main")}
 
 
@@ -120,13 +123,13 @@ def test_integrate_conductor_and_release_pin_the_frontmatter(tmp_path: Path) -> 
     conduct = _conduct()
     wanted = {
         "bracketed": ["0047-x", "0048-y"],
-        "bare": [],
-        "quoted": ["'0047-x'", '"0048-y"'],
+        "bare": ["0047-x"],
+        "quoted": ["0047-x", "0048-y"],
         "empty": [],
         "debt-and-backlog": [],
-        "no-opening": ["0047-x"],
+        "no-opening": [],
         "no-closing": ["0047-x"],
-        "indented": [],
+        "indented": ["0047-x"],
     }
     for ns in (integrate, conduct):
         assert {name: ns["_after"](text) for name, text in _TEXTS.items()} == wanted
@@ -140,26 +143,26 @@ def test_integrate_conductor_and_release_pin_the_frontmatter(tmp_path: Path) -> 
         assert held == (f"after {wanted[name][0]}" if wanted[name] else None)
 
     release = _load("release_under_test", _RELEASE)
-    listed = release.mflib.findings.listed
     kept: dict[str, tuple[list[str], list[str]]] = {}
     for name, text in _TEXTS.items():
         root = tmp_path / f"released-{name}"
         root.mkdir()
         _folder(root, "0184-x", text)
         keys = release._proposal(SimpleNamespace(cwd=root), "0184-x")
+        assert keys == release._front(text)
         named = keys["debt"] if "debt" in keys else keys.get("backlog")
         kept[name] = (
-            list(listed(keys.get("after", "[]"))),
-            list(listed(named or "[]")),
+            release._items(keys.get("after", "")),
+            release._items(named or ""),
         )
     assert kept == {
         "bracketed": (["0047-x", "0048-y"], []),
-        "bare": (["047-"], []),
+        "bare": (["0047-x"], []),
         "quoted": (["0047-x", "0048-y"], []),
         "empty": ([], []),
         "debt-and-backlog": ([], ["A"]),
         "no-opening": ([], []),
-        "no-closing": ([], []),
+        "no-closing": (["0047-x"], []),
         "indented": (["0047-x"], []),
     }
 
@@ -173,9 +176,11 @@ def test_the_collector_pins_the_version(tmp_path: Path) -> None:
         "none": (f"{_OPEN}---\n\n# T\n", unreleased),
         "in-body": (f"{_OPEN}---\n\nversion: v0.5\n", unreleased),
         "no-opening": ("bump: minor\nversion: v0.5\n---\n\n# T\n", unreleased),
-        "no-closing": (f"{_OPEN}version: v0.5\n\n# T\n", unreleased),
-        "indented": (f"{_OPEN}  version: v0.5\n---\n\n# T\n", unreleased),
-        "spaced-key": (f"{_OPEN}version : v0.5\n---\n\n# T\n", unreleased),
+        "no-closing": (f"{_OPEN}version: v0.5\n\n# T\n", "v0.5"),
+        "indented": (f"{_OPEN}  version: v0.5\n---\n\n# T\n", "v0.5"),
+        "spaced-key": (f"{_OPEN}version : v0.5\n---\n\n# T\n", "v0.5"),
+        "dashes-spaced": (f"{_OPEN}version: v0.5\n--- \n\nversion: v0.6\n", "v0.5"),
+        "empty": (f"{_OPEN}version:\n---\n\n# T\n", unreleased),
     }
     for name, (text, _) in versions.items():
         root = tmp_path / name

@@ -25,7 +25,7 @@ import mflib.marks
 
 TIMEOUT_SECONDS = 60
 CHANGE_ID = mflib.line.CHANGE_ID
-PROGRESS = re.compile(r"^- \[([ x])\] (\d+) — ", re.MULTILINE)
+PROGRESS = re.compile(r"^- \[([ x])\] (\d+) — .+$")
 RELEASE = mflib.commits.RELEASE
 UNRELEASED = re.compile(r"^## \[Unreleased\]\n", re.MULTILINE)
 RELEASED = re.compile(r"^## \[", re.MULTILINE)
@@ -109,9 +109,40 @@ def _after(text: str) -> list[str]:
     r"""Return the change ids a proposal's `after:` names.
 
     e.g. "---\nafter: [0047-x, 0048-y]\n---\n" → ["0047-x", "0048-y"]
+    Why: 0184-plan-files design D3.
     """
-    found = re.search(r"^after:\s*\[(.*)\]", text.split("\n---", 1)[0], re.MULTILINE)
-    return re.findall(r"[^,\s]+", found[1]) if found else []
+    lines = text.splitlines()
+    keys: dict[str, str] = {}
+    for line in lines[1:] if lines[:1] == ["---"] else []:
+        if line.strip() == "---":
+            break
+        key, colon, value = line.partition(":")
+        if colon:
+            keys[key.strip()] = value.strip()
+    value = keys.get("after", "")
+    listed = value[1:-1].split(",") if value[:1] + value[-1:] == "[]" else [value]
+    return [item for raw in listed if (item := raw.strip(" `'\""))]
+
+
+def _boxes(tasks: str) -> list[tuple[str, str]]:
+    """Return the mark and number of each phase line of `## Progress`.
+
+    Fenced blocks are skipped. Why: 0184-plan-files design D2.
+    """
+    found: list[tuple[str, str]] = []
+    inside = fenced = False
+    for line in tasks.splitlines():
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+        elif fenced:
+            continue
+        elif line.startswith("## "):
+            if inside:
+                break
+            inside = line[3:].strip() == "Progress"
+        elif inside and (match := PROGRESS.match(line.rstrip())):
+            found.append((match[1], match[2]))
+    return found
 
 
 def _shipped(cwd: Path, rev: str, change: str) -> bool:
@@ -169,7 +200,7 @@ def unready(cwd: Path, change: str, tree: Path | None) -> str | None:
     if tree is None:
         return "no worktree"
     tasks = _show(cwd, change, f"openspec/changes/{change}/tasks.md") or ""
-    boxes = PROGRESS.findall(tasks)
+    boxes = _boxes(tasks)
     if not boxes:
         return "tasks.md has no ## Progress list"
     unticked = [number for mark, number in boxes if mark != "x"]

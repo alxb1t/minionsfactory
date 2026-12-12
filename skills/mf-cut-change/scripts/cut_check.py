@@ -312,17 +312,32 @@ def headings(text: str) -> list[str]:
     return [line[3:].strip() for _, line in prose_lines(text) if line.startswith("## ")]
 
 
-def section(text: str, title: str) -> list[str] | None:
-    """Return the stripped, non-blank lines under `## <title>`, or None without it."""
+def _under(text: str, title: str) -> list[str] | None:
+    """Return the right-stripped lines under `## <title>`, or None without it."""
     found: list[str] | None = None
     for _, line in prose_lines(text):
         if line.startswith("## "):
             if found is not None:
                 break
             found = [] if line[3:].strip() == title else None
-        elif found is not None and line.strip():
-            found.append(line.strip())
+        elif found is not None:
+            found.append(line.rstrip())
     return found
+
+
+def section(text: str, title: str) -> list[str] | None:
+    """Return the stripped, non-blank lines under `## <title>`, or None without it."""
+    found = _under(text, title)
+    return None if found is None else [line.strip() for line in found if line.strip()]
+
+
+def progress(tasks: str) -> list[re.Match[str]]:
+    """Return the match of each phase line of `## Progress`, read at column 0.
+
+    Why: 0184-plan-files design D2.
+    """
+    lines = _under(tasks, "Progress") or []
+    return [match for line in lines if (match := PROGRESS.match(line))]
 
 
 def frontmatter(text: str) -> dict[str, str]:
@@ -338,6 +353,16 @@ def frontmatter(text: str) -> dict[str, str]:
         if colon:
             pairs[key.strip()] = value.strip()
     return pairs
+
+
+def items(value: str) -> list[str]:
+    """Return a frontmatter list's items: `[a, b]`, or one bare value.
+
+    e.g. "['0047-x', `0048-y`]" → ["0047-x", "0048-y"]; "0047-x" → ["0047-x"]
+    Why: 0184-plan-files design D3.
+    """
+    listed = value[1:-1].split(",") if value[:1] + value[-1:] == "[]" else [value]
+    return [item for raw in listed if (item := raw.strip(" `'\""))]
 
 
 def masked(line: str) -> str:
@@ -408,8 +433,7 @@ def row_i4(change: Change, plan: dict[str, Any]) -> str | None:
         for _, line in prose_lines(change.tasks)
         if line.startswith("## ") and (m := PHASE.match(line[3:]))
     }
-    listed = section(change.tasks, "Progress") or []
-    phases = [m for line in listed if (m := PROGRESS.match(line))]
+    phases = progress(change.tasks)
     if not phases:
         problems.append("`## Progress` lists no phase")
     for phase in phases:
@@ -481,15 +505,8 @@ def row_i13(change: Change, bump: str | None) -> str | None:
 
 
 def row_i14(change: Change) -> str | None:
-    """Return each phase line of `tasks.md` marked for a person.
-
-    A line anywhere counts, as the conductor and the plan check read the whole file.
-    """
-    marked = [
-        m[1]
-        for line in change.tasks.splitlines()
-        if (m := PROGRESS.match(line)) and PERSON_PHASE.search(m[2])
-    ]
+    """Return each phase line of `## Progress` marked for a person."""
+    marked = [m[1] for m in progress(change.tasks) if PERSON_PHASE.search(m[2])]
     return (
         f"phase {', '.join(marked)} is marked for a person: a person's step follows "
         "the release"
@@ -500,8 +517,7 @@ def row_i14(change: Change) -> str | None:
 
 def row_i17(change: Change, pre: dict[str, Any]) -> str | None:
     """Return why an `after:` id is not open or released, or not lower, or None."""
-    value = frontmatter(change.proposal).get("after", "")
-    ids = [named.strip() for named in value.strip("[]").split(",") if named.strip()]
+    ids = items(frontmatter(change.proposal).get("after", ""))
     if not ids:
         return None
     return pre["after_problem"](change.id, ids, pre["default_branch"]())

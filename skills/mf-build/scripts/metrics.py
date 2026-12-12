@@ -32,6 +32,7 @@ TIMEOUT_SECONDS = 300
 REQUIRED = ("id", "title", "group", "unit", "better")
 KEYS = {*REQUIRED, "watch", "noise", "script", "args", "source"}
 DERIVED = ("diff-lines", "diff-files", "phases")
+PHASE = re.compile(r"^- \[[ x]\] \d+ — .+$")
 # What moved lists the states in this order; within a state, the catalogue's.
 STATES = (
     "crossed here",
@@ -228,11 +229,20 @@ def _spec_dir(root: Path, change: str) -> Path:
 
 
 def change_version(root: Path, change: str) -> str:
-    """Return the `version:` of the change's `proposal.md`, or `UNRELEASED`."""
+    """Return the `version:` of the change's `proposal.md`, or `UNRELEASED`.
+
+    Why: 0184-plan-files design D3.
+    """
     text = (root / _spec_dir(root, change) / "proposal.md").read_text(encoding="utf-8")
-    front = re.match(r"---\n(.*?)\n---", text, re.DOTALL)
-    found = front and re.search(r"^version:\s*(\S+)", front.group(1), re.MULTILINE)
-    return found.group(1) if found else UNRELEASED
+    lines = text.splitlines()
+    keys: dict[str, str] = {}
+    for line in lines[1:] if lines[:1] == ["---"] else []:
+        if line.strip() == "---":
+            break
+        key, colon, value = line.partition(":")
+        if colon:
+            keys[key.strip()] = value.strip()
+    return keys.get("version") or UNRELEASED
 
 
 def _derived(root: Path, change: str, base: str, head: str) -> dict[str, Value]:
@@ -246,10 +256,29 @@ def _derived(root: Path, change: str, base: str, head: str) -> dict[str, Value]:
     values = {"diff-lines": {"value": lines}, "diff-files": {"value": len(rows)}}
     if not tasks.is_file():
         return values | {"phases": _unavailable(f"no tasks.md for {change}")}
-    progress = tasks.read_text(encoding="utf-8").partition("## Progress")[2]
-    progress = progress.split("\n## ", 1)[0]
-    phases = re.findall(r"^- \[[ x]\] \d+ — ", progress, re.MULTILINE)
+    phases = _phases(tasks.read_text(encoding="utf-8"))
     return values | {"phases": {"value": len(phases)}}
+
+
+def _phases(tasks: str) -> list[str]:
+    """Return each phase line of `## Progress`, fenced blocks skipped.
+
+    Why: 0184-plan-files design D2.
+    """
+    found: list[str] = []
+    inside = fenced = False
+    for line in tasks.splitlines():
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+        elif fenced:
+            continue
+        elif line.startswith("## "):
+            if inside:
+                break
+            inside = line[3:].strip() == "Progress"
+        elif inside and PHASE.match(line.rstrip()):
+            found.append(line.rstrip())
+    return found
 
 
 def mf_version(package: Path) -> str:
