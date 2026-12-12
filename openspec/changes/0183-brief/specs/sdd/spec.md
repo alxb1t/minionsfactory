@@ -162,3 +162,81 @@ halts when its line is out of shape, and exit 2 when no item has that slug.
 - **THEN** `brief_check.py` exits 1, printing `brief: halt — ## Phases: phase 2 has no rating`
 - **AND WHEN** every phase carries a rating, or `## Phases` holds no phase line
 - **THEN** that section halts nothing
+
+### Requirement: One module writes and parses the models file
+
+`skills/mflib/modelsfile.py` SHALL be the one writer and parser of `.minions/changes/<change-id>/models.toml`: the map of its tables and keys, the text `brief_check.py --models` prints, the parser, each key's reader, the token rule, the hash and the write. `brief_check.py` and `conduct.py` SHALL go through it; `conduct.py` SHALL keep each station's executor, model and effort defaults, the comparison with the plan and its child run of `brief_check.py`. The module SHALL find the file through `skills/mflib/layout.py`. The models line's grammar SHALL stay in `skills/mflib/brief.py`, and its `cut` part SHALL write no table: the cut's model goes on `conduct.py cut`'s own arguments.
+
+The module's one map SHALL name `rescue` and `supervise`, each a model and an effort with no host, among the parts a models line writes, after `fix`, as the `[rescue]` and `[supervise]` tables; it SHALL name `auto_grant` as the person's key, which a tool reads and never writes. A key the map does not name SHALL be ignored, `tier` among them, and `[converge.review]` and `[converge.security]` SHALL be read no more. Every `model` and `effort` of every table of the map SHALL be letters, digits, `.`, `_` and `-` alone, and a table that holds another word SHALL halt its version, naming the table and the word. `brief_check.py` SHALL take `rescue` and `supervise` as optional parts, after `fix` and before an optional last `shadow`, each of three words and with no host, and SHALL halt a part out of that order or with a host.
+
+The module's read SHALL follow no link, not block, take a regular file alone, read at most `65,536` bytes and decode them strictly. A missing file SHALL be no file, and a version with none SHALL run on the defaults; a link, a dangling link, a pipe, a folder, a file over the bound, a byte that is not UTF-8 and text that is not TOML SHALL each be a broken file. A broken file SHALL halt its version alone, wherever the run plans or takes it, naming the file and why, and SHALL fail the cut's check naming it. `conduct.py status` SHALL name it after the version's line and go on, and the viewer SHALL read no skip from it. The hash the cut's check compares SHALL be taken over the bytes of that read.
+
+The module's write SHALL go through the staged write under the change folder's descriptor and refuse a link; a failed write SHALL stop `conduct.py cut` with exit 2. `brief_check.py --models <brief> <slug> --write <change-id>` SHALL run the parse `--models` runs, then write its text through the module in the current directory's repository, and print `brief: wrote .minions/changes/<change-id>/models.toml`; its exits SHALL be `--models`', and 2 for a failed write.
+
+#### Scenario: A bad byte in a models file
+- **WHEN** a version's models file holds a byte that is not UTF-8 and another version is open
+- **THEN** the run halts the first version, naming the file, and the other version goes on
+
+#### Scenario: Text that is not TOML
+- **WHEN** a version's models file holds `[converge`
+- **THEN** the run halts that version at its take, and the plan reads no skip from it
+
+#### Scenario: A link, a pipe or a folder at the file
+- **WHEN** a link, a pipe or a folder stands at `.minions/changes/<id>/models.toml`
+- **THEN** the version halts naming the file, no read blocks, and a cut's check fails naming it
+
+#### Scenario: A file over the bound
+- **WHEN** a version's models file is `65,537` bytes
+- **THEN** the version halts naming the file, and the file is not parsed
+
+#### Scenario: No models file
+- **WHEN** a change's folder holds no `models.toml`
+- **THEN** each station of the version runs on the defaults, and the cut's check fails as no models file
+
+#### Scenario: A word that is no token
+- **WHEN** a version's `[build]` table holds `model = "TMPDIR=/tmp/mf-codex-x"`
+- **THEN** the version halts naming `build` and the word, and no worker starts on it
+
+#### Scenario: An old checker table
+- **WHEN** a version's models file holds `[converge.review]` and no `[converge.conformance]`
+- **THEN** conformance runs on the checkers' defaults, and `[converge.review]` is read for nothing
+
+#### Scenario: A key the map does not name
+- **WHEN** a version's `[converge]` table holds `tier = "high"`
+- **THEN** the key is ignored, and no table of the file is refused for it
+
+#### Scenario: A rescue and a supervise part
+- **WHEN** a brief's models line ends `… · fix claude-sonnet-5-5 medium · rescue claude-sonnet-5-5 high · supervise claude-opus-5-5 high`
+- **THEN** `brief_check.py --models` prints `[rescue]` and `[supervise]` tables, each with `model` and `effort` and no `executor`, after `[converge.fix]`
+
+#### Scenario: A rescue part before fix
+- **WHEN** a models line names `rescue` before `fix`
+- **THEN** `brief_check.py` halts the line out of shape
+
+#### Scenario: A supervise part with a host
+- **WHEN** a models line names `supervise codex/gpt-6.1-sol high`
+- **THEN** `brief_check.py` halts, naming that `supervise` takes no host
+
+#### Scenario: A line with neither part
+- **WHEN** a models line names no `rescue` and no `supervise`
+- **THEN** the file holds neither table, and the rescue runs on `[build]`'s models and the supervisor on its defaults, as before
+
+#### Scenario: A status read of a broken file
+- **WHEN** `conduct.py status` runs and a version's models file is not UTF-8
+- **THEN** that version's line keeps its stage and gains ` — changes/<id>/models.toml: it is not UTF-8`, and the command exits 0
+
+#### Scenario: A link where the write lands
+- **WHEN** a link stands at `.minions/changes/<id>/models.toml` and the run writes the entry's text
+- **THEN** the cut stops with exit 2 naming the file, and the link's target is unchanged
+
+#### Scenario: A hard link at the file
+- **WHEN** the file has a second name and the run writes the entry's text
+- **THEN** the name holds the new text and the other name keeps its old bytes
+
+#### Scenario: The attended cut's writer
+- **WHEN** `brief_check.py --models <brief> a --write 0001-a` runs on a brief whose item `a` names its models
+- **THEN** `.minions/changes/0001-a/models.toml` holds what `--models` prints, and the command prints `brief: wrote .minions/changes/0001-a/models.toml`
+
+#### Scenario: The writer's flag beside no `--models`
+- **WHEN** `brief_check.py <brief> --write 0001-a` runs
+- **THEN** it exits 2 and writes nothing

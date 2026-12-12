@@ -23,7 +23,7 @@ The brief's format is read in `brief_check.py`, `cut_context.py` and `conduct.py
 - The `slow` markers of `test_decided_halts_on_a_dependencies_row` and `test_a_brief_naming_a_place_outside_halts` come off, which pays the debt card `0181·S7`.
 - Decision D108 in `docs/decisions.md`, with fix notes on D83 and D96, and a row for `brief.py` in `docs/modules.md`.
 - Requirement added: `One module holds the brief's schema`.
-- Requirement modified: `A hard brief is checked before it is queued`, for the phase rating, and its `SLUG` named at the home.
+- Requirements modified: `A hard brief is checked before it is queued`, for the phase rating, and its `SLUG` named at the home; `One module writes and parses the models file`, for the models line's grammar, now in `skills/mflib/brief.py`.
 
 ## Capabilities
 
@@ -33,7 +33,7 @@ None.
 
 ### Modified Capabilities
 
-- `sdd`: one requirement added and one modified, in [the delta](specs/sdd/spec.md).
+- `sdd`: one requirement added and two modified, in [the delta](specs/sdd/spec.md).
 
 ## Impact
 
