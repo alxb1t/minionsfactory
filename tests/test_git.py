@@ -547,6 +547,11 @@ def test_git_run_a_missing_git_and_a_timeout_are_unavailable(
         git.run(tmp_path, "-c", "tag.gpgsign=false", "-C", "x", "tag")
     assert str(optioned.value) == "git tag timed out"
 
+    # options alone name no command
+    with pytest.raises(git.Unavailable) as bare:
+        git.run(tmp_path, "-c", "x=y")
+    assert str(bare.value) == "git  timed out"
+
 
 def test_git_run_a_missing_folder_is_no_missing_git(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
