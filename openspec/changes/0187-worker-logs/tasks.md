@@ -4,27 +4,27 @@ The phases pin the readers on literal logs, move them into `skills/mflib/workerl
 
 ## Progress
 
-- [ ] 1 — pins · moderate
+- [x] 1 — pins · moderate
 - [ ] 2 — the readers · moderate
 - [ ] 3 — the record · moderate
 
 ## 1 — pins
 
-- [ ] 1.1 **HALT CHECK** The readers stand in the conductor: each of `denials`, `lacked`, `first_turn`, `usage_limit`, `tokens_of`, `cost_of` and `mcp_started` is defined there.
+- [x] 1.1 **HALT CHECK** The readers stand in the conductor: each of `denials`, `lacked`, `first_turn`, `usage_limit`, `tokens_of`, `cost_of` and `mcp_started` is defined there.
   Verify: `git grep -n -E '^def (denials|lacked|first_turn|usage_limit|tokens_of|cost_of|mcp_started)\(' -- skills/mf-ship/scripts/conduct.py` exits `0`.
-- [ ] 1.2 Create `tests/test_workerlog.py` per [D5](design.md#d5): a docstring, `from conduct_load import conduct as _conduct`, a helper that writes events as JSON lines, and `test_constants` holding `HEADROOM` `90`, `WINDOWS` `{"primary": "5-hour", "secondary": "weekly"}`, `MISSING` `No such tool available` and `DENIALS` as literals.
+- [x] 1.2 Create `tests/test_workerlog.py` per [D5](design.md#d5): a docstring, `from conduct_load import conduct as _conduct`, a helper that writes events as JSON lines, and `test_constants` holding `HEADROOM` `90`, `WINDOWS` `{"primary": "5-hour", "secondary": "weekly"}`, `MISSING` `No such tool available` and `DENIALS` as literals.
   Verify: `uv run pytest tests/test_workerlog.py -k constants -q` exits `0`.
-- [ ] 1.3 Pin `denials` in `tests/test_workerlog.py`, in cases named `test_denials_*`: a Claude `Read` use whose error holds each denial text the conductor lists, a Codex refused command as `Bash(<command>)`, a twin of each that is no denial, and a line that is no JSON.
+- [x] 1.3 Pin `denials` in `tests/test_workerlog.py`, in cases named `test_denials_*`: a Claude `Read` use whose error holds each denial text the conductor lists, a Codex refused command as `Bash(<command>)`, a twin of each that is no denial, and a line that is no JSON.
   Verify: `uv run pytest tests/test_workerlog.py -k denials -q` exits `0`.
-- [ ] 1.4 Pin `lacked` in cases named `test_lacked_*`: a Claude `tool_result` error that opens with `MISSING`, named by its use, one that prints the text later, a Codex log, which gives `[]`, and a line that is no JSON.
+- [x] 1.4 Pin `lacked` in cases named `test_lacked_*`: a Claude `tool_result` error that opens with `MISSING`, named by its use, one that prints the text later, a Codex log, which gives `[]`, and a line that is no JSON.
   Verify: `uv run pytest tests/test_workerlog.py -k lacked -q` exits `0`.
-- [ ] 1.5 Pin `first_turn` and `usage_limit` in cases named `test_turn_and_limit_*`: `first_turn` on a Claude `assistant` event, a Codex `turn.completed` and a log with neither; `usage_limit` on a Claude `result` with `resets`, a Codex `turn.failed` with `try again at`, one with `try again in`, one with no time, a stop that is no limit, and a line that is no JSON in each log.
+- [x] 1.5 Pin `first_turn` and `usage_limit` in cases named `test_turn_and_limit_*`: `first_turn` on a Claude `assistant` event, a Codex `turn.completed` and a log with neither; `usage_limit` on a Claude `result` with `resets`, a Codex `turn.failed` with `try again at`, one with `try again in`, one with no time, a stop that is no limit, and a line that is no JSON in each log.
   Verify: `uv run pytest tests/test_workerlog.py -k turn_and_limit -q` exits `0`.
-- [ ] 1.6 Pin `_windows`, `_reset_at` and `_headroom` in cases named `test_rollout_*`, from a literal rollout under a `CODEX_HOME` that is a `tmp_path` folder, with `_thread_id` and `_rollout` finding it.
+- [x] 1.6 Pin `_windows`, `_reset_at` and `_headroom` in cases named `test_rollout_*`, from a literal rollout under a `CODEX_HOME` that is a `tmp_path` folder, with `_thread_id` and `_rollout` finding it.
   Verify: `uv run pytest tests/test_workerlog.py -k rollout -q` exits `0`.
-- [ ] 1.7 Pin `tokens_of`, `cost_of` and `mcp_started` in cases named `test_spend_*`: `tokens_of` on a Codex log, a Claude log and a log holding both, which gives the Codex sum; `cost_of` on a log with no cost, a non-finite cost, a negative cost and a Codex log; `mcp_started` on a Claude `init` and a Codex `mcp_tool_call`; each with a line that is no JSON.
+- [x] 1.7 Pin `tokens_of`, `cost_of` and `mcp_started` in cases named `test_spend_*`: `tokens_of` on a Codex log, a Claude log and a log holding both, which gives the Codex sum; `cost_of` on a log with no cost, a non-finite cost, a negative cost and a Codex log; `mcp_started` on a Claude `init` and a Codex `mcp_tool_call`; each with a line that is no JSON.
   Verify: `uv run pytest tests/test_workerlog.py -k spend -q` exits `0`.
-- [ ] 1.8 Close the phase on the fast gate.
+- [x] 1.8 Close the phase on the fast gate.
   Verify: `make check` exits `0`.
 
 ## 2 — the readers

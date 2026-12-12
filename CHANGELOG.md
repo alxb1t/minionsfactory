@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- `tests/test_workerlog.py` pins the conductor's log readers on literal Claude and Codex logs — denials, missing tools, the first turn, a usage limit, the rollout's windows, tokens, cost and a started MCP server — and its four constants, before the readers move (0187-worker-logs, phase 1).
+
 ## [0.151.0] - 2026-12-12
 
 Gate: local 11m14s · CI not read under mf-ship · 0.150.0: local 11m40s · CI not read under mf-ship
