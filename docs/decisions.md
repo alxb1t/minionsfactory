@@ -89,6 +89,7 @@ surface for each Python file under `skills/`, in `make gate` and `make check`.**
 - **Fix note (D98):** the subjects kind. `check_subjects` of `tests/test_structure.py` fails a string constant outside `skills/mflib/` that holds a commit subject's head or `trailers:key=`; its `SUBJECT_SITES` list is empty.
 - **Fix note (D100):** the halts kind. `check_halts` of `tests/test_structure.py` fails a string constant, or the part of an f-string, outside `skills/mflib/` and outside a docstring that holds a halt kind's words; its `HALT_SITES` list is empty.
 - **Fix note (D109):** `PRIVATE_REACH` of `tests/test_structure.py` holds no `viewer.py` row for `_progress` or `_rating`: the viewer reads the list through the home, `skills/mflib/progress.py`, and reaches no private name of the conductor for it.
+- **Fix note (D110):** the home holds the runner, `skills/mflib/git.py`, and the scripts run git through it where 0185 moved them: the conductor's and integrate's `_run`, and the one copy of `NO_HOOKS` and `RUN_OPTIONS`.
 - **Fix note (D108):** the cycle list is empty: `CYCLE_FILES` of `tests/test_structure.py` holds no file, and `brief_check.py` reads the `## Dependencies` table through the home, `skills/mflib/brief.py`, and loads no conductor.
 
 ### D96 · The line's own words live once, in `skills/mflib/line.py`
@@ -188,6 +189,22 @@ pattern of either format.**
   findings file's frontmatter reader · no tick writer, the build agent ticks by hand · the sub-task patterns of the
   checks and the build's prose stay where they are.
 - **Rejected:** a tick writer no script calls · one module for both formats · a Markdown or YAML parser in the home.
+- **Amends:** D83, closed with a Fix note.
+
+### D110 · Git runs through one runner in the home, `skills/mflib/git.py`
+
+**The conductor's and integrate's `_run` call one runner in the home, `skills/mflib/git.py`: `run` returns the finished
+process, and `Unavailable` says a missing git or a timeout, which each caller turns into its own `Stop(2)` with its text
+unchanged. `NO_HOOKS` and `RUN_OPTIONS` stand once there, and `conduct.py`, `pin.py`, `integrate.py`, `converge.py` and
+`release.py` read them through it.**
+
+- **Why:** the two `_run` bodies were one body, and each option tuple stood byte for byte in several scripts; a guard
+  fixed in one copy left the others behind. One runner gives the hardened call one place.
+- **Accepts:** a move and no change of behaviour: each text, argv and environment of both bodies stays · the remote door
+  `_outside` stays the conductor's · the wrappers that run git unhardened keep their own bodies until 8b moves them, with
+  the structure rule against a raw git argv and the threat model's trust boundaries.
+- **Rejected:** `GIT_NO_REPLACE_OBJECTS` and an `input` parameter in this version · `env` merged over `os.environ`,
+  which would change the conductor's `_outside` calls.
 - **Amends:** D83, closed with a Fix note.
 
 ## Planning

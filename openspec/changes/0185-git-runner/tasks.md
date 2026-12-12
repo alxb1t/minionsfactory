@@ -6,7 +6,7 @@ Pin the conductor's and integrate's bodies, move them into `skills/mflib/git.py`
 
 - [x] 1 — pins · moderate
 - [x] 2 — the runner · hard
-- [ ] 3 — the record · moderate
+- [x] 3 — the record · moderate
 
 ## 1 — pins
 
@@ -47,20 +47,20 @@ Pin the conductor's and integrate's bodies, move them into `skills/mflib/git.py`
 
 ## 3 — the record
 
-- [ ] 3.1 Add the entry `### D110 ·` to `docs/decisions.md` after D109, in D109's form: git runs through one runner in the home, `skills/mflib/git.py`, which the conductor's and integrate's `_run` call, with the one copy of `NO_HOOKS` and `RUN_OPTIONS`; it amends D83 and notes that 8b moves the rest.
+- [x] 3.1 Add the entry `### D110 ·` to `docs/decisions.md` after D109, in D109's form: git runs through one runner in the home, `skills/mflib/git.py`, which the conductor's and integrate's `_run` call, with the one copy of `NO_HOOKS` and `RUN_OPTIONS`; it amends D83 and notes that 8b moves the rest.
   Verify: `git grep -n -F '### D110 ·' -- docs/decisions.md` prints the heading.
-- [ ] 3.2 Close D83's entry in `docs/decisions.md` with a `Fix note (D110)` after the `Fix note (D109)` line: the home holds the runner, `git.py`, and the scripts run git through it where 8a moved them.
+- [x] 3.2 Close D83's entry in `docs/decisions.md` with a `Fix note (D110)` after the `Fix note (D109)` line: the home holds the runner, `git.py`, and the scripts run git through it where 8a moved them.
   Verify: `git grep -n -F 'Fix note (D110)' -- docs/decisions.md` prints the line.
-- [ ] 3.3 In the `skills/mflib/*` line of `## Surfaces` in `THREAT_MODEL.md` add the runner: the git runner, `git.py`, which runs the conductor's and integrate's local git with no hook and no lazy fetch.
+- [x] 3.3 In the `skills/mflib/*` line of `## Surfaces` in `THREAT_MODEL.md` add the runner: the git runner, `git.py`, which runs the conductor's and integrate's local git with no hook and no lazy fetch.
   Verify: `git grep -n -F 'git runner' -- THREAT_MODEL.md` prints that line.
-- [ ] 3.4 In the docstring of `skills/mflib/judged.py` replace `The home runs no git: each site passes` by `This module runs no git itself: each site passes`, and `its own runner` by `its runner, the home's or its own`; re-wrap the docstring to the gate's line length.
+- [x] 3.4 In the docstring of `skills/mflib/judged.py` replace `The home runs no git: each site passes` by `This module runs no git itself: each site passes`, and `its own runner` by `its runner, the home's or its own`; re-wrap the docstring to the gate's line length.
   Verify: `git grep -n -F 'home runs' -- skills/mflib/judged.py` prints nothing.
-- [ ] 3.5 Edit the `home` line of `docs/modules.md` to name the runner, after the halt kinds' words: the git runner, in `git.py`.
+- [x] 3.5 Edit the `home` line of `docs/modules.md` to name the runner, after the halt kinds' words: the git runner, in `git.py`.
   Verify: `git grep -n -F 'git runner' -- docs/modules.md` prints that line.
-- [ ] 3.6 Search `openspec/specs/` and `docs/` with `git grep` for `NO_HOOKS`, `RUN_OPTIONS`, `TIMEOUT_SECONDS` and the `_run` of the conductor and of integrate, per [D9](design.md#d9).
+- [x] 3.6 Search `openspec/specs/` and `docs/` with `git grep` for `NO_HOOKS`, `RUN_OPTIONS`, `TIMEOUT_SECONDS` and the `_run` of the conductor and of integrate, per [D9](design.md#d9).
   A living requirement that still names one is a MODIFIED block of `specs/sdd/spec.md` of this change, written whole.
   Verify: `openspec validate 0185-git-runner --strict` exits `0`.
-- [ ] 3.7 Run the acceptance of the brief: the tests of the files it names pass.
+- [x] 3.7 Run the acceptance of the brief: the tests of the files it names pass.
   Verify: `uv run pytest tests/test_git.py tests/test_integrate.py tests/test_pin.py -n auto -q` exits `0`.
-- [ ] 3.8 Check the acceptance search of the brief: a line that sets the runner's constants stands in the home alone.
+- [x] 3.8 Check the acceptance search of the brief: a line that sets the runner's constants stands in the home alone.
   Verify: `git grep -l -E '^(NO_HOOKS|RUN_OPTIONS) = ' -- skills/` prints `skills/mflib/git.py`.

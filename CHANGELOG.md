@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `tests/test_git.py`, `tests/test_integrate.py` and `tests/test_release.py` pin the git calls of the conductor, integrate, converge's debt commit, the pin and the release by literal — texts, argv, environment and timeout — before the runner moves into the home (0185-git-runner, phase 1).
 - `skills/mflib/git.py` holds the one hardened git runner, `run`, which raises `Unavailable` for a missing git or a timeout, and the one copy of `NO_HOOKS` and `RUN_OPTIONS`. The conductor's and integrate's `_run` call it and keep their `Stop(2)` texts; `conduct.py`, `pin.py`, `integrate.py`, `converge.py` and `release.py` drop their copies of the constants (0185-git-runner, phase 2).
+- D110 records the runner: git runs through `skills/mflib/git.py`, D83 gains its Fix note, and the threat model's `skills/mflib/*` surface, `docs/modules.md` and `judged.py`'s docstring name it (0185-git-runner, phase 3).
 
 ## [0.149.0] - 2026-12-12
 
