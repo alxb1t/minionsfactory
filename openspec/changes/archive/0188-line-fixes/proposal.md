@@ -1,5 +1,6 @@
 ---
 bump: patch
+version: v0.152.1
 ---
 
 # Line fixes
