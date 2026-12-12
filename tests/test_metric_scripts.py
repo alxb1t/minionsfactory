@@ -1109,6 +1109,23 @@ def _recorded(
     return seen
 
 
+_HOOKED = ["git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"]
+
+
+def _kwargs(cwd: Path) -> dict[str, object]:
+    """Return the keywords the runner gives `subprocess.run` for `run.py`'s calls."""
+    guards = {"GIT_NO_LAZY_FETCH": "1", "GIT_NO_REPLACE_OBJECTS": "1"}
+    return {
+        "cwd": cwd,
+        "capture_output": True,
+        "encoding": "utf-8",
+        "env": {**os.environ, **guards},
+        "errors": "replace",
+        "input": None,
+        "timeout": 600,
+    }
+
+
 def test_pin_run_git_returns_the_stripped_stdout_and_raises_on_a_failed_exit(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1119,24 +1136,13 @@ def test_pin_run_git_returns_the_stripped_stdout_and_raises_on_a_failed_exit(
         subprocess.CompletedProcess([], 128, "", "fatal: boom\n"),
     )
     assert run._git(tmp_path, "log", "-1") == "out"
-    assert seen == [
-        (
-            ["git", "log", "-1"],
-            {
-                "cwd": tmp_path,
-                "capture_output": True,
-                "text": True,
-                "check": True,
-                "timeout": 600,
-            },
-        )
-    ]
+    assert seen == [([*_HOOKED, "log", "-1"], _kwargs(tmp_path))]
     with pytest.raises(subprocess.CalledProcessError) as failed:
         run._git(tmp_path, "log")
     assert (failed.value.returncode, failed.value.stderr) == (128, "fatal: boom\n")
 
 
-def test_pin_run_git_a_missing_git_and_a_timeout_are_raw(
+def test_pin_run_git_a_missing_git_and_a_timeout_are_os_errors(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     run = _load("run")
@@ -1145,14 +1151,14 @@ def test_pin_run_git_a_missing_git_and_a_timeout_are_raw(
         raise FileNotFoundError(2, "No such file or directory")
 
     monkeypatch.setattr(subprocess, "run", missing)
-    with pytest.raises(FileNotFoundError):
+    with pytest.raises(OSError, match=r"^git is missing$"):
         run._git(tmp_path, "log")
 
     def slow(*args: object, **kwargs: object) -> None:
         raise subprocess.TimeoutExpired(["git"], 600)
 
     monkeypatch.setattr(subprocess, "run", slow)
-    with pytest.raises(subprocess.TimeoutExpired):
+    with pytest.raises(OSError, match=r"^git log timed out$"):
         run._git(tmp_path, "log")
 
 
@@ -1179,11 +1185,11 @@ def test_pin_run_commits_ask_merge_base_then_count_the_first_parent_span(
     )
     assert version.commits(False) == 3
     assert seen[0] == (
-        ["git", "merge-base", "--is-ancestor", "built", "head"],
-        {"cwd": tmp_path, "capture_output": True, "timeout": 600},
+        [*_HOOKED, "merge-base", "--is-ancestor", "built", "head"],
+        _kwargs(tmp_path),
     )
     assert seen[1][0] == [
-        *("git", "rev-list", "--first-parent", "--no-merges", "--count"),
+        *(*_HOOKED, "rev-list", "--first-parent", "--no-merges", "--count"),
         "base..built",
     ]
     assert version.commits(True) == 1

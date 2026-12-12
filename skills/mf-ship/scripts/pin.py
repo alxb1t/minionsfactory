@@ -66,19 +66,16 @@ def _why(done: subprocess.CompletedProcess[str]) -> str:
 
 
 def _git(
-    cwd: Path, *args: str, env: dict[str, str] | None = None, timeout: int | None = None
+    cwd: Path,
+    *args: str,
+    env: dict[str, str] | None = None,
+    timeout: int = mflib.line.GIT_TIMEOUT,
 ) -> subprocess.CompletedProcess[str]:
-    """Return a finished git command in `cwd`: no hook, replace ref or lazy fetch."""
-    quiet = {"GIT_NO_REPLACE_OBJECTS": "1", "GIT_NO_LAZY_FETCH": "1"}
-    return subprocess.run(
-        ["git", *mflib.git.NO_HOOKS, *args],
-        cwd=cwd,
-        capture_output=True,
-        encoding="utf-8",
-        env={**(os.environ if env is None else env), **quiet},
-        errors="replace",
-        timeout=timeout,
-    )
+    """Return a finished git command in `cwd`; a missing git or a timeout is refused."""
+    try:
+        return mflib.git.run(cwd, *args, env=env, timeout=timeout)
+    except mflib.git.Unavailable as error:
+        raise Refused(str(error)) from None
 
 
 def _out(cwd: Path, *args: str) -> str:

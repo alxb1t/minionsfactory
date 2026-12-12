@@ -7,7 +7,7 @@ Every local git call runs through the home's runner: pin each wrapper, move them
 - [x] 1 — pins · moderate
 - [x] 2 — the runner and the cut · moderate
 - [x] 3 — converge · hard
-- [ ] 4 — the rest · moderate
+- [x] 4 — the rest · moderate
 - [ ] 5 — the record · moderate
 
 ## 1 — pins
@@ -75,15 +75,15 @@ Converge's wrappers run at the conductor's rights, per [D2](design.md#d2) and [D
 
 The conductor's raw two, the pin, the mutation tool and the readers, per [D2](design.md#d2) and [D9](design.md#d9).
 
-- [ ] 4.1 Move `conduct.py`'s `_temp_folder` and `_git_input` onto `mflib.git.run`, so no `["git"` is left; `_temp_folder` keeps `-C <dir>` in its argv and runs from the current directory, per C2 of [the brief](brief.md), and `_git_input` passes `input`; each turns `Unavailable` into `Stop(2, …)`.
+- [x] 4.1 Move `conduct.py`'s `_temp_folder` and `_git_input` onto `mflib.git.run`, so no `["git"` is left; `_temp_folder` keeps `-C <dir>` in its argv and runs from the current directory, per C2 of [the brief](brief.md), and `_git_input` passes `input`; each turns `Unavailable` into `Stop(2, …)`.
   Verify: `git grep -c -F '["git"' -- skills/mf-ship/scripts/conduct.py` prints nothing.
-- [ ] 4.2 Move `pin.py`'s `_git` onto `mflib.git.run`, so no `["git"` is left, with the runner's timeout for a local call and `Unavailable` turned into `Refused`; `_why`, `_out`, `_remote` and the callers' failure tuple stay.
+- [x] 4.2 Move `pin.py`'s `_git` onto `mflib.git.run`, so no `["git"` is left, with the runner's timeout for a local call and `Unavailable` turned into `Refused`; `_why`, `_out`, `_remote` and the callers' failure tuple stay.
   Verify: `git grep -c -F '["git"' -- skills/mf-ship/scripts/pin.py` prints nothing.
-- [ ] 4.3 Move `mutate.py`'s `git` onto `mflib.git.run`, so no `["git"` is left, with `timeout=CALL_SECONDS` and `check_returncode()`, and drop the `decode` and `b"\0"` of its callers; add `git.py` to its row of `docs/modules.md`.
+- [x] 4.3 Move `mutate.py`'s `git` onto `mflib.git.run`, so no `["git"` is left, with `timeout=CALL_SECONDS` and `check_returncode()`, and drop the `decode` and `b"\0"` of its callers; add `git.py` to its row of `docs/modules.md`.
   Verify: `git grep -c -F '["git"' -- skills/mf-mutate/scripts/mutate.py` prints nothing.
-- [ ] 4.4 Move `review_metrics.py`'s `_git_lines` and `scripts/metrics/run.py`'s `_git` and `merge-base` call onto `mflib.git.run`, so no `["git"` is left; add `git.py` to their rows.
+- [x] 4.4 Move `review_metrics.py`'s `_git_lines` and `scripts/metrics/run.py`'s `_git` and `merge-base` call onto `mflib.git.run`, so no `["git"` is left; add `git.py` to their rows.
   Verify: `git grep -c -F '["git"' -- skills/mf-review-metrics/scripts/review_metrics.py scripts/metrics/run.py` prints nothing.
-- [ ] 4.5 Edit each phase-1 pin whose text and keywords [D3](design.md#d3) and [D9](design.md#d9) change, in `tests/test_git.py`, `tests/test_upgrade.py`, `tests/test_conduct.py`, `tests/test_pin.py`, `tests/test_mutate.py`, `tests/test_review_metrics.py` and `tests/test_metric_scripts.py`.
+- [x] 4.5 Edit each phase-1 pin whose text and keywords [D3](design.md#d3) and [D9](design.md#d9) change, in `tests/test_git.py`, `tests/test_upgrade.py`, `tests/test_conduct.py`, `tests/test_pin.py`, `tests/test_mutate.py`, `tests/test_review_metrics.py` and `tests/test_metric_scripts.py`.
   Verify: `uv run pytest tests/test_git.py tests/test_upgrade.py tests/test_pin.py tests/test_mutate.py tests/test_review_metrics.py tests/test_metric_scripts.py tests/test_structure.py -q` exits `0`.
 
 ## 5 — the record

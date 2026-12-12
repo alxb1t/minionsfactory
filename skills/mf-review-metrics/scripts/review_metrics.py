@@ -18,7 +18,6 @@ import re
 import runpy
 import shlex
 import statistics
-import subprocess
 import sys
 import tomllib
 from collections import Counter
@@ -32,6 +31,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import mflib.eras
 import mflib.findings
+import mflib.git
 import mflib.kept
 import mflib.layout
 import mflib.line
@@ -517,13 +517,10 @@ def _all_sessions(folder: Path) -> tuple[Record, ...]:
 
 def _git_lines(repo: Path, *args: str) -> list[str]:
     """Return a git command's stdout lines in `repo`, none when it fails."""
-    done = subprocess.run(
-        ["git", *args],
-        cwd=repo,
-        capture_output=True,
-        text=True,
-        timeout=TIMEOUT_SECONDS,
-    )
+    try:
+        done = mflib.git.run(repo, *args, timeout=TIMEOUT_SECONDS)
+    except mflib.git.Unavailable:
+        return []
     return done.stdout.splitlines() if done.returncode == 0 else []
 
 

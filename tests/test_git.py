@@ -22,6 +22,19 @@ _PIN = _REPO / "skills" / "mf-ship" / "scripts" / "pin.py"
 _GUARDED = {"GIT_NO_LAZY_FETCH": "1", "GIT_NO_REPLACE_OBJECTS": "1"}
 
 
+def _kwargs(cwd: Path, timeout: int, text: str | None = None) -> dict[str, Any]:
+    """Return the keywords the runner gives `subprocess.run`."""
+    return {
+        "cwd": cwd,
+        "capture_output": True,
+        "encoding": "utf-8",
+        "env": {**os.environ, **_GUARDED},
+        "errors": "replace",
+        "input": text,
+        "timeout": timeout,
+    }
+
+
 class _Calls:
     """A stand-in for `subprocess.run` that records each call and returns `done`."""
 
@@ -166,20 +179,8 @@ def test_other_git_pin_the_conductors_input_call(
     conduct = _conduct()
     calls = _patch(monkeypatch, _done(0, "out\n"))
     assert conduct["_git_input"](tmp_path, "text\n", "apply", "--check") == "out\n"
-    assert calls.argv == [
-        ["git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"]
-        + ["apply", "--check"]
-    ]
-    assert calls.kwargs == [
-        {
-            "cwd": tmp_path,
-            "input": "text\n",
-            "capture_output": True,
-            "encoding": "utf-8",
-            "errors": "replace",
-            "timeout": 60,
-        }
-    ]
+    assert calls.argv == [[*_HOOKED, "apply", "--check"]]
+    assert calls.kwargs == [_kwargs(tmp_path, 60, "text\n")]
 
 
 def test_conductor_temp_folder_pin_the_result_and_the_call(
@@ -192,10 +193,8 @@ def test_conductor_temp_folder_pin_the_result_and_the_call(
     assert made.parent == tmp_path.resolve()
     assert made.name.startswith("mf-pin-")
     assert made.is_dir()
-    assert calls.argv == [["git", "-C", str(tmp_path), "rev-parse", "--git-dir"]]
-    assert calls.kwargs == [
-        {"stdin": subprocess.DEVNULL, "capture_output": True, "timeout": 60}
-    ]
+    assert calls.argv == [[*_HOOKED, "-C", str(tmp_path), "rev-parse", "--git-dir"]]
+    assert calls.kwargs == [_kwargs(Path(), 60)]
 
 
 def test_conductor_temp_folder_pin_a_folder_inside_a_repo_stops(
@@ -227,18 +226,26 @@ def test_conductor_temp_folder_pin_a_missing_folder_stops(
     )
 
 
-def test_conductor_temp_folder_pin_a_missing_git_and_a_timeout_are_raw(
+def test_conductor_temp_folder_pin_a_missing_git_and_a_timeout_stop(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     conduct = _conduct()
     monkeypatch.setenv("TMPDIR", str(tmp_path))
     _raising(monkeypatch, FileNotFoundError("git"))
-    with pytest.raises(FileNotFoundError):
+    with pytest.raises(conduct["Stop"]) as missing:
         conduct["_temp_folder"]("mf-pin-")
+    assert (missing.value.code, str(missing.value)) == (
+        2,
+        "conduct: cannot run — git is missing",
+    )
 
     _raising(monkeypatch, subprocess.TimeoutExpired(["git"], 60))
-    with pytest.raises(subprocess.TimeoutExpired):
+    with pytest.raises(conduct["Stop"]) as slow:
         conduct["_temp_folder"]("mf-pin-")
+    assert (slow.value.code, str(slow.value)) == (
+        2,
+        "conduct: cannot run — git -C timed out",
+    )
 
 
 def test_conductor_git_input_pin_a_failed_exit_a_missing_git_and_a_timeout(
@@ -258,7 +265,15 @@ def test_conductor_git_input_pin_a_failed_exit_a_missing_git_and_a_timeout(
         conduct["_git_input"](tmp_path, "text\n", "apply")
     assert (missing.value.code, str(missing.value)) == (
         2,
-        "conduct: cannot run — git apply: [Errno 2] No such file or directory",
+        "conduct: cannot run — git is missing",
+    )
+
+    _raising(monkeypatch, PermissionError(errno.EACCES, "Permission denied"))
+    with pytest.raises(conduct["Stop"]) as denied:
+        conduct["_git_input"](tmp_path, "text\n", "apply")
+    assert (denied.value.code, str(denied.value)) == (
+        2,
+        "conduct: cannot run — git apply: [Errno 13] Permission denied",
     )
 
     _raising(monkeypatch, subprocess.TimeoutExpired(["git"], 60))
@@ -266,7 +281,7 @@ def test_conductor_git_input_pin_a_failed_exit_a_missing_git_and_a_timeout(
         conduct["_git_input"](tmp_path, "text\n", "apply")
     assert (slow.value.code, str(slow.value)) == (
         2,
-        "conduct: cannot run — git apply: Command '['git']' timed out after 60 seconds",
+        "conduct: cannot run — git apply timed out",
     )
 
 

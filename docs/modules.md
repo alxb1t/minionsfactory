@@ -29,7 +29,7 @@ name `integrate.py`, `"run integrate.py"` names nothing. The `names` cell lists 
 | `scripts/metrics/reading_set.py` | reader | — |
 | `scripts/metrics/references.py` | reader | — |
 | `scripts/metrics/rule_ids.py` | reader | — |
-| `scripts/metrics/run.py` | reader | commits.py, debtfile.py, eras.py, findings.py, layout.py, line.py, marks.py, prices.py, proposal.py, runlog.py, statefile.py, statuslog.py |
+| `scripts/metrics/run.py` | reader | commits.py, debtfile.py, eras.py, findings.py, git.py, layout.py, line.py, marks.py, prices.py, proposal.py, runlog.py, statefile.py, statuslog.py |
 | `scripts/metrics/tests_collected.py` | reader | — |
 | `scripts/release_tags.py` | gate | judged.py, releases.py |
 | `skills/mf-build/scripts/metrics.py` | station | git.py, layout.py, progress.py, proposal.py |
@@ -52,13 +52,13 @@ name `integrate.py`, `"run integrate.py"` names nothing. The `names` cell lists 
 | `skills/mf-cut-change/scripts/facts.py` | station | brief_check.py, git.py, statefile.py |
 | `skills/mf-cut-change/scripts/verify_check.py` | station | cut_pre.py, git.py, halts.py, plan_check.py |
 | `skills/mf-integrate/scripts/integrate.py` | station | commits.py, findings.py, git.py, layout.py, line.py, marks.py, progress.py, proposal.py |
-| `skills/mf-mutate/scripts/mutate.py` | reader | layout.py, operators.py, statefile.py |
+| `skills/mf-mutate/scripts/mutate.py` | reader | git.py, layout.py, operators.py, statefile.py |
 | `skills/mf-mutate/scripts/operators.py` | reader | — |
 | `skills/mf-plan/scripts/brief_check.py` | station | brief.py, git.py, layout.py, line.py, modelsfile.py, verify_check.py |
 | `skills/mf-plan/scripts/roadmap.py` | station | git.py, layout.py, line.py |
 | `skills/mf-release/scripts/next_tag.py` | station | git.py, line.py |
 | `skills/mf-release/scripts/release.py` | station | commits.py, debtfile.py, findings.py, gate_check.py, gate_run.py, git.py, halts.py, judged.py, layout.py, line.py, marks.py, metrics.py, modelsfile.py, next_tag.py, proposal.py, statefile.py |
-| `skills/mf-review-metrics/scripts/review_metrics.py` | reader | conduct.py, eras.py, findings.py, kept.py, layout.py, line.py, metrics.py, overlap.py, prices.py, runlog.py, statuslog.py |
+| `skills/mf-review-metrics/scripts/review_metrics.py` | reader | conduct.py, eras.py, findings.py, git.py, kept.py, layout.py, line.py, metrics.py, overlap.py, prices.py, runlog.py, statuslog.py |
 | `skills/mf-ship/scripts/conduct.py` | conductor | brief.py, brief_check.py, claim.py, commits.py, converge.py, cut_check.py, debtfile.py, findings.py, gate_run.py, git.py, halts.py, integrate.py, judged.py, kept.py, layout.py, line.py, marks.py, metrics.py, modelsfile.py, pin.py, plan_check.py, platform.py, progress.py, proposal.py, queue.py, release.py, releases.py, roadmap.py, runlog.py, statefile.py, statuslog.py |
 | `skills/mf-ship/scripts/pin.py` | conductor | git.py, kept.py, layout.py, line.py |
 | `skills/mf-ui/scripts/viewer.py` | reader | conduct.py, converge.py, findings.py, halts.py, kept.py, layout.py, line.py, platform.py, progress.py, queue.py, runlog.py, statefile.py, statuslog.py |

@@ -301,7 +301,7 @@ def test_a_remote_call_takes_the_git_timeout(
 
     pin["_remote"](tmp_path, "ls-remote")
 
-    assert seen == [None, 60]
+    assert seen == [60, 60]
 
 
 class _Calls:
@@ -346,7 +346,7 @@ def test_pin_a_failure_names_the_last_non_blank_stderr_line(
     assert pin["_why"](_done(1, "", "a\nb\n")) == "b"
 
 
-def test_pin_the_local_call_holds_the_quiet_environment_and_no_timeout(
+def test_pin_the_local_call_holds_the_quiet_environment_and_the_line_timeout(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     pin = _pin()
@@ -363,7 +363,7 @@ def test_pin_the_local_call_holds_the_quiet_environment_and_no_timeout(
         "GIT_NO_LAZY_FETCH": "1",
     }
     assert calls.kwargs[0]["env"]["MF_PIN_KEPT"] == "yes"
-    assert calls.kwargs[0]["timeout"] is None
+    assert calls.kwargs[0]["timeout"] == 60
 
     pin["_git"](tmp_path, "log", env={"ONLY": "this", "GIT_NO_LAZY_FETCH": "0"})
     assert calls.kwargs[1]["env"] == {
@@ -371,6 +371,28 @@ def test_pin_the_local_call_holds_the_quiet_environment_and_no_timeout(
         "GIT_NO_REPLACE_OBJECTS": "1",
         "GIT_NO_LAZY_FETCH": "1",
     }
+
+
+def test_pin_a_missing_git_and_a_timeout_are_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pin = _pin()
+
+    def missing(*args: object, **kwargs: object) -> None:
+        raise FileNotFoundError("git")
+
+    monkeypatch.setattr(subprocess, "run", missing)
+    with pytest.raises(pin["Refused"]) as gone:
+        pin["_git"](tmp_path, "status")
+    assert str(gone.value) == "git is missing"
+
+    def slow(*args: object, **kwargs: object) -> None:
+        raise subprocess.TimeoutExpired(["git"], 60)
+
+    monkeypatch.setattr(subprocess, "run", slow)
+    with pytest.raises(pin["Refused"]) as late:
+        pin["_out"](tmp_path, "status")
+    assert str(late.value) == "git status timed out"
 
 
 def test_pin_a_bad_byte_reads_as_a_replacement(
@@ -406,7 +428,7 @@ def test_pin_a_blank_ssh_command_from_the_config_is_none(
     assert calls.argv[0][-3:] == ["config", "--get", "core.sshCommand"]
     assert calls.kwargs[0]["env"]["GIT_DIR"] == str(tmp_path)
     assert calls.kwargs[1]["env"]["GIT_SSH_COMMAND"] == _SSH
-    assert calls.kwargs[0]["timeout"] is None
+    assert calls.kwargs[0]["timeout"] == 60
     assert calls.kwargs[1]["timeout"] == 60
 
     calls = _Calls(_done(0, " ssh -o mine \n"), _done(0, "out\n"))
