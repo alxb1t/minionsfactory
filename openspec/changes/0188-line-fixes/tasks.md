@@ -5,7 +5,7 @@ Each phase closes one halt of the unattended line, with its test and its spec de
 ## Progress
 
 - [x] 1 — the plan check skips the brief · moderate
-- [ ] 2 — after=none · moderate
+- [x] 2 — after=none · moderate
 - [ ] 3 — no Verify runs the gate · moderate
 - [ ] 4 — the phase line's form · moderate
 
@@ -18,9 +18,9 @@ Each phase closes one halt of the unattended line, with its test and its spec de
 
 ## 2 — after=none
 
-- [ ] 2.1 In `cut` of `skills/mf-ship/scripts/conduct.py`, set `linked[kind] = [] if named == "none" else named.split(",")` and write the entry's `beside` only when `linked.get("beside")` is non-empty, per [D2](design.md#d2); `none,<id>` stays refused.
+- [x] 2.1 In `cut` of `skills/mf-ship/scripts/conduct.py`, set `linked[kind] = [] if named == "none" else named.split(",")` and write the entry's `beside` only when `linked.get("beside")` is non-empty, per [D2](design.md#d2); `none,<id>` stays refused.
   Verify: `grep -c -F 'named == "none"' skills/mf-ship/scripts/conduct.py` prints `1`.
-- [ ] 2.2 In `tests/test_queue_pins.py`, add `test_cut_reads_none_as_no_link`, marked `slow` and set up as `test_cut_reserves_the_id_then_writes_its_entry_under_the_lock` is: `after=none` and `beside=none` queue an entry with `after` `[]` and no `beside` key; `after=none,<id>` and `beside=none,<id>` raise `Stop` with code 2 and reserve nothing.
+- [x] 2.2 In `tests/test_queue_pins.py`, add `test_cut_reads_none_as_no_link`, marked `slow` and set up as `test_cut_reserves_the_id_then_writes_its_entry_under_the_lock` is: `after=none` and `beside=none` queue an entry with `after` `[]` and no `beside` key; `after=none,<id>` and `beside=none,<id>` raise `Stop` with code 2 and reserve nothing.
   Verify: `uv run pytest tests/test_queue_pins.py -n auto -q -k reads_none` exits `0`.
 
 ## 3 — no Verify runs the gate

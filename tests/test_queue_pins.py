@@ -882,6 +882,29 @@ def test_cut_refuses_an_after_that_names_no_open_version_or_queued_cut(
     assert not (root / ".minions" / "cuts").exists()
 
 
+@pytest.mark.slow
+def test_cut_reads_none_as_no_link(tmp_path: Path) -> None:
+    conduct, root, brief = _briefed(tmp_path, "a", "b")
+    links = ["after=none", "beside=none"]
+    given = (root, "a", "minor", f"brief={brief}", links, "claude", None, None)
+    assert conduct["cut"](*given) == "cut: queued 0001-a · the live run takes it"
+    # mutant: `if linked.get("beside"):` → `if "beside" in linked:`
+    assert _cuts(root)["0001-a"] == _entry(brief.resolve(), models=_MODELS)
+
+    for link, said in (
+        ("after=none,0001-a", "after=none names no open version or queued cut"),
+        ("beside=none,0001-a", "beside=none is not a change id"),
+    ):
+        with pytest.raises(conduct["Stop"]) as refused:
+            conduct["cut"](
+                root, "b", "minor", f"brief={brief}", [link], "claude", None, None
+            )
+        assert refused.value.code == 2, link
+        assert str(refused.value) == f"cut: cannot run — {said}", link
+        assert list(_cuts(root)) == ["0001-a"], link
+        assert os.listdir(root / ".minions" / "cuts") == ["0001-a"], link
+
+
 def test_rejoin_clears_the_chain_in_name_order(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 - The plan check's removed-name rule passes over the change's `brief.md`, as over `tasks.md`: no station may amend the brief, so a hit there halted for a person (0188-line-fixes, phase 1).
+- `conduct.py cut` reads `after=none` and `beside=none` as no link, as the brief's head writes them; `none` beside an id stays refused, and a cut with no `beside` writes no key (0188-line-fixes, phase 2).
 
 ## [0.152.0] - 2026-12-12
 
