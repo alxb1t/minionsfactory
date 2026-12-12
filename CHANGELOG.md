@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The plan check's removed-name rule passes over the change's `brief.md`, as over `tasks.md`: no station may amend the brief, so a hit there halted for a person (0188-line-fixes, phase 1).
 - `conduct.py cut` reads `after=none` and `beside=none` as no link, as the brief's head writes them; `none` beside an id stays refused, and a cut with no `beside` writes no key (0188-line-fixes, phase 2).
 - `verify_check.py` refuses a `Verify:` that runs `make gate`, which outran the plan check's limit; the I19 rows of the cut and the build, the rescue's amend rule and the supervisor's retarget rule say so (0188-line-fixes, phase 3).
+- The planner's brief template states the phase line's form, `<n>`, two spaces, its title, ` · ` and its rating, with an example: a one-space line held no phase for the scaffold (0188-line-fixes, phase 4).
 
 ## [0.152.0] - 2026-12-12
 

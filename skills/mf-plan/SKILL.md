@@ -215,7 +215,8 @@ Fixed sections, so the cut relies on fixed places. The title carries the depth; 
   |---|---|---|---|
 
   ## Phases
-  <a small diagram, one line a phase — hard only>
+  <a line a phase, hard only: `<n>`, two spaces, its title, ` · ` and its rating>
+  1  pin the reader · moderate
 
   ## Not in this
   - <what is out>

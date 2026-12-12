@@ -7,7 +7,7 @@ Each phase closes one halt of the unattended line, with its test and its spec de
 - [x] 1 — the plan check skips the brief · moderate
 - [x] 2 — after=none · moderate
 - [x] 3 — no Verify runs the gate · moderate
-- [ ] 4 — the phase line's form · moderate
+- [x] 4 — the phase line's form · moderate
 
 ## 1 — the plan check skips the brief
 
@@ -40,7 +40,7 @@ Each phase closes one halt of the unattended line, with its test and its spec de
 
 ## 4 — the phase line's form
 
-- [ ] 4.1 In the `## Phases` block of the brief template in `skills/mf-plan/SKILL.md`, replace `<a small diagram, one line a phase — hard only>` with a line stating the form — a line a phase, `<n>`, two spaces, its title, ` · ` and its rating — and an example line `1  pin the reader · moderate`, per [D4](design.md#d4).
+- [x] 4.1 In the `## Phases` block of the brief template in `skills/mf-plan/SKILL.md`, replace `<a small diagram, one line a phase — hard only>` with a line stating the form — a line a phase, `<n>`, two spaces, its title, ` · ` and its rating — and an example line `1  pin the reader · moderate`, per [D4](design.md#d4).
   Verify: `grep -c -E 'n.., two spaces, its title' skills/mf-plan/SKILL.md` prints `1`.
-- [ ] 4.2 In `tests/test_brief_check.py`, add `test_the_planners_template_shows_a_phase_the_reader_reads` after `test_a_rated_phase_is_ready`: read the lines of `skills/mf-plan/SKILL.md` between `  ## Phases` and `  ## Not in this`; `schema.phases` gives `[("1", "pin the reader", "moderate")]`.
+- [x] 4.2 In `tests/test_brief_check.py`, add `test_the_planners_template_shows_a_phase_the_reader_reads` after `test_a_rated_phase_is_ready`: read the lines of `skills/mf-plan/SKILL.md` between `  ## Phases` and `  ## Not in this`; `schema.phases` gives `[("1", "pin the reader", "moderate")]`.
   Verify: `uv run pytest tests/test_brief_check.py -n auto -q -k planners_template` exits `0`.
