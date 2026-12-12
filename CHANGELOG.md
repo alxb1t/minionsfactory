@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- `tests/test_progress.py` and `tests/test_proposal.py` pin each reader of `tasks.md`'s `## Progress` and of the proposal's frontmatter by literal before they move: the cut check, plan check, converge, integrate, conductor, viewer, release and metrics, as they read today (0184-plan-files, phase 1).
+
 ## [0.148.0] - 2026-12-12
 
 Gate: local 10m32s · CI not read under mf-ship · 0.147.0: local 10m17s · CI not read under mf-ship

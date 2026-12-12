@@ -4,7 +4,7 @@
 
 ## Progress
 
-- [ ] 1 — pins · moderate
+- [x] 1 — pins · moderate
 - [ ] 2 — agree · hard
 - [ ] 3 — the progress module · moderate
 - [ ] 4 — the proposal module · moderate
@@ -12,27 +12,27 @@
 
 ## 1 — pins
 
-- [ ] 1.1 Create `tests/test_progress.py` with one `tasks.md` text: ticked, unticked, indented, empty-title, no-rating and `[X]` lines in `## Progress`, a fenced phase-shaped line after it.
+- [x] 1.1 Create `tests/test_progress.py` with one `tasks.md` text: ticked, unticked, indented, empty-title, no-rating and `[X]` lines in `## Progress`, a fenced phase-shaped line after it.
   Pin the cut check's `PROGRESS`, `PHASE`, `PERSON_PHASE`, `row_i4`, `row_i14` and `row_a1` on it by literal in `test_the_cut_check_pins_the_progress_list`, per [D8](design.md#d8).
   Verify: `uv run pytest tests/test_progress.py -k the_cut_check_pins_the_progress_list -q` exits `0`.
-- [ ] 1.2 Pin on the same text, in `test_the_plan_check_converge_and_integrate_pin_the_list`, the `PHASE` and `phases` of `skills/mf-converge/scripts/plan_check.py`,
+- [x] 1.2 Pin on the same text, in `test_the_plan_check_converge_and_integrate_pin_the_list`, the `PHASE` and `phases` of `skills/mf-converge/scripts/plan_check.py`,
   the `PROGRESS` of `skills/mf-converge/scripts/converge.py` and the `PROGRESS` of `skills/mf-integrate/scripts/integrate.py`.
   Verify: `uv run pytest tests/test_progress.py -k plan_check_converge_and_integrate_pin_the_list -q` exits `0`.
-- [ ] 1.3 Pin on the same text, in `test_the_conductor_and_viewer_pin_the_list`, the `PROGRESS`, `_progress`, `_unticked` and `_rating` of `skills/mf-ship/scripts/conduct.py`,
+- [x] 1.3 Pin on the same text, in `test_the_conductor_and_viewer_pin_the_list`, the `PROGRESS`, `_progress`, `_unticked` and `_rating` of `skills/mf-ship/scripts/conduct.py`,
   and the `SUFFIX`, `SUBTASK` and `_count` of `skills/mf-ui/scripts/viewer.py`.
   Verify: `uv run pytest tests/test_progress.py -k conductor_and_viewer_pin_the_list -q` exits `0`.
-- [ ] 1.4 Pin the phases value of `_derived` in `skills/mf-build/scripts/metrics.py` on the same text, in `test_the_collector_pins_the_phase_count`,
+- [x] 1.4 Pin the phases value of `_derived` in `skills/mf-build/scripts/metrics.py` on the same text, in `test_the_collector_pins_the_phase_count`,
   through a temporary repository as `tests/test_metrics.py` builds one.
   Verify: `uv run pytest tests/test_progress.py -k collector_pins_the_phase_count -q` exits `0`.
-- [ ] 1.5 Create `tests/test_proposal.py` with proposal texts: bracketed list, bare value, quoted item, `[]`, `debt` with `backlog`, no opening `---`, no closing `---`, indented key.
+- [x] 1.5 Create `tests/test_proposal.py` with proposal texts: bracketed list, bare value, quoted item, `[]`, `debt` with `backlog`, no opening `---`, no closing `---`, indented key.
   Pin the cut check's `frontmatter`, `row_i13` and `row_i17` on them by literal in `test_the_cut_check_pins_the_frontmatter`.
   Verify: `uv run pytest tests/test_proposal.py -k the_cut_check_pins_the_frontmatter -q` exits `0`.
-- [ ] 1.6 Pin on the same texts, in `test_integrate_conductor_and_release_pin_the_frontmatter`, `_after` and `_dependencies` of `skills/mf-integrate/scripts/integrate.py` and `skills/mf-ship/scripts/conduct.py`,
+- [x] 1.6 Pin on the same texts, in `test_integrate_conductor_and_release_pin_the_frontmatter`, `_after` and `_dependencies` of `skills/mf-integrate/scripts/integrate.py` and `skills/mf-ship/scripts/conduct.py`,
   and `_proposal` of `skills/mf-release/scripts/release.py` with `findings.listed` as the release calls it.
   Verify: `uv run pytest tests/test_proposal.py -k integrate_conductor_and_release_pin_the_frontmatter -q` exits `0`.
-- [ ] 1.7 Pin on the same texts, in `test_the_collector_pins_the_version`, `change_version` of `skills/mf-build/scripts/metrics.py`; `_PAID` in `tests/test_metric_pins.py` pins `paid` of `scripts/metrics/run.py`.
+- [x] 1.7 Pin on the same texts, in `test_the_collector_pins_the_version`, `change_version` of `skills/mf-build/scripts/metrics.py`; `_PAID` in `tests/test_metric_pins.py` pins `paid` of `scripts/metrics/run.py`.
   Verify: `uv run pytest tests/test_proposal.py -k collector_pins_the_version -q` exits `0`.
-- [ ] 1.8 **HALT CHECK** Hold the writers' bytes: `proposal_text` and `tasks_text` of `skills/mf-cut-change/scripts/cut_context.py` are pinned in `tests/test_cut_context.py`, the release's rewrite of `bump:` in `tests/test_release.py`; add no test.
+- [x] 1.8 **HALT CHECK** Hold the writers' bytes: `proposal_text` and `tasks_text` of `skills/mf-cut-change/scripts/cut_context.py` are pinned in `tests/test_cut_context.py`, the release's rewrite of `bump:` in `tests/test_release.py`; add no test.
   Verify: `uv run pytest tests/test_cut_context.py tests/test_release.py -k "scaffold or archives_the_change" -q` exits `0`.
 
 ## 2 — agree
