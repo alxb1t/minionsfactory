@@ -271,17 +271,17 @@ def _number(value: object) -> float | None:
     return None
 
 
-def windows(rollout: Path | None) -> dict[str, Window]:
+def windows(path: Path | None) -> dict[str, Window]:
     """Return the `primary` and `secondary` windows of a rollout's last `token_count`.
 
     A window whose `used_percent` or `resets_at` is no number is left out; a missing or
     unreadable rollout gives `{}`.
     """
-    if rollout is None:
+    if path is None:
         return {}
     limits: dict[str, object] = {}
     try:
-        with rollout.open(errors="replace") as lines:
+        with path.open(errors="replace") as lines:
             for line in lines:
                 if '"token_count"' not in line:
                     continue
@@ -295,15 +295,15 @@ def windows(rollout: Path | None) -> dict[str, Window]:
                     limits = rates if isinstance(rates, dict) else limits
     except OSError:
         return {}
-    windows: dict[str, Window] = {}
+    found: dict[str, Window] = {}
     for name in ("primary", "secondary"):
         rate = limits.get(name)
         if not isinstance(rate, dict):
             continue
         used, resets = _number(rate.get("used_percent")), _number(rate.get("resets_at"))
         if used is not None and resets is not None:
-            windows[name] = Window(used, resets)
-    return windows
+            found[name] = Window(used, resets)
+    return found
 
 
 def _next_clock(text: str, now: float) -> float | None:
