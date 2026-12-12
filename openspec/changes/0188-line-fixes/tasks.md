@@ -6,7 +6,7 @@ Each phase closes one halt of the unattended line, with its test and its spec de
 
 - [x] 1 — the plan check skips the brief · moderate
 - [x] 2 — after=none · moderate
-- [ ] 3 — no Verify runs the gate · moderate
+- [x] 3 — no Verify runs the gate · moderate
 - [ ] 4 — the phase line's form · moderate
 
 ## 1 — the plan check skips the brief
@@ -25,17 +25,17 @@ Each phase closes one halt of the unattended line, with its test and its spec de
 
 ## 3 — no Verify runs the gate
 
-- [ ] 3.1 In `skills/mf-cut-change/scripts/verify_check.py`, add `def runs_gate(shell: list[str]) -> bool`, true when a `make` that starts a command is followed, before the next operator word, by the word `gate`; in `check_command`, add the form `` `make gate` `` to what `breaks` gives, per [D3](design.md#d3). `breaks` stays as it is.
+- [x] 3.1 In `skills/mf-cut-change/scripts/verify_check.py`, add `def runs_gate(shell: list[str]) -> bool`, true when a `make` that starts a command is followed, before the next operator word, by the word `gate`; in `check_command`, add the form `` `make gate` `` to what `breaks` gives, per [D3](design.md#d3). `breaks` stays as it is.
   Verify: `grep -c -F 'def runs_gate' skills/mf-cut-change/scripts/verify_check.py` prints `1`.
-- [ ] 3.2 In `tests/test_verify_check.py`, add `test_a_check_that_runs_the_gate_breaks_at_the_cut` after `test_a_form_the_close_refuses_breaks_at_the_cut`: `make gate`, `make -j4 gate` and `grep -n x a.md; make gate` break `I19` naming `make gate`; `make check`, `grep -n gate a.md` and `grep -n 'make gate' a.md` do not.
+- [x] 3.2 In `tests/test_verify_check.py`, add `test_a_check_that_runs_the_gate_breaks_at_the_cut` after `test_a_form_the_close_refuses_breaks_at_the_cut`: `make gate`, `make -j4 gate` and `grep -n x a.md; make gate` break `I19` naming `make gate`; `make check`, `grep -n gate a.md` and `grep -n 'make gate' a.md` do not.
   Verify: `uv run pytest tests/test_verify_check.py -n auto -q -k runs_the_gate` exits `0`.
-- [ ] 3.3 In the `I19` row of `skills/mf-cut-change/SKILL.md`, after `loop or `cd`,` add `no `make gate`,`, so the row reads `…shell variable, loop or `cd`, no `make gate`, and a search with…`.
+- [x] 3.3 In the `I19` row of `skills/mf-cut-change/SKILL.md`, after `loop or `cd`,` add `no `make gate`,`, so the row reads `…shell variable, loop or `cd`, no `make gate`, and a search with…`.
   Verify: `grep -c -E 'no .make gate.' skills/mf-cut-change/SKILL.md` prints `1`.
-- [ ] 3.4 In the `I19` row of `skills/mf-build/SKILL.md`, make the same edit as 3.3: the build's copy stays equal to the cut's.
+- [x] 3.4 In the `I19` row of `skills/mf-build/SKILL.md`, make the same edit as 3.3: the build's copy stays equal to the cut's.
   Verify: `grep -c -E 'no .make gate.' skills/mf-build/SKILL.md` prints `1`.
-- [ ] 3.5 In `skills/mf-rescue/SKILL.md`, add to Step 3a item 3 that an edited `Verify:` never runs `make gate`, as the build's close runs the gate; a `Verify:` that did is retargeted at `make check`. Edit no fix-table row.
+- [x] 3.5 In `skills/mf-rescue/SKILL.md`, add to Step 3a item 3 that an edited `Verify:` never runs `make gate`, as the build's close runs the gate; a `Verify:` that did is retargeted at `make check`. Edit no fix-table row.
   Verify: `grep -c -E 'never runs .make gate.' skills/mf-rescue/SKILL.md` prints `1`.
-- [ ] 3.6 In `skills/mf-supervise/SKILL.md`, after the paragraph that retargets a `Verify:` that cannot pass, add a sentence: a `Verify:` never runs `make gate`; retarget it at `make check`, as the build's close runs the gate.
+- [x] 3.6 In `skills/mf-supervise/SKILL.md`, after the paragraph that retargets a `Verify:` that cannot pass, add a sentence: a `Verify:` never runs `make gate`; retarget it at `make check`, as the build's close runs the gate.
   Verify: `grep -c -E 'never runs .make gate.' skills/mf-supervise/SKILL.md` prints `1`.
 
 ## 4 — the phase line's form

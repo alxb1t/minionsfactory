@@ -191,6 +191,21 @@ def breaks(command: str, shell: list[str]) -> list[str]:
     return found
 
 
+def runs_gate(shell: list[str]) -> bool:
+    """Return whether a `make` that starts a command is followed by the word `gate`.
+
+    The word counts only before the next operator.
+    e.g. ["grep", "x", ";", "make", "-j4", "gate"] → True
+    """
+    for i, word in enumerate(shell):
+        before = shell[i - 1] if i else ";"
+        rest = shell[i + 1 :]
+        starts = set(before) <= OPERATOR or before in ("do", "then")
+        if word == "make" and starts and "gate" in plain(rest, rest):
+            return True
+    return False
+
+
 def plain(words: list[str], shell: list[str]) -> list[str]:
     """Return the words before the first operator a shell reads, a quoted one not.
 
@@ -408,7 +423,9 @@ def check_command(
     A `**HALT CHECK**` (`halt`) checks the state before the edits: no stale form.
     """
     words, shell = tokens(command.text), tokens(masked(command.text))
-    if found := breaks(command.text, shell):
+    found = breaks(command.text, shell)
+    found += ["`make gate`"] if runs_gate(shell) else []
+    if found:
         print(f"{subtask}: I19 — {' · '.join(found)}: `{command.text}`")
         return True
     query = search(plain(words, shell))
