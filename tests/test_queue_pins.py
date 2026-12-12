@@ -902,7 +902,7 @@ def test_cut_reads_none_as_no_link(tmp_path: Path) -> None:
         assert refused.value.code == 2, link
         assert str(refused.value) == f"cut: cannot run — {said}", link
         assert list(_cuts(root)) == ["0001-a"], link
-        assert os.listdir(root / ".minions" / "cuts") == ["0001-a"], link
+        assert os.listdir(layout.cuts_dir(root)) == ["0001-a"], link
 
 
 def test_rejoin_clears_the_chain_in_name_order(

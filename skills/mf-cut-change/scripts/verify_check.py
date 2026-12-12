@@ -191,17 +191,22 @@ def breaks(command: str, shell: list[str]) -> list[str]:
     return found
 
 
-def runs_gate(shell: list[str]) -> bool:
-    """Return whether a `make` that starts a command is followed by the word `gate`.
+def runs_gate(words: list[str], shell: list[str]) -> bool:
+    """Return whether a `make` that starts a command runs the target `gate`.
 
-    The word counts only before the next operator.
-    e.g. ["grep", "x", ";", "make", "-j4", "gate"] → True
+    `words` have no quotes, `shell` has them masked; a dry run (`-n`) runs none.
+    e.g. ["grep", "x", ";", "make", "-j4", "gate"], the same → True
     """
-    for i, word in enumerate(shell):
+    for i, word in enumerate(words):
         before = shell[i - 1] if i else ";"
-        rest = shell[i + 1 :]
+        rest = plain(words[i + 1 :], shell[i + 1 :])
         starts = set(before) <= OPERATOR or before in ("do", "then")
-        if word == "make" and starts and "gate" in plain(rest, rest):
+        dry = any(
+            w in ("--dry-run", "--just-print", "--recon")
+            or re.fullmatch(r"-[A-Za-z]*n[A-Za-z]*", w)
+            for w in rest
+        )
+        if word == "make" and starts and "gate" in rest and not dry:
             return True
     return False
 
@@ -424,7 +429,7 @@ def check_command(
     """
     words, shell = tokens(command.text), tokens(masked(command.text))
     found = breaks(command.text, shell)
-    found += ["`make gate`"] if runs_gate(shell) else []
+    found += ["`make gate`"] if runs_gate(words, shell) else []
     if found:
         print(f"{subtask}: I19 — {' · '.join(found)}: `{command.text}`")
         return True

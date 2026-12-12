@@ -323,7 +323,9 @@ SHALL end no output. It SHALL read a `**HUMAN` phase's `Verify:` as any other's.
 #### Scenario: A check that runs the gate
 - **WHEN** a `Verify:` runs `make gate`, or `make -j4 gate`, or `grep -n x a.md; make gate`
 - **THEN** `verify_check.py` exits 1, naming the sub-task and `make gate`
-- **AND WHEN** a `Verify:` runs `make check`, or greps the word `gate`
+- **AND WHEN** a `Verify:` runs `make "gate"`
+- **THEN** `verify_check.py` exits 1, as for `make gate`
+- **AND WHEN** a `Verify:` runs `make check`, or greps the word `gate`, or runs `make -n gate`, a dry run
 - **THEN** it halts nothing for the gate
 
 #### Scenario: A search with a stray match
