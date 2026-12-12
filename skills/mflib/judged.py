@@ -1,6 +1,6 @@
 """Judge a head, and find a foreign commit to the debt folder, through a caller's git.
 
-The home runs no git: each site passes `git`, its own runner, and this reads the output.
+This module runs no git itself: a site passes `git`, its runner, the home's or its own.
 Why: 0167-factory-folder design D8 and D9.
 """
 

@@ -48,6 +48,7 @@ import mflib.claim
 import mflib.commits
 import mflib.debtfile
 import mflib.findings
+import mflib.git
 import mflib.halts
 import mflib.judged
 import mflib.kept
@@ -342,9 +343,6 @@ SCRATCH_IDENTITY = (
     *("-c", "user.name=mf-ship", "-c", "user.email=mf-ship@example.invalid"),
     *("-c", "commit.gpgsign=false"),
 )
-# A worker can write the common directory, and the conductor runs outside its sandbox.
-# These stop a directory's hooks only; `CONFIG_PLAIN` stops a `hook.*` key's.
-NO_HOOKS = ("-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null")
 # The upgrade step's git, as a release's: it signs nothing. Why: 0169 design D7.
 STEP_OPTIONS = ("-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false")
 ALLOWLIST = ".betterleaks.toml"
@@ -364,9 +362,9 @@ NPM_SETTINGS = ("npm_config_offline=true", "npm_config_ignore_scripts=true")
 type Repo = tuple[Path, Path | None]
 # The URLs git fetches `origin` from, then the ones it pushes to.
 type Urls = tuple[list[str], list[str]]
-# The only keys a repo's own config may hold: each starts no program under `NO_HOOKS`,
-# and any other halts, so a key git adds later fails closed. `lfs.*` stays off: LFS
-# uploads from a `pre-push` hook, and no hook runs in a run.
+# The only keys a repo's own config may hold: each starts no program under
+# `mflib.git.NO_HOOKS`, and any other halts, so a key git adds later fails closed.
+# `lfs.*` stays off: LFS uploads from a `pre-push` hook, and no hook runs in a run.
 CONFIG_PLAIN = re.compile(
     r"core\.(repositoryformatversion|filemode|bare|logallrefupdates|ignorecase"
     r"|precomposeunicode|symlinks|hookspath)"
@@ -459,19 +457,9 @@ def _run(
     Why: 0052-security-hardening design D9.
     """
     try:
-        return subprocess.run(
-            ["git", *NO_HOOKS, *args],
-            cwd=cwd,
-            capture_output=True,
-            encoding="utf-8",
-            env={**(os.environ if env is None else env), "GIT_NO_LAZY_FETCH": "1"},
-            errors="replace",
-            timeout=timeout,
-        )
-    except FileNotFoundError:
-        raise Stop(2, "conduct: cannot run — git is missing") from None
-    except subprocess.TimeoutExpired:
-        raise Stop(2, f"conduct: cannot run — git {args[0]} timed out") from None
+        return mflib.git.run(cwd, *args, env=env, timeout=timeout)
+    except mflib.git.Unavailable as error:
+        raise Stop(2, f"conduct: cannot run — {error}") from None
 
 
 def _git(cwd: Path, *args: str) -> str:
@@ -7895,7 +7883,7 @@ def _git_input(cwd: Path, text: str, *args: str) -> str:
     """Return a git command's stdout, `text` its stdin; a failure stops with exit 2."""
     try:
         done = subprocess.run(
-            ["git", *NO_HOOKS, *args],
+            ["git", *mflib.git.NO_HOOKS, *args],
             cwd=cwd,
             input=text,
             capture_output=True,

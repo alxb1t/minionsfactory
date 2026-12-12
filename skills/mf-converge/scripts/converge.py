@@ -29,6 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import mflib.commits
 import mflib.debtfile
 import mflib.findings
+import mflib.git
 import mflib.halts
 import mflib.judged
 import mflib.layout
@@ -91,11 +92,6 @@ REWRITE_CLOSE = (
 # The debt step's halt leads: a bad entry or old file, and any other failure.
 # Why: 0167-factory-folder design D15.
 PLAIN, UNREAD = mflib.halts.DEBT_STEP
-# The release's git options for the card commit. Why: 0167-factory-folder design D11.
-RUN_OPTIONS = (
-    *("-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"),
-    *("-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"),
-)
 COMMAND = re.compile(r"`([^`]+)`")
 REPEAT = re.compile(r"repeat of `?([\w·]+)")
 NOTE = re.compile(r"^Fix note \(\d{4}-\d\d-\d\d, ([^)]+)\):")
@@ -1425,7 +1421,7 @@ def _debt_git(context: Context, *args: str) -> str:
     """
     try:
         done = subprocess.run(
-            ["git", *RUN_OPTIONS, *args],
+            ["git", *mflib.git.RUN_OPTIONS, *args],
             cwd=context.tree,
             capture_output=True,
             text=True,

@@ -19,12 +19,12 @@ from collections.abc import Iterator
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import mflib.git
 import mflib.kept
 import mflib.layout
 import mflib.line
 
 TAG = re.compile(r"v(\d+)\.(\d+)\.(\d+)")
-NO_HOOKS = ("-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null")
 NO_ORIGIN = (
     "no run kept origin's URLs: run /mf-ship once, or make install-skills TAG=<tag>"
 )
@@ -71,7 +71,7 @@ def _git(
     """Return a finished git command in `cwd`: no hook, replace ref or lazy fetch."""
     quiet = {"GIT_NO_REPLACE_OBJECTS": "1", "GIT_NO_LAZY_FETCH": "1"}
     return subprocess.run(
-        ["git", *NO_HOOKS, *args],
+        ["git", *mflib.git.NO_HOOKS, *args],
         cwd=cwd,
         capture_output=True,
         encoding="utf-8",
