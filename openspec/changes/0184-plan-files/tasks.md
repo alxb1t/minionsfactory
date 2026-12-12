@@ -8,7 +8,7 @@
 - [x] 2 — agree · hard
 - [x] 3 — the progress module · moderate
 - [x] 4 — the proposal module · moderate
-- [ ] 5 — the record · moderate
+- [x] 5 — the record · moderate
 
 ## 1 — pins
 
@@ -106,16 +106,16 @@
 
 ## 5 — the record
 
-- [ ] 5.1 Add the entry `### D109 ·` to `docs/decisions.md` after D108, in D108's form: the plan files' formats live once, in `skills/mflib/progress.py` and `skills/mflib/proposal.py`, with a Fix note on D83, per [D9](design.md#d9).
+- [x] 5.1 Add the entry `### D109 ·` to `docs/decisions.md` after D108, in D108's form: the plan files' formats live once, in `skills/mflib/progress.py` and `skills/mflib/proposal.py`, with a Fix note on D83, per [D9](design.md#d9).
   Verify: `git grep -n -F '### D109 ·' -- docs/decisions.md` prints the heading.
-- [ ] 5.2 Edit the `home` line of `docs/modules.md` to name both modules.
+- [x] 5.2 Edit the `home` line of `docs/modules.md` to name both modules.
   Verify: `git grep -n -E 'and .proposal.py.' -- docs/modules.md` prints that line.
-- [ ] 5.3 Take the words that read a person's phase line "under `## Progress` or not" out of the `I14` row of `skills/mf-cut-change/SKILL.md` and of `skills/mf-build/SKILL.md`.
+- [x] 5.3 Take the words that read a person's phase line "under `## Progress` or not" out of the `I14` row of `skills/mf-cut-change/SKILL.md` and of `skills/mf-build/SKILL.md`.
   Each row then says a `**HUMAN` line of `## Progress` fails the cut.
   Verify: `git grep -n -E 'Progress. or not' -- skills/mf-cut-change/SKILL.md skills/mf-build/SKILL.md` prints nothing.
-- [ ] 5.4 Name each replaced identifier in a `git grep` of `openspec/specs/` and `docs/`; a living requirement that still names one is a MODIFIED block of `specs/sdd/spec.md` of this change, written whole.
+- [x] 5.4 Name each replaced identifier in a `git grep` of `openspec/specs/` and `docs/`; a living requirement that still names one is a MODIFIED block of `specs/sdd/spec.md` of this change, written whole.
   Verify: `openspec validate 0184-plan-files --strict` exits `0`.
-- [ ] 5.5 Run the acceptance of the brief: the tests of the files it names pass.
+- [x] 5.5 Run the acceptance of the brief: the tests of the files it names pass.
   Verify: `uv run pytest tests/test_progress.py tests/test_proposal.py tests/test_cut_check.py tests/test_plan_check.py tests/test_integrate.py tests/test_metrics.py tests/test_metric_pins.py tests/test_cut_context.py -n auto -q` exits `0`.
-- [ ] 5.6 Check that neither new module imports `markdown_it`, nor `yaml`.
+- [x] 5.6 Check that neither new module imports `markdown_it`, nor `yaml`.
   Verify: `git grep -n -E '^(import|from) (markdown_it|yaml)' -- skills/mflib/progress.py skills/mflib/proposal.py` prints nothing.
