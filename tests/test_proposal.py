@@ -10,7 +10,9 @@ from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from typing import Any
 
+import pytest
 from conduct_load import conduct as _conduct
+from mflib import proposal
 
 _REPO = Path(__file__).resolve().parent.parent
 _SKILLS = _REPO / "skills"
@@ -70,17 +72,6 @@ def _branch(root: Path, change: str, text: str) -> None:
 
 def test_the_cut_check_pins_the_frontmatter() -> None:
     cut = _load("cut_check", _CUT_CHECK)
-    read = {name: cut.frontmatter(text) for name, text in _TEXTS.items()}
-    assert read == {
-        "bracketed": {"bump": "minor", "after": "[0047-x, 0048-y]"},
-        "bare": {"bump": "minor", "after": "0047-x"},
-        "quoted": {"bump": "minor", "after": "['0047-x', \"0048-y\"]"},
-        "empty": {"bump": "minor", "after": "[]"},
-        "debt-and-backlog": {"bump": "minor", "debt": "[A]", "backlog": "[B, C]"},
-        "no-opening": {},
-        "no-closing": {"bump": "minor", "after": "[0047-x]"},
-        "indented": {"bump": "minor", "after": "[0047-x]"},
-    }
 
     def change(text: str) -> Any:  # noqa: ANN401
         return cut.Change("0184-x", Path("x"), text, "", "")
@@ -112,9 +103,6 @@ def test_the_cut_check_pins_the_frontmatter() -> None:
         ["0047-x"],
         ["0047-x"],
     ]
-    assert cut.items("[`0047-x`, , 0048-y]") == ["0047-x", "0048-y"]
-    assert cut.items("0047-x, 0048-y") == ["0047-x, 0048-y"]
-    assert cut.items("[ ]") == []
     assert {(ident, default) for ident, _, default in asked} == {("0184-x", "main")}
 
 
@@ -131,9 +119,6 @@ def test_integrate_conductor_and_release_pin_the_frontmatter(tmp_path: Path) -> 
         "no-closing": ["0047-x"],
         "indented": ["0047-x"],
     }
-    for ns in (integrate, conduct):
-        assert {name: ns["_after"](text) for name, text in _TEXTS.items()} == wanted
-
     for name, text in _TEXTS.items():
         root = tmp_path / name
         root.mkdir()
@@ -149,11 +134,10 @@ def test_integrate_conductor_and_release_pin_the_frontmatter(tmp_path: Path) -> 
         root.mkdir()
         _folder(root, "0184-x", text)
         keys = release._proposal(SimpleNamespace(cwd=root), "0184-x")
-        assert keys == release._front(text)
-        named = keys["debt"] if "debt" in keys else keys.get("backlog")
+        assert keys == proposal.front(text)
         kept[name] = (
-            release._items(keys.get("after", "")),
-            release._items(named or ""),
+            list(proposal.items(keys.get("after", ""))),
+            list(proposal.paid(keys)),
         )
     assert kept == {
         "bracketed": (["0047-x", "0048-y"], []),
@@ -190,3 +174,90 @@ def test_the_collector_pins_the_version(tmp_path: Path) -> None:
         name: metrics.change_version(tmp_path / name, "0184-x") for name in versions
     }
     assert found == {name: wanted for name, (_, wanted) in versions.items()}
+
+
+def test_the_block_is_the_keys_between_the_dashes() -> None:
+    assert {name: proposal.front(text) for name, text in _TEXTS.items()} == {
+        "bracketed": {"bump": "minor", "after": "[0047-x, 0048-y]"},
+        "bare": {"bump": "minor", "after": "0047-x"},
+        "quoted": {"bump": "minor", "after": "['0047-x', \"0048-y\"]"},
+        "empty": {"bump": "minor", "after": "[]"},
+        "debt-and-backlog": {"bump": "minor", "debt": "[A]", "backlog": "[B, C]"},
+        "no-opening": {},
+        "no-closing": {"bump": "minor", "after": "[0047-x]"},
+        "indented": {"bump": "minor", "after": "[0047-x]"},
+    }
+    assert proposal.front("") == {}
+    assert proposal.front("---\n---\nbump: minor\n") == {}
+    assert proposal.front("---\nbump: minor\n --- \nafter: [a]\n") == {"bump": "minor"}
+    assert proposal.front("---\nno colon\nnote : a: b\n---\n") == {"note": "a: b"}
+
+
+@pytest.mark.parametrize(
+    ("value", "found"),
+    [
+        ("[0047-x, 0048-y]", ("0047-x", "0048-y")),
+        ("0047-x", ("0047-x",)),
+        ("['0047-x', \"0048-y\"]", ("0047-x", "0048-y")),
+        ("[`0047-x`, , 0048-y]", ("0047-x", "0048-y")),
+        ("0047-x, 0048-y", ("0047-x, 0048-y",)),
+        ("[A] a note", ("[A] a note",)),
+        ("none", ("none",)),
+        ("[]", ()),
+        ("[ ]", ()),
+        ("", ()),
+    ],
+)
+def test_a_list_reads_as_the_one_reading_of_the_frontmatter(
+    value: str, found: tuple[str, ...]
+) -> None:
+    assert proposal.items(value) == found
+
+
+def test_a_key_is_named_by_the_block_alone() -> None:
+    assert proposal.named(_TEXTS["bracketed"], "after") == ("0047-x", "0048-y")
+    assert proposal.named(_TEXTS["bare"], "after") == ("0047-x",)
+    assert proposal.named(_TEXTS["bracketed"], "debt") == ()
+    assert proposal.named(_TEXTS["no-opening"], "after") == ()
+    assert proposal.named(f"{_OPEN}---\n\nafter: [0047-x]\n", "after") == ()
+
+
+def test_the_paid_cards_are_debt_before_backlog_by_the_keys_presence() -> None:
+    assert proposal.paid({"debt": "[A]", "backlog": "[B, C]"}) == ("A",)
+    assert proposal.paid({"backlog": "[B, C]"}) == ("B", "C")
+    assert proposal.paid({"debt": "[]", "backlog": "[B]"}) == ()
+    assert proposal.paid({"after": "[0047-x]"}) == ()
+    assert proposal.paid({}) == ()
+
+
+def test_the_scaffold_block_leaves_out_a_key_with_no_ids() -> None:
+    assert proposal.KEYS == ("after", "beside", "debt")
+    assert proposal.lines("minor", {}) == ["---", "bump: minor", "---"]
+    assert proposal.lines(
+        "patch", {"debt": ["A", "B"], "beside": [], "after": ["0047-x"]}
+    ) == ["---", "bump: patch", "after: [0047-x]", "debt: [A, B]", "---"]
+
+
+def test_the_scaffold_block_reads_back_as_its_keys() -> None:
+    lists = {"after": ["0047-x", "0048-y"], "beside": ["0049-z"], "debt": ["A"]}
+    text = "\n".join([*proposal.lines("minor", lists), "", "# T", ""])
+    assert proposal.front(text) == {
+        "bump": "minor",
+        "after": "[0047-x, 0048-y]",
+        "beside": "[0049-z]",
+        "debt": "[A]",
+    }
+    assert proposal.named(text, "after") == ("0047-x", "0048-y")
+
+
+def test_the_version_goes_below_the_first_bump_line() -> None:
+    assert proposal.versioned(_TEXTS["empty"], "v0.5") == (
+        "---\nbump: minor\nversion: v0.5\nafter: []\n---\n\n# T\n"
+    )
+    twice = "bump: minor\n\nbump: patch\n"
+    assert proposal.versioned(twice, "v0.5") == (
+        "bump: minor\nversion: v0.5\n\nbump: patch\n"
+    )
+    assert proposal.versioned("---\n  bump: minor\n---\n", "v0.5") is None
+    assert proposal.versioned("# T\n", "v0.5") is None
+    assert proposal.versioned("bump: minor", "v0.5") is None

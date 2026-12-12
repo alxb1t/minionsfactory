@@ -32,6 +32,7 @@ import mflib.layout
 import mflib.line
 import mflib.marks
 import mflib.prices
+import mflib.proposal
 import mflib.runlog
 import mflib.statefile
 import mflib.statuslog
@@ -624,18 +625,7 @@ class Version:
         if not found:
             raise Gap(f"no proposal.md for {self.change}")
         text = (self.root / found[0] / "proposal.md").read_text(encoding="utf-8")
-        # why: 0184-plan-files design D3
-        lines = text.splitlines()
-        keys: dict[str, str] = {}
-        for line in lines[1:] if lines[:1] == ["---"] else []:
-            if line.strip() == "---":
-                break
-            key, colon, value = line.partition(":")
-            if colon:
-                keys[key.strip()] = value.strip()
-        value = keys["debt"] if "debt" in keys else keys.get("backlog", "")
-        listed = value[1:-1].split(",") if value[:1] + value[-1:] == "[]" else [value]
-        return [card for raw in listed if (card := raw.strip(" `'\""))]
+        return list(mflib.proposal.paid(mflib.proposal.front(text)))
 
     def escapes(self) -> int:
         """Return the cards repeating an earlier change's card it does not pay."""

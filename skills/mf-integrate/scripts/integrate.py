@@ -23,6 +23,7 @@ import mflib.layout
 import mflib.line
 import mflib.marks
 import mflib.progress
+import mflib.proposal
 
 TIMEOUT_SECONDS = 60
 CHANGE_ID = mflib.line.CHANGE_ID
@@ -105,25 +106,6 @@ def default_branch(cwd: Path) -> str:
     return ref.strip().removeprefix("origin/") if ref else "main"
 
 
-def _after(text: str) -> list[str]:
-    r"""Return the change ids a proposal's `after:` names.
-
-    e.g. "---\nafter: [0047-x, 0048-y]\n---\n" → ["0047-x", "0048-y"]
-    Why: 0184-plan-files design D3.
-    """
-    lines = text.splitlines()
-    keys: dict[str, str] = {}
-    for line in lines[1:] if lines[:1] == ["---"] else []:
-        if line.strip() == "---":
-            break
-        key, colon, value = line.partition(":")
-        if colon:
-            keys[key.strip()] = value.strip()
-    value = keys.get("after", "")
-    listed = value[1:-1].split(",") if value[:1] + value[-1:] == "[]" else [value]
-    return [item for raw in listed if (item := raw.strip(" `'\""))]
-
-
 def _shipped(cwd: Path, rev: str, change: str) -> bool:
     """Return whether `rev` holds the change's archive folder."""
     path = f"{rev}:openspec/changes/archive/{change}"
@@ -185,7 +167,7 @@ def unready(cwd: Path, change: str, tree: Path | None) -> str | None:
     if unticked := mflib.progress.unticked(found):
         return f"phase {unticked[0].number} unticked"
     proposal = _show(cwd, change, f"openspec/changes/{change}/proposal.md") or ""
-    for dependency in _after(proposal):
+    for dependency in mflib.proposal.named(proposal, "after"):
         if not _shipped(cwd, change, dependency):
             return f"after {dependency}"
     primary = _primary(cwd)

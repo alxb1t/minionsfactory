@@ -23,6 +23,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import mflib.layout
 import mflib.progress
+import mflib.proposal
 
 CATALOGUE = Path("metrics/catalogue.toml")
 CHANGES = Path("metrics/changes")
@@ -234,15 +235,7 @@ def change_version(root: Path, change: str) -> str:
     Why: 0184-plan-files design D3.
     """
     text = (root / _spec_dir(root, change) / "proposal.md").read_text(encoding="utf-8")
-    lines = text.splitlines()
-    keys: dict[str, str] = {}
-    for line in lines[1:] if lines[:1] == ["---"] else []:
-        if line.strip() == "---":
-            break
-        key, colon, value = line.partition(":")
-        if colon:
-            keys[key.strip()] = value.strip()
-    return keys.get("version") or UNRELEASED
+    return mflib.proposal.front(text).get("version") or UNRELEASED
 
 
 def _derived(root: Path, change: str, base: str, head: str) -> dict[str, Value]:

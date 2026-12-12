@@ -57,6 +57,7 @@ import mflib.marks
 import mflib.modelsfile
 import mflib.platform
 import mflib.progress
+import mflib.proposal
 import mflib.queue
 import mflib.releases
 import mflib.runlog
@@ -606,25 +607,6 @@ def _read_cards(runs: Path, change: str, role: str) -> list[mflib.findings.Card]
     return mflib.findings.cards(text, role)
 
 
-def _after(text: str) -> list[str]:
-    r"""Return the change ids a proposal's `after:` names.
-
-    e.g. "---\nafter: [0047-x, 0048-y]\n---\n" → ["0047-x", "0048-y"]
-    Why: 0184-plan-files design D3.
-    """
-    lines = text.splitlines()
-    keys: dict[str, str] = {}
-    for line in lines[1:] if lines[:1] == ["---"] else []:
-        if line.strip() == "---":
-            break
-        key, colon, value = line.partition(":")
-        if colon:
-            keys[key.strip()] = value.strip()
-    value = keys.get("after", "")
-    listed = value[1:-1].split(",") if value[:1] + value[-1:] == "[]" else [value]
-    return [item for raw in listed if (item := raw.strip(" `'\""))]
-
-
 def _agents_line(root: Path, key: str) -> str | None:
     """Return the text after `AGENTS.md`'s `**<key>:**`, or None."""
     path = root / "AGENTS.md"
@@ -710,7 +692,7 @@ def _holds(primary: Path, change: str) -> bool:
 def _dependencies(primary: Path, change: str) -> list[str]:
     """Return the ids the `after:` on the change's branch names; released, none."""
     proposal = _show(primary, change, f"openspec/changes/{change}/proposal.md")
-    return _after(proposal or "")
+    return list(mflib.proposal.named(proposal or "", "after"))
 
 
 def open_versions(primary: Path) -> list[Version]:

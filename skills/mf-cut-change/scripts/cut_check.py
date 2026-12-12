@@ -26,6 +26,7 @@ import mflib.halts
 import mflib.layout
 import mflib.line
 import mflib.progress
+import mflib.proposal
 
 TIMEOUT_SECONDS = 600
 HERE = Path(__file__).resolve().parent
@@ -329,31 +330,6 @@ def section(text: str, title: str) -> list[str] | None:
     return None if found is None else [line.strip() for line in found if line.strip()]
 
 
-def frontmatter(text: str) -> dict[str, str]:
-    """Return the `key: value` pairs of a leading `---` block."""
-    lines = text.splitlines()
-    if lines[:1] != ["---"]:
-        return {}
-    pairs: dict[str, str] = {}
-    for line in lines[1:]:
-        if line.strip() == "---":
-            break
-        key, colon, value = line.partition(":")
-        if colon:
-            pairs[key.strip()] = value.strip()
-    return pairs
-
-
-def items(value: str) -> list[str]:
-    """Return a frontmatter list's items: `[a, b]`, or one bare value.
-
-    e.g. "['0047-x', `0048-y`]" → ["0047-x", "0048-y"]; "0047-x" → ["0047-x"]
-    Why: 0184-plan-files design D3.
-    """
-    listed = value[1:-1].split(",") if value[:1] + value[-1:] == "[]" else [value]
-    return [item for raw in listed if (item := raw.strip(" `'\""))]
-
-
 def masked(line: str) -> str:
     """Return a line with its code spans and links blanked."""
     return LINK.sub(" ", SPAN.sub(" ", line))
@@ -486,7 +462,7 @@ def row_i12(change: Change, plan: dict[str, Any]) -> str | None:
 
 def row_i13(change: Change, bump: str | None) -> str | None:
     """Return why the proposal's `bump:` is not `minor` or `patch`, or not the given."""
-    found = frontmatter(change.proposal).get("bump")
+    found = mflib.proposal.front(change.proposal).get("bump")
     if found not in mflib.line.BUMPS:
         return "proposal.md opens no frontmatter with `bump: minor` or `bump: patch`"
     if bump not in (None, found):
@@ -511,10 +487,10 @@ def row_i14(change: Change) -> str | None:
 
 def row_i17(change: Change, pre: dict[str, Any]) -> str | None:
     """Return why an `after:` id is not open or released, or not lower, or None."""
-    ids = items(frontmatter(change.proposal).get("after", ""))
+    ids = mflib.proposal.named(change.proposal, "after")
     if not ids:
         return None
-    return pre["after_problem"](change.id, ids, pre["default_branch"]())
+    return pre["after_problem"](change.id, list(ids), pre["default_branch"]())
 
 
 def row_a1(change: Change) -> str | None:

@@ -7,7 +7,7 @@
 - [x] 1 — pins · moderate
 - [x] 2 — agree · hard
 - [x] 3 — the progress module · moderate
-- [ ] 4 — the proposal module · moderate
+- [x] 4 — the proposal module · moderate
 - [ ] 5 — the record · moderate
 
 ## 1 — pins
@@ -85,22 +85,22 @@
 
 ## 4 — the proposal module
 
-- [ ] 4.1 Create `skills/mflib/proposal.py` with the surface of [D1](design.md#d1), importing the standard library alone.
+- [x] 4.1 Create `skills/mflib/proposal.py` with the surface of [D1](design.md#d1), importing the standard library alone.
   Add its own cases to `tests/test_proposal.py`: each reading of [D3](design.md#d3), `paid`, `lines` and `versioned`.
   Verify: `uv run pytest tests/test_proposal.py -q` exits `0`.
-- [ ] 4.2 Bind `skills/mf-cut-change/scripts/cut_check.py` to `proposal.py`: `row_i13` and `row_i17` read through `proposal.front` and `proposal.named`.
+- [x] 4.2 Bind `skills/mf-cut-change/scripts/cut_check.py` to `proposal.py`: `row_i13` and `row_i17` read through `proposal.front` and `proposal.named`.
   Remove `def frontmatter`.
   Verify: `git grep -n -F 'def frontmatter' -- skills/mf-cut-change/scripts/cut_check.py` prints nothing.
-- [ ] 4.3 Bind `skills/mf-integrate/scripts/integrate.py` and `skills/mf-ship/scripts/conduct.py` to `proposal.py`: `unready` and `_dependencies` read the ids with `proposal.named`.
+- [x] 4.3 Bind `skills/mf-integrate/scripts/integrate.py` and `skills/mf-ship/scripts/conduct.py` to `proposal.py`: `unready` and `_dependencies` read the ids with `proposal.named`.
   Remove each `def _after(`.
   Verify: `git grep -n -F 'def _after(' -- skills/` prints nothing.
-- [ ] 4.4 Bind `skills/mf-release/scripts/release.py` to `proposal.py`: `_proposal` and the call in `finish` read through `proposal.front`, `_shipped` through `proposal.items` of the `after` key, `_cards` through `proposal.paid`, and `_archive` writes with `proposal.versioned`.
+- [x] 4.4 Bind `skills/mf-release/scripts/release.py` to `proposal.py`: `_proposal` and the call in `finish` read through `proposal.front`, `_shipped` through `proposal.items` of the `after` key, `_cards` through `proposal.paid`, and `_archive` writes with `proposal.versioned`.
   Remove the helper that 2.6 added.
   Verify: `uv run pytest tests/test_proposal.py tests/test_release.py -q` exits `0`.
-- [ ] 4.5 Bind `change_version` of `skills/mf-build/scripts/metrics.py`, `paid` of `scripts/metrics/run.py` and `proposal_text` of `skills/mf-cut-change/scripts/cut_context.py` to `proposal.py`.
+- [x] 4.5 Bind `change_version` of `skills/mf-build/scripts/metrics.py`, `paid` of `scripts/metrics/run.py` and `proposal_text` of `skills/mf-cut-change/scripts/cut_context.py` to `proposal.py`.
   Replace the constant `FRONT_KEYS` with `proposal.KEYS`.
   Verify: `git grep -n -F 'FRONT_KEYS' -- skills/` prints nothing.
-- [ ] 4.6 Add `skills/mflib/proposal.py` to `docs/modules.md` as a `home` row with `—`, and `proposal.py` to the `names` cell of each script bound in 4.2 to 4.5, in order.
+- [x] 4.6 Add `skills/mflib/proposal.py` to `docs/modules.md` as a `home` row with `—`, and `proposal.py` to the `names` cell of each script bound in 4.2 to 4.5, in order.
   Move each pin of `tests/test_proposal.py` that read a removed name to the call the script keeps.
   Verify: `uv run pytest tests/test_structure.py tests/test_proposal.py -q` exits `0`.
 
