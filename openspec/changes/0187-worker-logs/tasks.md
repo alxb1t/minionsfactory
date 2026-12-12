@@ -6,7 +6,7 @@ The phases pin the readers on literal logs, move them into `skills/mflib/workerl
 
 - [x] 1 — pins · moderate
 - [x] 2 — the readers · moderate
-- [ ] 3 — the record · moderate
+- [x] 3 — the record · moderate
 
 ## 1 — pins
 
@@ -50,11 +50,11 @@ The phases pin the readers on literal logs, move them into `skills/mflib/workerl
 
 ## 3 — the record
 
-- [ ] 3.1 In `docs/decisions.md` add the decision D112 after D111, titled *The worker logs' readers live once, in `skills/mflib/workerlog.py`*, with the Why of [D2](design.md#d2), its Accepts, its Rejected and `Amends: D83, closed with a Fix note.` Add the Fix note under D83 and D112 to the shape list of the index line.
+- [x] 3.1 In `docs/decisions.md` add the decision D112 after D111, titled *The worker logs' readers live once, in `skills/mflib/workerlog.py`*, with the Why of [D2](design.md#d2), its Accepts, its Rejected and `Amends: D83, closed with a Fix note.` Add the Fix note under D83 and D112 to the shape list of the index line.
   Verify: `grep -n -F 'D112' docs/decisions.md` prints the entry's heading and the index line.
-- [ ] 3.2 In `docs/modules.md` add `the worker logs' readers, in workerlog.py` to the prose line of the home layer, after the plan files' formats.
+- [x] 3.2 In `docs/modules.md` add `the worker logs' readers, in workerlog.py` to the prose line of the home layer, after the plan files' formats.
   Verify: `grep -n -F 'in workerlog.py' docs/modules.md` prints the line.
-- [ ] 3.3 In `docs/recipes.md` take the log readers out of the conductor's row of `## An executor`, and add the row `skills/mflib/workerlog.py` naming `denials`, `lacked`, `first_turn`, `usage_limit`, `tokens_of`, `cost_of`, `mcp_started` and the rollout readers, each a branch for the host.
+- [x] 3.3 In `docs/recipes.md` take the log readers out of the conductor's row of `## An executor`, and add the row `skills/mflib/workerlog.py` naming `denials`, `lacked`, `first_turn`, `usage_limit`, `tokens_of`, `cost_of`, `mcp_started` and the rollout readers, each a branch for the host.
   Verify: `grep -n 'skills/mflib/workerlog.py' docs/recipes.md` prints the new row.
-- [ ] 3.4 Close the phase on the fast gate.
+- [x] 3.4 Close the phase on the fast gate.
   Verify: `make check` exits `0`.

@@ -109,7 +109,8 @@ A worker host beside `claude` and `codex`.
 | file | edit |
 |---|---|
 | `skills/mflib/line.py` | `EXECUTORS`, which the conductor's `--executor` choices and the brief's host check read |
-| `skills/mf-ship/scripts/conduct.py` | `argv`, its command line and sandbox flags; `_executor_missing`; its log readers beside `_codex_denied`, `_codex_limit` and `usage_limit` |
+| `skills/mf-ship/scripts/conduct.py` | `argv`, its command line and sandbox flags; `_executor_missing` |
+| `skills/mflib/workerlog.py` | `denials`, `lacked`, `first_turn`, `usage_limit`, `tokens_of`, `cost_of`, `mcp_started` and the rollout readers, each a branch for the host |
 | `skills/mflib/layout.py` | `SKILLS`, each host's skills folder, which the conductor checks and the pin links |
 | `skills/mf-converge/scripts/converge.py` | `fixer`, its attribution line; `Host`, when it needs a call the conductor does not give |
 | `skills/mf-review-metrics/scripts/review_metrics.py` | its session reader beside `_codex_sessions`, `_codex_spent` and `_codex_usage` |
