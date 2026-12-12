@@ -22,6 +22,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import mflib.layout
+import mflib.progress
 
 CATALOGUE = Path("metrics/catalogue.toml")
 CHANGES = Path("metrics/changes")
@@ -32,7 +33,6 @@ TIMEOUT_SECONDS = 300
 REQUIRED = ("id", "title", "group", "unit", "better")
 KEYS = {*REQUIRED, "watch", "noise", "script", "args", "source"}
 DERIVED = ("diff-lines", "diff-files", "phases")
-PHASE = re.compile(r"^- \[[ x]\] \d+ — .+$")
 # What moved lists the states in this order; within a state, the catalogue's.
 STATES = (
     "crossed here",
@@ -256,29 +256,8 @@ def _derived(root: Path, change: str, base: str, head: str) -> dict[str, Value]:
     values = {"diff-lines": {"value": lines}, "diff-files": {"value": len(rows)}}
     if not tasks.is_file():
         return values | {"phases": _unavailable(f"no tasks.md for {change}")}
-    phases = _phases(tasks.read_text(encoding="utf-8"))
+    phases = mflib.progress.phases(tasks.read_text(encoding="utf-8"))
     return values | {"phases": {"value": len(phases)}}
-
-
-def _phases(tasks: str) -> list[str]:
-    """Return each phase line of `## Progress`, fenced blocks skipped.
-
-    Why: 0184-plan-files design D2.
-    """
-    found: list[str] = []
-    inside = fenced = False
-    for line in tasks.splitlines():
-        if line.lstrip().startswith("```"):
-            fenced = not fenced
-        elif fenced:
-            continue
-        elif line.startswith("## "):
-            if inside:
-                break
-            inside = line[3:].strip() == "Progress"
-        elif inside and PHASE.match(line.rstrip()):
-            found.append(line.rstrip())
-    return found
 
 
 def mf_version(package: Path) -> str:

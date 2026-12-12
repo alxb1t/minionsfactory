@@ -6,7 +6,7 @@
 
 - [x] 1 — pins · moderate
 - [x] 2 — agree · hard
-- [ ] 3 — the progress module · moderate
+- [x] 3 — the progress module · moderate
 - [ ] 4 — the proposal module · moderate
 - [ ] 5 — the record · moderate
 
@@ -61,25 +61,25 @@
 
 ## 3 — the progress module
 
-- [ ] 3.1 Create `skills/mflib/progress.py` with the surface of [D1](design.md#d1), importing the standard library and `line.py` alone.
+- [x] 3.1 Create `skills/mflib/progress.py` with the surface of [D1](design.md#d1), importing the standard library and `line.py` alone.
   Add its own cases to `tests/test_progress.py`: each reading of [D2](design.md#d2), `counts` and `render`.
   Verify: `uv run pytest tests/test_progress.py -q` exits `0`.
-- [ ] 3.2 Bind `skills/mf-cut-change/scripts/cut_check.py` to `progress.py`: `row_i4`, `row_i14` and `row_a1` read the list, the heading and the person's mark through it.
+- [x] 3.2 Bind `skills/mf-cut-change/scripts/cut_check.py` to `progress.py`: `row_i4`, `row_i14` and `row_a1` read the list, the heading and the person's mark through it.
   Remove the patterns `PROGRESS`, `PHASE` and `PERSON_PHASE`.
   Verify: `git grep -n -E '^(PROGRESS|PHASE|PERSON_PHASE) =' -- skills/mf-cut-change/scripts/cut_check.py` prints nothing.
-- [ ] 3.3 Bind `skills/mf-converge/scripts/plan_check.py`, `skills/mf-converge/scripts/converge.py` and `skills/mf-integrate/scripts/integrate.py` to `skills/mflib/progress.py`: `phases` of the plan check, `preconditions` of converge and `unready` of integrate read the list through it.
+- [x] 3.3 Bind `skills/mf-converge/scripts/plan_check.py`, `skills/mf-converge/scripts/converge.py` and `skills/mf-integrate/scripts/integrate.py` to `skills/mflib/progress.py`: `phases` of the plan check, `preconditions` of converge and `unready` of integrate read the list through it.
   Remove the pattern `PROGRESS` of converge and of integrate, and `PHASE` of the plan check.
   Verify: `git grep -n -E '^(PROGRESS|PHASE) =' -- skills/mf-converge/scripts/plan_check.py skills/mf-converge/scripts/converge.py skills/mf-integrate/scripts/integrate.py` prints nothing.
-- [ ] 3.4 Bind `skills/mf-ship/scripts/conduct.py` to `progress.py`: `_progress` returns the phases of the home, `_unticked` the first one unticked; `_built_head`, `stage_of`, `_check_phase` and the build spawn read a phase by field, and the asserts of the pins of `_progress` and `_unticked` take its shape, no other.
+- [x] 3.4 Bind `skills/mf-ship/scripts/conduct.py` to `progress.py`: `_progress` returns the phases of the home, `_unticked` the first one unticked; `_built_head`, `stage_of`, `_check_phase` and the build spawn read a phase by field, and the asserts of the pins of `_progress` and `_unticked` take its shape, no other.
   Remove `def _rating` and the pattern `PROGRESS`; the spawn takes the rating with `progress.rating`.
   Verify: `git grep -n -E 'def _rating|^PROGRESS =' -- skills/mf-ship/scripts/conduct.py` prints nothing.
-- [ ] 3.5 Bind `skills/mf-ui/scripts/viewer.py` to `progress.py` per [D5](design.md#d5): `Reader.phases` reads `tasks.md` at `HEAD` through `_maybe` and `progress.phases`, `_count` calls `progress.counts`; remove `SUFFIX` and `SUBTASK`.
+- [x] 3.5 Bind `skills/mf-ui/scripts/viewer.py` to `progress.py` per [D5](design.md#d5): `Reader.phases` reads `tasks.md` at `HEAD` through `_maybe` and `progress.phases`, `_count` calls `progress.counts`; remove `SUFFIX` and `SUBTASK`.
   In `tests/test_structure.py` drop the rows `("viewer.py", "_progress")` and `("viewer.py", "_rating")`; the private-reach list grows by none.
   Verify: `git grep -n -F '("viewer.py", "_progress")' -- tests/test_structure.py` prints nothing.
-- [ ] 3.6 Bind `_derived` of `skills/mf-build/scripts/metrics.py` and `tasks_text` of `skills/mf-cut-change/scripts/cut_context.py` to `progress.py`:
+- [x] 3.6 Bind `_derived` of `skills/mf-build/scripts/metrics.py` and `tasks_text` of `skills/mf-cut-change/scripts/cut_context.py` to `progress.py`:
   `_derived` counts `progress.phases`, and `tasks_text` writes each line with `progress.render`.
   Verify: `uv run pytest tests/test_progress.py tests/test_metrics.py tests/test_cut_context.py -q` exits `0`.
-- [ ] 3.7 Add `skills/mflib/progress.py` to `docs/modules.md` as a `home` row naming `line.py`, and `progress.py` to the `names` cell of each script bound in 3.2 to 3.6, in order.
+- [x] 3.7 Add `skills/mflib/progress.py` to `docs/modules.md` as a `home` row naming `line.py`, and `progress.py` to the `names` cell of each script bound in 3.2 to 3.6, in order.
   Move each pin of `tests/test_progress.py` that read a removed name to the call the script keeps.
   Verify: `uv run pytest tests/test_structure.py tests/test_progress.py -q` exits `0`.
 

@@ -56,6 +56,7 @@ import mflib.line
 import mflib.marks
 import mflib.modelsfile
 import mflib.platform
+import mflib.progress
 import mflib.queue
 import mflib.releases
 import mflib.runlog
@@ -154,7 +155,6 @@ WAIT_SECONDS = 60
 # Why: 0145-halts-alone design D11.
 FINAL = mflib.halts.FINAL
 SHA256 = re.compile(r"[0-9a-f]{64}")
-PROGRESS = re.compile(r"^- \[([ x])\] (\d+) — (.+)$")
 RELEASE_SUBJECT = mflib.commits.RELEASE
 # Both names stay bound for the conductor's own use and for tests/test_runlog.py.
 # Why: 0140-run-log design D2.
@@ -746,52 +746,18 @@ def find_version(primary: Path, change: str) -> Version | None:
     return Version(change, _worktrees(primary).get(change))
 
 
-def _boxes(tasks: str) -> list[tuple[str, str, str]]:
-    """Return each phase line of `## Progress` as (mark, number, title).
-
-    Fenced blocks are skipped. Why: 0184-plan-files design D2.
-    """
-    found: list[tuple[str, str, str]] = []
-    inside = fenced = False
-    for line in tasks.splitlines():
-        if line.lstrip().startswith("```"):
-            fenced = not fenced
-        elif fenced:
-            continue
-        elif line.startswith("## "):
-            if inside:
-                break
-            inside = line[3:].strip() == "Progress"
-        elif inside and (match := PROGRESS.match(line.rstrip())):
-            found.append((match[1], match[2], match[3]))
+def _progress(tree: Path, change: str) -> list[mflib.progress.Phase]:
+    """Return the phases of `## Progress` at `HEAD`; none stops with 1."""
+    tasks = _show(tree, "HEAD", f"openspec/changes/{change}/tasks.md") or ""
+    found = mflib.progress.phases(tasks)
+    if not found:
+        raise Stop(1, f"conduct: halt — {change}: tasks.md has no ## Progress list")
     return found
 
 
-def _progress(tree: Path, change: str) -> list[tuple[str, str, str]]:
-    """Return the `## Progress` lines as (mark, number, title); none stops with 1."""
-    tasks = _show(tree, "HEAD", f"openspec/changes/{change}/tasks.md") or ""
-    boxes = _boxes(tasks)
-    if not boxes:
-        raise Stop(1, f"conduct: halt — {change}: tasks.md has no ## Progress list")
-    return boxes
-
-
-def _unticked(tree: Path, change: str) -> tuple[str, str] | None:
-    """Return the first unticked phase's number and title, or None."""
-    for mark, number, title in _progress(tree, change):
-        if mark != "x":
-            return number, title
-    return None
-
-
-def _rating(title: str) -> str:
-    """Return a `## Progress` title's rating: `moderate`, else `hard`.
-
-    e.g. "Two · moderate" → "moderate"; "Three" → "hard"
-    Why: 0102-build-per-phase design D5.
-    """
-    hard, moderate = mflib.line.RATINGS
-    return moderate if title.endswith(f" · {moderate}") else hard
+def _unticked(tree: Path, change: str) -> mflib.progress.Phase | None:
+    """Return the first unticked phase, or None."""
+    return next(iter(mflib.progress.unticked(_progress(tree, change))), None)
 
 
 def _folder_fd(root: Path, *parts: str) -> int:
@@ -1043,8 +1009,8 @@ def _built_head(primary: Path, change: str) -> str | None:
     if not _ancestor(primary, head, f"refs/heads/{change}"):
         return None
     tasks = _show(primary, head, f"openspec/changes/{change}/tasks.md") or ""
-    boxes = _boxes(tasks)
-    if not boxes or any(mark != "x" for mark, _, _ in boxes):
+    found = mflib.progress.phases(tasks)
+    if not found or mflib.progress.unticked(found):
         return None
     return None if _replanned(primary, change, head) else head
 
@@ -1726,10 +1692,9 @@ def stage_of(
     if missing and stacked is None:
         return "waiting", f"after {' '.join(missing)}"
     if unticked := _unticked(tree, change):
-        number, title = unticked
-        if "**HUMAN" in title:
-            return "human", f"phase {number} — {title}"
-        return "build", f"phase {number} unticked"
+        if mflib.progress.by_person(unticked):
+            return "human", f"phase {unticked.number} — {unticked.title}"
+        return "build", f"phase {unticked.number} unticked"
     end = _run_end(runs, change)
     done = mflib.marks.done_head(primary, change)
     if (
@@ -1778,7 +1743,7 @@ def _check_simplified(primary: Path, version: Version, tree: Path) -> str | None
     if unticked := _unticked(tree, change):
         held = _build_halt(mflib.layout.run_dir(primary), tree, change)
         named = f" · {held[0]}: {held[1]}" if held else ""
-        return f"phase {unticked[0]} unticked{named}"
+        return f"phase {unticked.number} unticked{named}"
     return "the tree is not clean" if _dirty(tree) else None
 
 
@@ -1799,15 +1764,15 @@ def _check_phase(primary: Path, version: Version, tree: Path, phase: str) -> str
     Why: 0102-build-per-phase design D2.
     """
     change = version.change
-    boxes = _progress(tree, change)
-    if all(number != phase for _, number, _ in boxes):
+    found = _progress(tree, change)
+    if all(box.number != phase for box in found):
         return f"phase {phase} gone from ## Progress"
-    for mark, number, _ in boxes:
-        if mark != "x":
+    for box in found:
+        if not box.ticked:
             held = _build_halt(mflib.layout.run_dir(primary), tree, change)
             named = f" · {held[0]}: {held[1]}" if held else ""
-            return f"phase {number} unticked{named}"
-        if number == phase:
+            return f"phase {box.number} unticked{named}"
+        if box.number == phase:
             break
     return "the tree is not clean" if _dirty(tree) else None
 
@@ -5851,7 +5816,7 @@ class Run:
         change = version.change
         if stage == "build":
             unticked = _unticked(tree, change)
-            if unticked is not None and "**HUMAN" in unticked[1]:
+            if unticked is not None and mflib.progress.by_person(unticked):
                 return None
             found = _build_halt(mflib.layout.run_dir(self.primary), tree, change)
             return found[0] if found else stage
@@ -6085,8 +6050,8 @@ class Run:
                 phase, rating = None, "hard"
                 if stage == "build":
                     unticked = _unticked(cwd, change)
-                    phase = unticked[0] if unticked else "close"
-                    rating = _rating(unticked[1]) if unticked else rating
+                    phase = unticked.number if unticked else "close"
+                    rating = mflib.progress.rating(unticked) if unticked else rating
                 numbered = phase not in (None, "close")
                 label = f"phase {phase}" if numbered else phase
                 # A link at the notes halts here, before the spawn.
@@ -6542,7 +6507,7 @@ class Run:
             raise Stop(
                 1,
                 f"conduct: halt — a merge is open in {change}'s worktree with no note"
-                f" while phase {unticked[0]} is unticked: finish it with"
+                f" while phase {unticked.number} is unticked: finish it with"
                 f" git -C {at} commit, then re-run",
             )
         diff = ("diff", "--name-only", base, default, "--", *GATE_FILES)
@@ -10039,7 +10004,7 @@ def close(
     if tree is None:
         raise Stop(2, f"conduct: cannot run — {change} has no worktree")
     if unticked := _unticked(tree, change):
-        return f"phase {unticked[0]} unticked"
+        return f"phase {unticked.number} unticked"
     if _dirty(tree):
         return "the tree is not clean"
     base = _close_base(primary, change, tree)

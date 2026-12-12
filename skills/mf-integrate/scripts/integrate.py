@@ -22,10 +22,10 @@ import mflib.findings
 import mflib.layout
 import mflib.line
 import mflib.marks
+import mflib.progress
 
 TIMEOUT_SECONDS = 60
 CHANGE_ID = mflib.line.CHANGE_ID
-PROGRESS = re.compile(r"^- \[([ x])\] (\d+) — .+$")
 RELEASE = mflib.commits.RELEASE
 UNRELEASED = re.compile(r"^## \[Unreleased\]\n", re.MULTILINE)
 RELEASED = re.compile(r"^## \[", re.MULTILINE)
@@ -124,27 +124,6 @@ def _after(text: str) -> list[str]:
     return [item for raw in listed if (item := raw.strip(" `'\""))]
 
 
-def _boxes(tasks: str) -> list[tuple[str, str]]:
-    """Return the mark and number of each phase line of `## Progress`.
-
-    Fenced blocks are skipped. Why: 0184-plan-files design D2.
-    """
-    found: list[tuple[str, str]] = []
-    inside = fenced = False
-    for line in tasks.splitlines():
-        if line.lstrip().startswith("```"):
-            fenced = not fenced
-        elif fenced:
-            continue
-        elif line.startswith("## "):
-            if inside:
-                break
-            inside = line[3:].strip() == "Progress"
-        elif inside and (match := PROGRESS.match(line.rstrip())):
-            found.append((match[1], match[2]))
-    return found
-
-
 def _shipped(cwd: Path, rev: str, change: str) -> bool:
     """Return whether `rev` holds the change's archive folder."""
     path = f"{rev}:openspec/changes/archive/{change}"
@@ -200,12 +179,11 @@ def unready(cwd: Path, change: str, tree: Path | None) -> str | None:
     if tree is None:
         return "no worktree"
     tasks = _show(cwd, change, f"openspec/changes/{change}/tasks.md") or ""
-    boxes = _boxes(tasks)
-    if not boxes:
+    found = mflib.progress.phases(tasks)
+    if not found:
         return "tasks.md has no ## Progress list"
-    unticked = [number for mark, number in boxes if mark != "x"]
-    if unticked:
-        return f"phase {unticked[0]} unticked"
+    if unticked := mflib.progress.unticked(found):
+        return f"phase {unticked[0].number} unticked"
     proposal = _show(cwd, change, f"openspec/changes/{change}/proposal.md") or ""
     for dependency in _after(proposal):
         if not _shipped(cwd, change, dependency):

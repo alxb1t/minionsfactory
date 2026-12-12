@@ -35,6 +35,7 @@ import mflib.kept
 import mflib.layout
 import mflib.line
 import mflib.platform
+import mflib.progress
 import mflib.queue
 import mflib.runlog
 import mflib.statefile
@@ -74,8 +75,6 @@ READ_EVENTS = frozenset(
     {"spawn", "finish", "halt", "limited", "rescue", "supervise", "rejoin"}
 )
 NEEDS_YOU = mflib.line.NEEDS_YOU
-SUFFIX = re.compile(rf" · (?:{'|'.join(mflib.line.RATINGS)})$")
-SUBTASK = re.compile(r"^- \[([ x])\] (\d+)\.\d+ ", re.MULTILINE)
 SPAWNED = re.compile(r"(model|effort|executor) (\S+)")
 PHASE = re.compile(r"^\S+ · (phase \d+|close|repair)(?: · |$)")
 GATE_START = "gate · start"
@@ -168,8 +167,7 @@ def _count(tasks: str | None, number: str) -> tuple[int | None, int | None]:
     """
     if tasks is None:
         return None, None
-    marks = [mark for mark, phase in SUBTASK.findall(tasks) if phase == number]
-    return marks.count("x"), len(marks)
+    return mflib.progress.counts(tasks, number)
 
 
 class Reader:
@@ -299,16 +297,18 @@ class Reader:
     def phases(self, version: Version) -> list[dict[str, Any]]:
         """Return the `## Progress` lines at `HEAD`, each with the worktree's ticks."""
         change = version.change
-        tasks = read_part(version.tree / f"openspec/changes/{change}/tasks.md")
+        path = f"openspec/changes/{change}/tasks.md"
+        tasks = read_part(version.tree / path)
+        head = self.conduct["_maybe"](version.tree, "show", f"HEAD:{path}")
         found = []
-        for mark, number, title in self.conduct["_progress"](version.tree, change):
-            done, total = _count(tasks, number)
+        for phase in mflib.progress.phases(head or ""):
+            done, total = _count(tasks, phase.number)
             found.append(
                 {
-                    "number": number,
-                    "title": SUFFIX.sub("", title),
-                    "rating": self.conduct["_rating"](title),
-                    "box": mark == "x",
+                    "number": phase.number,
+                    "title": phase.title,
+                    "rating": mflib.progress.rating(phase),
+                    "box": phase.ticked,
                     "done": done,
                     "total": total,
                 }

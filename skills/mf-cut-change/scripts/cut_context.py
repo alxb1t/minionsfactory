@@ -23,6 +23,7 @@ import mflib.brief
 import mflib.debtfile
 import mflib.layout
 import mflib.line
+import mflib.progress
 import mflib.statefile
 
 SCRIPTS = Path(__file__).resolve().parent
@@ -565,7 +566,7 @@ def tasks_text(sections: dict[str, list[str]]) -> str:
         raise Stop(1, "cut_context: scaffold — the brief's ## Phases holds no phase")
     return "\n".join(
         ["## Progress", ""]
-        + [f"- [ ] {number} — {title} · {rating}" for number, title, rating in found]
+        + [mflib.progress.render(*phase) for phase in found]
         + [
             line
             for number, title, _ in found

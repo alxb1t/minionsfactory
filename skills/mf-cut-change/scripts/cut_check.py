@@ -25,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import mflib.halts
 import mflib.layout
 import mflib.line
+import mflib.progress
 
 TIMEOUT_SECONDS = 600
 HERE = Path(__file__).resolve().parent
@@ -34,9 +35,6 @@ CONVERGE = HERE.parents[1] / "mf-converge" / "scripts"
 GATE_CHECK = CONVERGE / "gate_check.py"
 PLAN_CHECK = CONVERGE / "plan_check.py"
 CHANGE_ID = mflib.line.CHANGE_ID
-PROGRESS = re.compile(r"^- \[[ x]\] (\d+) — (.+)$")
-PHASE = re.compile(r"(\d+) — ")
-PERSON_PHASE = re.compile(r"\*\*HUMAN")
 SUBTASK = re.compile(r"- \[[ x]\] (\d+\.\d+\b.*)$")
 DEFINED = re.compile(r"^### ([A-Z]\d+)\b")
 SKIP_SPECS = re.compile(r"^skip_specs:\s*true\s*$", re.MULTILINE)
@@ -331,15 +329,6 @@ def section(text: str, title: str) -> list[str] | None:
     return None if found is None else [line.strip() for line in found if line.strip()]
 
 
-def progress(tasks: str) -> list[re.Match[str]]:
-    """Return the match of each phase line of `## Progress`, read at column 0.
-
-    Why: 0184-plan-files design D2.
-    """
-    lines = _under(tasks, "Progress") or []
-    return [match for line in lines if (match := PROGRESS.match(line))]
-
-
 def frontmatter(text: str) -> dict[str, str]:
     """Return the `key: value` pairs of a leading `---` block."""
     lines = text.splitlines()
@@ -429,21 +418,21 @@ def row_i4(change: Change, plan: dict[str, Any]) -> str | None:
     ):
         problems.append("`## Progress` does not follow the title and its line")
     sections = {
-        int(m[1])
+        int(digits)
         for _, line in prose_lines(change.tasks)
-        if line.startswith("## ") and (m := PHASE.match(line[3:]))
+        if line.startswith("## ") and (digits := mflib.progress.heading(line[3:]))
     }
-    phases = progress(change.tasks)
+    phases = mflib.progress.phases(change.tasks)
     if not phases:
         problems.append("`## Progress` lists no phase")
     for phase in phases:
-        if not phase[2].endswith(
-            tuple(f" · {rating}" for rating in mflib.line.RATINGS)
-        ):
-            problems.append(f"phase {phase[1]} lacks ` · moderate` or ` · hard`")
-        if int(phase[1]) not in sections:
-            problems.append(f"phase {phase[1]} has no `## {phase[1]} — …` section")
-    ids = [int(phase[1]) for phase in phases]
+        if phase.rating is None:
+            problems.append(f"phase {phase.number} lacks ` · moderate` or ` · hard`")
+        if int(phase.number) not in sections:
+            problems.append(
+                f"phase {phase.number} has no `## {phase.number} — …` section"
+            )
+    ids = [int(phase.number) for phase in phases]
     problems.extend(
         f"section {number} is not listed in `## Progress`"
         for number in sorted(sections - set(ids))
@@ -460,7 +449,8 @@ def row_i4(change: Change, plan: dict[str, Any]) -> str | None:
     current: int | None = None
     for _, line in prose_lines(change.tasks):
         if line.startswith("## "):
-            current = int(m[1]) if (m := PHASE.match(line[3:])) else None
+            named = mflib.progress.heading(line[3:])
+            current = None if named is None else int(named)
         elif (
             (m := SUBTASK.match(line))
             and (name := m[1].split()[0])
@@ -506,7 +496,11 @@ def row_i13(change: Change, bump: str | None) -> str | None:
 
 def row_i14(change: Change) -> str | None:
     """Return each phase line of `## Progress` marked for a person."""
-    marked = [m[1] for m in progress(change.tasks) if PERSON_PHASE.search(m[2])]
+    marked = [
+        phase.number
+        for phase in mflib.progress.phases(change.tasks)
+        if mflib.progress.by_person(phase)
+    ]
     return (
         f"phase {', '.join(marked)} is marked for a person: a person's step follows "
         "the release"
@@ -534,7 +528,9 @@ def row_a1(change: Change) -> str | None:
         )
         if (title := in_order(wanted, found))
     ]
-    if named[:1] != ["Progress"] or not all(PHASE.match(h) for h in named[1:]):
+    if named[:1] != ["Progress"] or any(
+        mflib.progress.heading(h) is None for h in named[1:]
+    ):
         lacking.append("tasks.md headings are not `## Progress`, then `## N — Title`")
     return " · ".join(lacking) or None
 
