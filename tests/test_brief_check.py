@@ -714,6 +714,16 @@ def test_a_rated_phase_is_ready(
     assert capsys.readouterr().out == "brief: ready for the cut\n"
 
 
+def test_the_planners_template_shows_a_phase_the_reader_reads() -> None:
+    """Hold that the planner's `## Phases` template parses to its one example."""
+    lines = (_REPO / "skills/mf-plan/SKILL.md").read_text().splitlines()
+    start = lines.index("  ## Phases")
+    end = lines.index("  ## Not in this")
+    assert schema.phases(lines[start + 1 : end]) == [
+        ("1", "pin the reader", "moderate")
+    ]
+
+
 def test_the_models_line_takes_build_close(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

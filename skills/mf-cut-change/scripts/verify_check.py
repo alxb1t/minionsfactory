@@ -191,6 +191,26 @@ def breaks(command: str, shell: list[str]) -> list[str]:
     return found
 
 
+def runs_gate(words: list[str], shell: list[str]) -> bool:
+    """Return whether a `make` that starts a command runs the target `gate`.
+
+    `words` have no quotes, `shell` has them masked; a dry run (`-n`) runs none.
+    e.g. ["grep", "x", ";", "make", "-j4", "gate"], the same → True
+    """
+    for i, word in enumerate(words):
+        before = shell[i - 1] if i else ";"
+        rest = plain(words[i + 1 :], shell[i + 1 :])
+        starts = set(before) <= OPERATOR or before in ("do", "then")
+        dry = any(
+            w in ("--dry-run", "--just-print", "--recon")
+            or re.fullmatch(r"-[A-Za-z]*n[A-Za-z]*", w)
+            for w in rest
+        )
+        if word == "make" and starts and "gate" in rest and not dry:
+            return True
+    return False
+
+
 def plain(words: list[str], shell: list[str]) -> list[str]:
     """Return the words before the first operator a shell reads, a quoted one not.
 
@@ -408,7 +428,9 @@ def check_command(
     A `**HALT CHECK**` (`halt`) checks the state before the edits: no stale form.
     """
     words, shell = tokens(command.text), tokens(masked(command.text))
-    if found := breaks(command.text, shell):
+    found = breaks(command.text, shell)
+    found += ["`make gate`"] if runs_gate(words, shell) else []
+    if found:
         print(f"{subtask}: I19 — {' · '.join(found)}: `{command.text}`")
         return True
     query = search(plain(words, shell))

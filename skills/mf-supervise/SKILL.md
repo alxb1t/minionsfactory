@@ -96,6 +96,8 @@ An edit to an existing task stays where it is.
 never replaced by one that proves less. An exact count stays exact. Where neither fits, give no answer (Step 3b), as a
 diagnosis.
 
+A `Verify:` never runs `make gate`; retarget it at `make check`, as the build's close runs the gate.
+
 ## Step 3a — The amend
 
 1. Edit the change directory.

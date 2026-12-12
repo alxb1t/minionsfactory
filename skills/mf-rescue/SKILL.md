@@ -102,7 +102,8 @@ A fix that needs any path but `openspec/changes/<change-id>/tasks.md` and `desig
 2. A sub-task the fix adds goes in a new unticked phase after the last, with its `## Progress` line: one under a ticked
    phase is never built.
 3. Read each edited `Verify:` once against `HEAD`: it is one command and names files that exist or that a task
-   creates. Run no gate, no build and no test suite.
+   creates. Run no gate, no build and no test suite. An edited `Verify:` never runs `make gate`, as the build's close
+   runs the gate; a `Verify:` that did is retargeted at `make check`.
 4. Stage `openspec/changes/<change-id>/tasks.md` and `design.md` by name — and `proposal.md` under the switch — never
    `git add -A`. The build's other dirty paths stay unstaged for the build to continue; a tick it made in `tasks.md`
    goes in with your fix.

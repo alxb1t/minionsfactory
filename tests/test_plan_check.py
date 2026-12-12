@@ -263,6 +263,19 @@ def test_a_plan_check_finds_what_the_plan_left(
     _tasks(root, _ONE, "- [x] 1.1 Read `_gone`.\n  Verify: `true`.\n")
     assert check() == (0, ["plan: clean"])
 
+    # The brief's copy may name it too; the proposal may not.
+    brief = root / _FOLDER / "brief.md"
+    brief.write_text("The version reads `_gone`.\n")
+    assert check() == (0, ["plan: clean"])
+    proposal = root / _FOLDER / "proposal.md"
+    proposal.write_text("The version reads `_gone`.\n")
+    assert check() == (
+        1,
+        [f"plan: {_FOLDER}/proposal.md:1 names _gone, which the diff removes"],
+    )
+    brief.unlink()
+    proposal.unlink()
+
     # The design's `## Tests` section may; the rest of it may not.
     design = root / _FOLDER / "design.md"
     outside = "# D\n\n## Context\n\nSee `_gone`.\n\n## Tests\n\nThe `_gone` helper.\n"

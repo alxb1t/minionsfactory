@@ -8840,7 +8840,7 @@ def cut(
             raise Stop(
                 2, f"cut: cannot run — expected after=<ids> or beside=<ids>: {link}"
             )
-        linked[kind] = named.split(",")
+        linked[kind] = [] if named == "none" else named.split(",")
     for named in linked.get("beside", []):
         if not CHANGE_ID.fullmatch(named):
             raise Stop(2, f"cut: cannot run — beside={named} is not a change id")
@@ -8902,7 +8902,7 @@ def cut(
             "dependencies": approved,
             "models": models,
         }
-        if "beside" in linked:
+        if linked.get("beside"):
             entry["beside"] = linked["beside"]
         with _queue_stops("cut", primary, change):
             mflib.queue.write(primary, change, entry)

@@ -811,7 +811,7 @@ def check_names(
             if path not in removed:
                 removed[path] = removed_lines(root, folder, path)
             out = (
-                path == f"{folder}/tasks.md"
+                path in (f"{folder}/tasks.md", f"{folder}/brief.md")
                 or (path == f"{folder}/design.md" and number in tests[1])
                 or number in removed[path]
             )

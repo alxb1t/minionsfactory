@@ -428,6 +428,42 @@ def test_a_form_the_close_refuses_breaks_at_the_cut(
     assert (code, out) == (2, "verify: cannot check — git symbolic-ref did not run\n")
 
 
+def test_a_check_that_runs_the_gate_breaks_at_the_cut(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = _repo(tmp_path / "repo", {"a.md": "one two three\n"})
+    refused = _tasks(
+        "1.1 x\n  Verify: `make gate` exits `0`.",
+        "1.2 x\n  Verify: `make -j4 gate` exits `0`.",
+        "1.3 x\n  Verify: `grep -n x a.md; make gate` exits `0`.",
+        '1.4 x\n  Verify: `make "gate"` exits `0`.',
+    )
+    code, out = _run(root, refused, capsys, monkeypatch)
+    assert code == 1, out
+    assert out.splitlines() == [
+        "1.1: I19 — `make gate`: `make gate`",
+        "1.2: I19 — `make gate`: `make -j4 gate`",
+        "1.3: I19 — `make gate`: `grep -n x a.md; make gate`",
+        '1.4: I19 — `make gate`: `make "gate"`',
+        "verify: halt — I19: 1.1, 1.2, 1.3, 1.4",
+    ]
+
+    # Each conjunct alone holds: `make` starts no command; `gate` past an operator.
+    holds = _tasks(
+        "1.1 x\n  Verify: `make check` exits `0`.",
+        "1.2 x\n  Verify: `grep -n gate a.md` prints nothing.",
+        "1.3 x\n  Verify: `grep -n 'make gate' a.md` prints nothing.",
+        "1.4 x\n  Verify: `uv run make gate` exits `0`.",
+        "1.5 x\n  Verify: `make check; echo gate` exits `0`.",
+        "1.6 x\n  Verify: `make -n gate` prints `pytest`.",
+        "1.7 x\n  Verify: `make --dry-run gate` prints `pytest`.",
+    )
+    code, out = _run(root, holds, capsys, monkeypatch)
+    assert (code, out) == (0, "verify: every check is one plain command\n")
+
+
 def test_a_search_runs_with_no_shell(tmp_path: Path) -> None:
     root = _repo(tmp_path / "repo", {"a.md": "one\n"})
     tasks = root / "tasks.md"

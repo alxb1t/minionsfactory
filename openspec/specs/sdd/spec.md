@@ -989,7 +989,8 @@ naming the version, its form, its depth (`light` or `hard`) and the date; one bo
 the commit the newest round read; `## Facts`, each with
 `path:line` at a named commit; `## Decisions`, one row per settled question; in a hard brief, `## Dependencies`, `None.` or
 one row per package the person approved, naming the `## For the cut` item's slug, the package, its version constraint and
-why; `## Phases`; `## Not in this`;
+why; `## Phases`, in a hard brief one line a phase, written `<n>`, two spaces, its title, ` · ` and its rating, as
+`1  the plan check skips the brief · moderate`, which `mflib.brief.phases` reads and a one-space form does not; `## Not in this`;
 `## Open`, the frontier still to ask; and `## For the cut`, filled when the frontier is empty. A hard brief's `## For the cut`
 SHALL name, per change in cut order, its slug, bump, `after`, any `beside` ids, `debt:` ids, `decide: recommended` when the
 person delegates a cut's doubts, its Acceptance as commands, and a model and effort for the build, converge, release and the
@@ -1005,6 +1006,12 @@ SHALL NOT write the brief's path into the target.
 #### Scenario: No brief path
 - **WHEN** `mf-plan` is started without `brief=`
 - **THEN** it halts and asks for the path
+
+#### Scenario: A hard brief's phase lines
+- **WHEN** a hard brief's `## Phases` holds a line `1  the plan check skips the brief · moderate`
+- **THEN** the scaffold reads it as phase 1 with its rating
+- **AND WHEN** the line is `1 the plan check skips the brief · moderate`, one space after the number
+- **THEN** the scaffold reads no phase from it, and the template in `skills/mf-plan/SKILL.md` shows the two-space form
 
 #### Scenario: A hard close names the models
 - **WHEN** a hard close fills `## For the cut`
@@ -2724,9 +2731,10 @@ stop at its start when `betterleaks` is not on `PATH`, naming its install.
 
 ### Requirement: A Verify: is one plain command and counts honestly
 
-The input contract SHALL hold `I19`: a `Verify:` is one plain command — no `$(…)`, no shell variable, no loop, no `cd` — and an
-exact count only when the count is the point. `skills/mf-cut-change/scripts/verify_check.py` SHALL exit 1 on a check that breaks
-the shape or passes a search an option outside its fixed list or a path outside the repository, 0 printing each search's matches
+The input contract SHALL hold `I19`: a `Verify:` is one plain command — no `$(…)`, no shell variable, no loop, no `cd`, no
+`make gate` — and an exact count only when the count is the point. The build's close runs the gate, and a gate takes longer than
+the plan check's limit of a command. `skills/mf-cut-change/scripts/verify_check.py` SHALL exit 1 on a check that breaks
+the shape, runs `make gate` as a command or as the word `gate` among the words of a `make` command, or passes a search an option outside its fixed list or a path outside the repository, 0 printing each search's matches
 as `path:line`, and 2 on a
 `Verify:` it cannot parse, a `git grep` git refuses, or a `grep` whose paths it cannot judge because `HEAD`'s tree holds a link out of
 it, naming the sub-task. A `git grep`'s paths SHALL be judged without exporting the tree.
@@ -2746,6 +2754,14 @@ SHALL end no output. It SHALL read a `**HUMAN` phase's `Verify:` as any other's.
 #### Scenario: A loop in a check
 - **WHEN** a `Verify:` reads `for i in $(seq 20); do … done`
 - **THEN** `verify_check.py` exits 1, naming the sub-task
+
+#### Scenario: A check that runs the gate
+- **WHEN** a `Verify:` runs `make gate`, or `make -j4 gate`, or `grep -n x a.md; make gate`
+- **THEN** `verify_check.py` exits 1, naming the sub-task and `make gate`
+- **AND WHEN** a `Verify:` runs `make "gate"`
+- **THEN** `verify_check.py` exits 1, as for `make gate`
+- **AND WHEN** a `Verify:` runs `make check`, or greps the word `gate`, or runs `make -n gate`, a dry run
+- **THEN** it halts nothing for the gate
 
 #### Scenario: A search with a stray match
 - **WHEN** a `Verify:` greps a pattern a line the design never names already matches
@@ -3393,7 +3409,8 @@ change directories, every reservation in `.minions/cuts/` and every queued cut. 
 queue in the home folder, where no worker writes, with the package and constraint of each row of the brief's
 `## Dependencies` whose item is `<slug>`, then hand the cut to the live run, or, with none live, start a run detached and
 wait, under the lock, until that run holds its claim or has ended. Its line SHALL name the cap when `ship.toml` sets one. A brief with no `## Dependencies` approves no package. A
-queue entry with no `beside` SHALL read as one naming none. A slug that is not lowercase words joined by `-`, a bump other
+queue entry with no `beside` SHALL read as one naming none, and `after=none` or `beside=none`, the word a brief's head writes for none,
+as the argument left out. A slug that is not lowercase words joined by `-`, a bump other
 than `minor` or `patch`, a brief that is no file, a brief whose `## Dependencies` is neither `None.` nor a table of item,
 package, constraint and why, an `after` id that names no open version or queued cut, a `beside` id that is no change id, or
 an argument after the brief that is neither `after=` nor `beside=`, or names either twice, SHALL exit 2 and reserve nothing;
@@ -3431,6 +3448,12 @@ under the cap excepted.
 - **THEN** the queue entry holds `<id>` as its `beside` ids
 - **AND WHEN** a `beside` id is no change id, or the argument after the brief opens neither `after=` nor `beside=`
 - **THEN** `conduct.py cut` exits 2, naming it, and reserves nothing
+
+#### Scenario: A cut after none
+- **WHEN** `conduct.py cut <slug> minor brief=<path> after=none beside=none` runs
+- **THEN** the queue entry holds no `after` id and no `beside` id, as if neither argument were given
+- **AND WHEN** `after=none,<id>` or `beside=none,<id>` is given
+- **THEN** `conduct.py cut` exits 2, naming the word `none`, and reserves nothing
 
 ### Requirement: A run cuts each queued brief in a station of its own
 
@@ -4557,7 +4580,7 @@ than the number alone where it says it `` prints `<N>` `` or `` reports `<N>` ``
 `- [ ] N.M` box stands unticked under a ticked `## Progress` phase; a name the diff from the merge base of `<rev>` and `HEAD`
 removes — a Python `def` or `class` name, or an upper-case module-level name, that nothing outside `openspec/` names at
 `HEAD`, or the base name of a file the diff deletes — is still named, as a word, on a line of `openspec/specs/` or of the
-change directory outside `tasks.md` and `design.md`'s `## Tests` section, that line holding no word of removal and, in
+change directory outside `tasks.md`, `brief.md`, the planner's record of the brief, and `design.md`'s `## Tests` section, that line holding no word of removal and, in
 `openspec/specs/<capability>/spec.md`, standing in no requirement the change's `specs/<capability>/spec.md` lists under
 `## REMOVED Requirements`; a `def test_`
 name under `tests/` at the merge base is gone at `HEAD` and `design.md`'s `## Tests` section does not name it; or a sub-task
@@ -4678,6 +4701,13 @@ command it quotes. `skills/mf-rescue/SKILL.md` SHALL take that halt as a fix of 
 - **THEN** `plan_check.py` exits 1, naming that line
 - **AND WHEN** the line stands in a requirement the change's `specs/cap/spec.md` lists under `## REMOVED Requirements`
 - **THEN** that line halts nothing, and the same name in the next requirement, which the delta keeps, still exits 1
+
+#### Scenario: A removed name in the brief's copy
+- **WHEN** the diff removes `def _fence`, nothing outside `openspec/` names `_fence` at `HEAD`, and a line of the change's
+  `brief.md` names it with no word of removal
+- **THEN** `plan_check.py` prints no line for it
+- **AND WHEN** a line of the change's `proposal.md` names it the same way
+- **THEN** `plan_check.py` exits 1, naming that line
 
 #### Scenario: A test the base had
 - **WHEN** `def test_old` stands under `tests/` at the merge base and nowhere at `HEAD`
@@ -6884,11 +6914,11 @@ After a checker, a verify worker or a pickup check returns, and before converge 
 The cut's check, `cut_check.py`, SHALL halt in its row `V9` each sub-task whose `Verify:` holds the word `exits` outside a code span with anything but a code span of whole digits right after it, a `**HALT CHECK**` sub-task included, naming the sub-task. It SHALL read no `exits` outside a `Verify:` line.
 
 #### Scenario: An unquoted exit
-- **WHEN** a sub-task's `Verify:` reads `` `make gate` exits 5 ``
+- **WHEN** a sub-task's `Verify:` reads `` `make check` exits 5 ``
 - **THEN** `cut_check.py` prints the failed row `V9` naming the sub-task, and exits 1
 
 #### Scenario: A quoted exit
-- **WHEN** a sub-task's `Verify:` reads `` `make gate` exits `5` ``
+- **WHEN** a sub-task's `Verify:` reads `` `make check` exits `5` ``
 - **THEN** the row holds
 
 #### Scenario: The word in a task's prose
