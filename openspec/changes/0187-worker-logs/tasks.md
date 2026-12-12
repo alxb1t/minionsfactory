@@ -5,7 +5,7 @@ The phases pin the readers on literal logs, move them into `skills/mflib/workerl
 ## Progress
 
 - [x] 1 — pins · moderate
-- [ ] 2 — the readers · moderate
+- [x] 2 — the readers · moderate
 - [ ] 3 — the record · moderate
 
 ## 1 — pins
@@ -29,23 +29,23 @@ The phases pin the readers on literal logs, move them into `skills/mflib/workerl
 
 ## 2 — the readers
 
-- [ ] 2.1 Create `skills/mflib/workerlog.py` per [D2](design.md#d2): `HEADROOM`, `WINDOWS`, `MISSING`, `DENIALS`, `Window` and each reader of the conductor, bodies as they stand. The names the run calls lose their underscore: `thread_id`, `rollout`, `windows`, `reset_at` and `headroom`, and each call to them inside the module; the local `windows` of `reset_at` is named `held`, so it shadows nothing. `from . import halts, layout, platform`, and each `mflib.halts.`, `mflib.layout.` and `mflib.platform.` call reads `halts.`, `layout.` and `platform.`; a module docstring ending `Why: 0187-worker-logs design D2.`
+- [x] 2.1 Create `skills/mflib/workerlog.py` per [D2](design.md#d2): `HEADROOM`, `WINDOWS`, `MISSING`, `DENIALS`, `Window` and each reader of the conductor, bodies as they stand. The names the run calls lose their underscore: `thread_id`, `rollout`, `windows`, `reset_at` and `headroom`, and each call to them inside the module; the local `windows` of `reset_at` is named `held`, so it shadows nothing. `from . import halts, layout, platform`, and each `mflib.halts.`, `mflib.layout.` and `mflib.platform.` call reads `halts.`, `layout.` and `platform.`; a module docstring ending `Why: 0187-worker-logs design D2.`
   Verify: `grep -n -E '^def (thread_id|rollout|windows|reset_at|headroom)\(' skills/mflib/workerlog.py` prints a definition for each of them.
-- [ ] 2.2 In `skills/mf-ship/scripts/conduct.py` add `import mflib.workerlog` after `import mflib.statuslog`, and take `HEADROOM`, `WINDOWS`, `MISSING` and `DENIALS` out. The comment above `LIMIT_WAIT` loses its clause on a window's share.
+- [x] 2.2 In `skills/mf-ship/scripts/conduct.py` add `import mflib.workerlog` after `import mflib.statuslog`, and take `HEADROOM`, `WINDOWS`, `MISSING` and `DENIALS` out. The comment above `LIMIT_WAIT` loses its clause on a window's share.
   Verify: `git grep -n -E '^(HEADROOM|WINDOWS|MISSING|DENIALS) = ' -- skills/mf-ship/scripts/conduct.py` exits `1`.
-- [ ] 2.3 In `skills/mf-ship/scripts/conduct.py` take `Window` and each moved function out, `_text` to `mcp_started`, leaving `_stamp`, `_quota` and `_until`, which stand among them, as they are. `_quota` takes `before: dict[str, mflib.workerlog.Window]`. Take out each import the move leaves unused.
+- [x] 2.3 In `skills/mf-ship/scripts/conduct.py` take `Window` and each moved function out, `_text` to `mcp_started`, leaving `_stamp`, `_quota` and `_until`, which stand among them, as they are. `_quota` takes `before: dict[str, mflib.workerlog.Window]`. Take out each import the move leaves unused.
   Verify: `git grep -n -E '^def (denials|lacked|first_turn|usage_limit|tokens_of|cost_of|mcp_started)\(' -- skills/mf-ship/scripts/conduct.py` exits `1`.
-- [ ] 2.4 In `skills/mf-ship/scripts/conduct.py` call each moved name as `mflib.workerlog.<name>`: `Run.limit`, `Run.fix` and `Run.codex_ready`, `Run.worker`, the probe and the checker probe, `_quota`, and each other call `ruff check` names as undefined.
+- [x] 2.4 In `skills/mf-ship/scripts/conduct.py` call each moved name as `mflib.workerlog.<name>`: `Run.limit`, `Run.fix` and `Run.codex_ready`, `Run.worker`, the probe and the checker probe, `_quota`, and each other call `ruff check` names as undefined.
   Verify: `uv run ruff check skills/mf-ship/scripts/conduct.py` exits `0`.
-- [ ] 2.5 In `tests/test_conduct.py` reach each moved name as `workerlog.<name>`, importing `workerlog` with the file's `from mflib import` line. `_next_clock`, which keeps its name, is reached as `workerlog._next_clock`. The patch of `_headroom` in `run.codex_ready.__globals__` becomes `patched.setattr(workerlog, "headroom", headroom)`. No assert changes ([D3](design.md#d3)).
+- [x] 2.5 In `tests/test_conduct.py` reach each moved name as `workerlog.<name>`, importing `workerlog` with the file's `from mflib import` line. `_next_clock`, which keeps its name, is reached as `workerlog._next_clock`. The patch of `_headroom` in `run.codex_ready.__globals__` becomes `patched.setattr(workerlog, "headroom", headroom)`. No assert changes ([D3](design.md#d3)).
   Verify: `git grep -n -E 'conduct\["(denials|lacked|first_turn|usage_limit|tokens_of|cost_of|mcp_started|Window|_thread_id|_rollout|_windows|_next_clock|_reset_at|_headroom)"\]|__globals__, "_headroom"' -- tests/test_conduct.py` exits `1`.
-- [ ] 2.6 In `tests/test_budget.py` and `tests/test_halt_pins.py` reach `cost_of` and `usage_limit` as `workerlog.<name>`, adding `from mflib import workerlog` where a file has none, and in `tests/test_workerlog.py` reach each reader and constant the same way, `_windows` as `windows`, `_reset_at` as `reset_at`, `_headroom` as `headroom`, `_thread_id` as `thread_id` and `_rollout` as `rollout`.
+- [x] 2.6 In `tests/test_budget.py` and `tests/test_halt_pins.py` reach `cost_of` and `usage_limit` as `workerlog.<name>`, adding `from mflib import workerlog` where a file has none, and in `tests/test_workerlog.py` reach each reader and constant the same way, `_windows` as `windows`, `_reset_at` as `reset_at`, `_headroom` as `headroom`, `_thread_id` as `thread_id` and `_rollout` as `rollout`.
   Verify: `git grep -n -E '\["(cost_of|usage_limit)"\]' -- tests/test_budget.py tests/test_halt_pins.py` exits `1`.
-- [ ] 2.7 In `docs/modules.md` add the row `| skills/mflib/workerlog.py | home | halts.py, layout.py, platform.py |` after the `statuslog.py` row, and `workerlog.py` last in the names cell of the `conduct.py` row ([D10](design.md#d10)).
+- [x] 2.7 In `docs/modules.md` add the row `| skills/mflib/workerlog.py | home | halts.py, layout.py, platform.py |` after the `statuslog.py` row, and `workerlog.py` last in the names cell of the `conduct.py` row ([D10](design.md#d10)).
   Verify: `uv run pytest tests/test_structure.py -q` exits `0`.
-- [ ] 2.8 Run the readers' cases through the home.
+- [x] 2.8 Run the readers' cases through the home.
   Verify: `uv run pytest tests/test_workerlog.py tests/test_budget.py tests/test_halt_pins.py tests/test_structure.py -n auto -q` exits `0`.
-- [ ] 2.9 Close the phase on the fast gate.
+- [x] 2.9 Close the phase on the fast gate.
   Verify: `make check` exits `0`.
 
 ## 3 — the record

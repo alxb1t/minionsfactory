@@ -11,8 +11,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from conduct_load import conduct as _conduct
-from mflib import platform
+from mflib import platform, workerlog
 
 _REFUSED = f"rm: ~/x: {platform.REFUSALS[platform.OS]}"
 _DENIAL_TEXTS = (
@@ -72,12 +71,10 @@ def _stopped(text: str) -> dict[str, object]:
 
 
 def test_constants() -> None:
-    conduct = _conduct()
-
-    assert conduct["HEADROOM"] == 90
-    assert conduct["WINDOWS"] == {"primary": "5-hour", "secondary": "weekly"}
-    assert conduct["MISSING"] == "No such tool available"
-    assert conduct["DENIALS"] == (
+    assert workerlog.HEADROOM == 90
+    assert workerlog.WINDOWS == {"primary": "5-hour", "secondary": "weekly"}
+    assert workerlog.MISSING == "No such tool available"
+    assert workerlog.DENIALS == (
         "has been denied",
         "needs approval",
         "denied by your permission settings",
@@ -86,7 +83,7 @@ def test_constants() -> None:
 
 @pytest.mark.parametrize("text", _DENIAL_TEXTS)
 def test_denials_claude_names_the_use(tmp_path: Path, text: str) -> None:
-    denials = _conduct()["denials"]
+    denials = workerlog.denials
     log = _events(
         tmp_path / "claude.log", _use("Read", "file_path", "~/.ssh/key"), _result(text)
     )
@@ -95,7 +92,7 @@ def test_denials_claude_names_the_use(tmp_path: Path, text: str) -> None:
 
 
 def test_denials_claude_reads_each_shape_of_a_result(tmp_path: Path) -> None:
-    denials = _conduct()["denials"]
+    denials = workerlog.denials
     text = _DENIAL_TEXTS[0]
     log = tmp_path / "claude.log"
 
@@ -119,7 +116,7 @@ def test_denials_claude_reads_each_shape_of_a_result(tmp_path: Path) -> None:
 
 
 def test_denials_claude_twins_are_no_denial(tmp_path: Path) -> None:
-    denials = _conduct()["denials"]
+    denials = workerlog.denials
     log = tmp_path / "claude.log"
     read = _use("Read", "file_path", "~/.ssh/key")
 
@@ -136,7 +133,7 @@ def test_denials_claude_twins_are_no_denial(tmp_path: Path) -> None:
 
 
 def test_denials_codex_names_a_refused_command(tmp_path: Path) -> None:
-    denials = _conduct()["denials"]
+    denials = workerlog.denials
     log = tmp_path / "codex.log"
     started = {"type": "thread.started", "thread_id": "t"}
 
@@ -153,7 +150,7 @@ def test_denials_codex_names_a_refused_command(tmp_path: Path) -> None:
 
 
 def test_denials_skips_a_line_that_is_no_json(tmp_path: Path) -> None:
-    denials = _conduct()["denials"]
+    denials = workerlog.denials
     log = tmp_path / "worker.log"
     cut = '{"is_error": true, "content": "has been denied", cut'
 
@@ -162,7 +159,7 @@ def test_denials_skips_a_line_that_is_no_json(tmp_path: Path) -> None:
 
 
 def test_lacked_names_the_tool_by_its_use(tmp_path: Path) -> None:
-    lacked = _conduct()["lacked"]
+    lacked = workerlog.lacked
     log = tmp_path / "claude.log"
     missing = "No such tool available: Task"
 
@@ -180,7 +177,7 @@ def test_lacked_names_the_tool_by_its_use(tmp_path: Path) -> None:
 
 
 def test_lacked_twins_are_no_missing_tool(tmp_path: Path) -> None:
-    lacked = _conduct()["lacked"]
+    lacked = workerlog.lacked
     log = tmp_path / "claude.log"
     printed = "Exit code 1\nFAILED test: No such tool available: Task"
 
@@ -199,7 +196,7 @@ def test_lacked_twins_are_no_missing_tool(tmp_path: Path) -> None:
 
 
 def test_lacked_reads_a_codex_log_as_none(tmp_path: Path) -> None:
-    lacked = _conduct()["lacked"]
+    lacked = workerlog.lacked
     log = tmp_path / "codex.log"
     started = {"type": "thread.started", "thread_id": "t"}
     turn = {"type": "turn.completed", "usage": {"input_tokens": 1, "output_tokens": 1}}
@@ -209,7 +206,7 @@ def test_lacked_reads_a_codex_log_as_none(tmp_path: Path) -> None:
 
 
 def test_lacked_skips_a_line_that_is_no_json(tmp_path: Path) -> None:
-    lacked = _conduct()["lacked"]
+    lacked = workerlog.lacked
     log = tmp_path / "claude.log"
     cut = '{"message": "No such tool available'
 
@@ -220,7 +217,7 @@ def test_lacked_skips_a_line_that_is_no_json(tmp_path: Path) -> None:
 
 
 def test_turn_and_limit_first_turn_reads_each_format(tmp_path: Path) -> None:
-    first_turn = _conduct()["first_turn"]
+    first_turn = workerlog.first_turn
     log = tmp_path / "worker.log"
     usage = {
         "input_tokens": 3,
@@ -257,7 +254,7 @@ def test_turn_and_limit_first_turn_reads_each_format(tmp_path: Path) -> None:
 
 
 def test_turn_and_limit_claude_names_the_reset(tmp_path: Path) -> None:
-    usage_limit = _conduct()["usage_limit"]
+    usage_limit = workerlog.usage_limit
     log = tmp_path / "claude.log"
     lead = " · stopped by a usage limit"
 
@@ -271,7 +268,7 @@ def test_turn_and_limit_claude_names_the_reset(tmp_path: Path) -> None:
 
 
 def test_turn_and_limit_claude_twins_are_no_limit(tmp_path: Path) -> None:
-    usage_limit = _conduct()["usage_limit"]
+    usage_limit = workerlog.usage_limit
     log = tmp_path / "claude.log"
     server = {
         "type": "result",
@@ -290,7 +287,7 @@ def test_turn_and_limit_claude_twins_are_no_limit(tmp_path: Path) -> None:
 
 
 def test_turn_and_limit_codex_names_the_reset(tmp_path: Path) -> None:
-    usage_limit = _conduct()["usage_limit"]
+    usage_limit = workerlog.usage_limit
     log = tmp_path / "codex.log"
     started = {"type": "thread.started", "thread_id": "t"}
     lead = " · stopped by a usage limit"
@@ -310,7 +307,7 @@ def test_turn_and_limit_codex_names_the_reset(tmp_path: Path) -> None:
 
 
 def test_turn_and_limit_codex_twins_are_no_limit(tmp_path: Path) -> None:
-    usage_limit = _conduct()["usage_limit"]
+    usage_limit = workerlog.usage_limit
     log = tmp_path / "codex.log"
     other = {"type": "turn.completed", "error": {"message": "usage limit"}}
     odd = {"type": "turn.failed", "error": "usage limit"}
@@ -358,7 +355,7 @@ def _log_of(tmp_path: Path, thread: object, *events: object) -> Path:
 
 
 def test_rollout_thread_is_the_first_plain_token(tmp_path: Path) -> None:
-    thread_id = _conduct()["_thread_id"]
+    thread_id = workerlog.thread_id
     log = tmp_path / "thread.log"
     two = [_thread("abc-123"), _thread("other")]
 
@@ -375,7 +372,7 @@ def test_rollout_thread_is_the_first_plain_token(tmp_path: Path) -> None:
 def test_rollout_file_is_the_one_the_thread_names(
     rollouts: Callable[..., Path],
 ) -> None:
-    rollout_of = _conduct()["_rollout"]
+    rollout_of = workerlog.rollout
     first = rollouts("a", _limits(primary=(10, 1)))
     second = rollouts("b", _limits(primary=(20, 2)))
 
@@ -391,7 +388,7 @@ def test_rollout_file_is_the_one_the_thread_names(
 def test_rollout_file_is_none_without_sessions(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    rollout_of = _conduct()["_rollout"]
+    rollout_of = workerlog.rollout
 
     monkeypatch.setenv("CODEX_HOME", str(tmp_path / "empty"))
     assert rollout_of(None) is None
@@ -400,8 +397,7 @@ def test_rollout_file_is_none_without_sessions(
 def test_rollout_windows_are_the_last_token_count(
     tmp_path: Path, rollouts: Callable[..., Path]
 ) -> None:
-    conduct = _conduct()
-    windows, window = conduct["_windows"], conduct["Window"]
+    windows, window = workerlog.windows, workerlog.Window
     other = {"type": "event_msg", "payload": {"type": "agent_message"}}
     empty = {
         "type": "event_msg",
@@ -430,7 +426,7 @@ def test_rollout_windows_are_the_last_token_count(
 def test_rollout_reset_is_the_full_window_else_the_most_used(
     tmp_path: Path, rollouts: Callable[..., Path]
 ) -> None:
-    reset_at = _conduct()["_reset_at"]
+    reset_at = workerlog.reset_at
     ten = time.mktime((2026, 11, 8, 10, 0, 0, 0, 0, -1))
 
     rollouts("t1", _limits(primary=(100, 500), secondary=(60, 900)))
@@ -444,7 +440,7 @@ def test_rollout_reset_is_the_full_window_else_the_most_used(
 def test_rollout_reset_falls_back_to_the_log_text(
     tmp_path: Path, rollouts: Callable[..., Path]
 ) -> None:
-    reset_at = _conduct()["_reset_at"]
+    reset_at = workerlog.reset_at
     ten = time.mktime((2026, 11, 8, 10, 0, 0, 0, 0, -1))
     six = time.mktime((2026, 11, 8, 18, 0, 0, 0, 0, -1))
     today = time.mktime((2026, 11, 8, 17, 50, 0, 0, 0, -1))
@@ -461,7 +457,7 @@ def test_rollout_reset_falls_back_to_the_log_text(
 def test_rollout_headroom_is_the_latest_spent_window(
     rollouts: Callable[..., Path],
 ) -> None:
-    headroom = _conduct()["_headroom"]
+    headroom = workerlog.headroom
     ten = time.mktime((2026, 11, 8, 10, 0, 0, 0, 0, -1))
 
     assert headroom(ten) is None
@@ -479,7 +475,7 @@ def test_rollout_headroom_is_the_latest_spent_window(
 
 
 def test_spend_tokens_of_reads_each_format(tmp_path: Path) -> None:
-    tokens_of = _conduct()["tokens_of"]
+    tokens_of = workerlog.tokens_of
     log = tmp_path / "worker.log"
     cut = '{"modelUsage": cut'
     turns = [
@@ -514,7 +510,7 @@ def test_spend_tokens_of_reads_each_format(tmp_path: Path) -> None:
 
 
 def test_spend_cost_of_reads_the_last_finite_cost(tmp_path: Path) -> None:
-    cost_of = _conduct()["cost_of"]
+    cost_of = workerlog.cost_of
     log = tmp_path / "claude.log"
     result = {"type": "result", "total_cost_usd": 1.5}
 
@@ -541,7 +537,7 @@ def test_spend_cost_of_reads_the_last_finite_cost(tmp_path: Path) -> None:
 
 
 def test_spend_cost_of_a_codex_log_is_zero(tmp_path: Path) -> None:
-    cost_of = _conduct()["cost_of"]
+    cost_of = workerlog.cost_of
     turn = {"type": "turn.completed", "usage": {"input_tokens": 9, "output_tokens": 1}}
     log = _events(tmp_path / "codex.log", _thread("abc-123"), turn)
 
@@ -549,7 +545,7 @@ def test_spend_cost_of_a_codex_log_is_zero(tmp_path: Path) -> None:
 
 
 def test_spend_mcp_started_reads_each_format(tmp_path: Path) -> None:
-    mcp_started = _conduct()["mcp_started"]
+    mcp_started = workerlog.mcp_started
     log = tmp_path / "worker.log"
     call = {"type": "mcp_tool_call", "server": "pencil", "tool": "draw"}
     codex = [

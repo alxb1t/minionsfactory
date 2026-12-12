@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 - `tests/test_workerlog.py` pins the conductor's log readers on literal Claude and Codex logs — denials, missing tools, the first turn, a usage limit, the rollout's windows, tokens, cost and a started MCP server — and its four constants, before the readers move (0187-worker-logs, phase 1).
+- `skills/mflib/workerlog.py` holds the readers of a worker's log, `Window` and `HEADROOM`, `WINDOWS`, `MISSING` and `DENIALS`; `thread_id`, `rollout`, `windows`, `reset_at` and `headroom` lose their underscore. The conductor calls it as `mflib.workerlog.<name>` and keeps no moved name, and the tests reach the readers through it (0187-worker-logs, phase 2).
 
 ## [0.151.0] - 2026-12-12
 

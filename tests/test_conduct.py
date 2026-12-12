@@ -52,7 +52,7 @@ from fake_worker import (
     _git,
 )
 from mflib import brief as schema
-from mflib import commits, layout, marks, platform, runlog
+from mflib import commits, layout, marks, platform, runlog, workerlog
 from old_layout import ENTRIES, LOG, ROLES
 from old_layout import plant as plant_old
 
@@ -8721,7 +8721,7 @@ def test_a_codex_checker_is_stamped_and_counted(
     assert (elsewhere / "conformance.md").read_text() == front
 
     # `tokens_of`: a Codex log's turns summed, else a Claude log's last result.
-    tokens_of = conduct["tokens_of"]
+    tokens_of = workerlog.tokens_of
     log = tmp_path / "worker.log"
     turns = [
         {"type": "turn.completed", "usage": {"input_tokens": 10, "output_tokens": 5}},
@@ -15930,7 +15930,6 @@ def test_a_usage_limit_is_named(
 
 
 def test_a_codex_log_reads_as_json(tmp_path: Path) -> None:
-    conduct = _conduct()
     log = tmp_path / "codex.log"
 
     def events(*lines: object) -> Path:
@@ -15949,49 +15948,48 @@ def test_a_codex_log_reads_as_json(tmp_path: Path) -> None:
         return {"type": "item.completed", "item": item}
 
     refused = "rm: ~/x: Operation not permitted"
-    assert conduct["denials"](events(command(1, refused))) == ["Bash(rm -rf ~/x)"]
+    assert workerlog.denials(events(command(1, refused))) == ["Bash(rm -rf ~/x)"]
     # Twin: a failed command the sandbox did not refuse, and a refusal text that
     # exited 0, are no denials.
-    assert conduct["denials"](events(command(1, "rm: ~/x: No such file"))) == []
-    assert conduct["denials"](events(command(0, refused))) == []
+    assert workerlog.denials(events(command(1, "rm: ~/x: No such file"))) == []
+    assert workerlog.denials(events(command(0, refused))) == []
     log.write_text(f'{{"item": "{refused}", cut\n')
-    assert conduct["denials"](log) == []
+    assert workerlog.denials(log) == []
 
     limit = "You've hit your usage limit. Try again at 5:50 PM."
     failed = {"type": "turn.failed", "error": {"message": limit}}
-    assert conduct["usage_limit"](events(failed)) == (
+    assert workerlog.usage_limit(events(failed)) == (
         " · stopped by a usage limit · resets 5:50 PM"
     )
     error = {"type": "error", "message": "Usage limit reached; try again in 3 hours"}
-    assert conduct["usage_limit"](events(error)) == (
+    assert workerlog.usage_limit(events(error)) == (
         " · stopped by a usage limit · resets 3 hours"
     )
     bare = {"type": "turn.failed", "error": {"message": "You hit your usage limit"}}
-    assert conduct["usage_limit"](events(bare)) == " · stopped by a usage limit"
+    assert workerlog.usage_limit(events(bare)) == " · stopped by a usage limit"
     other = {"type": "turn.failed", "error": {"message": "stream disconnected"}}
-    assert conduct["usage_limit"](events(other)) == ""
+    assert workerlog.usage_limit(events(other)) == ""
     # A line that names a limit and is no JSON is passed over.
     log.write_text("usage limit, cut {\n" + json.dumps(failed) + "\n")
-    assert conduct["usage_limit"](log) == " · stopped by a usage limit · resets 5:50 PM"
+    assert workerlog.usage_limit(log) == " · stopped by a usage limit · resets 5:50 PM"
 
     call = {"type": "mcp_tool_call", "server": "pencil", "tool": "draw"}
     mcp = [{"type": kind, "item": call} for kind in ("item.started", "item.completed")]
-    assert conduct["mcp_started"]("codex", events(*mcp)) == (
+    assert workerlog.mcp_started("codex", events(*mcp)) == (
         "codex started an MCP server: pencil"
     )
     usage = {"input_tokens": 1, "cached_input_tokens": 0, "output_tokens": 1}
     turn = {"type": "turn.completed", "usage": usage}
-    assert conduct["mcp_started"]("codex", events(command(1, refused), turn)) is None
+    assert workerlog.mcp_started("codex", events(command(1, refused), turn)) is None
 
 
 def test_the_codex_limit_data_is_read_from_its_rollout(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    conduct = _conduct()
     window, thread_id, rollout_of = (
-        conduct["Window"],
-        conduct["_thread_id"],
-        conduct["_rollout"],
+        workerlog.Window,
+        workerlog.thread_id,
+        workerlog.rollout,
     )
     home = tmp_path / "codex-home"
     sessions = home / "sessions" / "2026" / "11" / "08"
@@ -16062,7 +16060,7 @@ def test_the_codex_limit_data_is_read_from_its_rollout(
     )
     with path.open("a") as lines:
         lines.write('{"payload": {"type": "token_count"\n')
-    windows = conduct["_windows"]
+    windows = workerlog.windows
     assert windows(path) == {"primary": window(20, 200), "secondary": window(50, 300)}
     skewed = rollout("x", limits(primary=("20", 200), secondary=(True, 300)))
     assert windows(skewed) == {}
@@ -16072,7 +16070,7 @@ def test_the_codex_limit_data_is_read_from_its_rollout(
     assert windows(tmp_path / "missing") == {}
 
     # The next clock time after now, today or tomorrow; text that is no time, none.
-    next_clock = conduct["_next_clock"]
+    next_clock = workerlog._next_clock
     ten = time.mktime((2026, 11, 8, 10, 0, 0, 0, 0, -1))
     six = time.mktime((2026, 11, 8, 18, 0, 0, 0, 0, -1))
     today = time.mktime((2026, 11, 8, 17, 50, 0, 0, 0, -1))
@@ -16082,7 +16080,7 @@ def test_the_codex_limit_data_is_read_from_its_rollout(
     assert next_clock("3 hours", ten) is None
 
     # The reset: the latest window at 100%, else the most used, else the text, never.
-    reset_at = conduct["_reset_at"]
+    reset_at = workerlog.reset_at
     rollout("t1", limits(primary=(100, 500), secondary=(60, 900)))
     assert reset_at(log_of("t1"), ten) == 500
     rollout("t2", limits(primary=(100, 500), secondary=(100, 900)))
@@ -16103,7 +16101,7 @@ def test_the_codex_limit_data_is_read_from_its_rollout(
 
     # The headroom: the newest rollout's latest-resetting window at 90% or more, still
     # ahead, with its name.
-    headroom = conduct["_headroom"]
+    headroom = workerlog.headroom
     assert headroom(ten) is None
     rollout("h1", limits(primary=(92, ten + 600)))
     assert headroom(ten) == (ten + 600, "5-hour")
@@ -16391,12 +16389,12 @@ def test_a_worker_asking_for_a_missing_tool_halts(
     log = tmp_path / "missing.log"
     cut = '{"message": "No such tool available\n'
     log.write_text(cut + json.dumps({"message": {"content": [result]}}))
-    assert conduct["lacked"](log) == ["No such tool available: Task"]
+    assert workerlog.lacked(log) == ["No such tool available: Task"]
     # A failed command that prints the phrase later in its text is no missing tool.
     printed = {"type": "tool_result", "tool_use_id": "t8", "is_error": True}
     printed["content"] = "Exit code 1\nFAILED test: No such tool available: Task"
     log.write_text(json.dumps({"message": {"content": [printed]}}))
-    assert conduct["lacked"](log) == []
+    assert workerlog.lacked(log) == []
 
 
 @pytest.mark.slow
@@ -16419,9 +16417,9 @@ def test_the_probe_reports_its_first_turn(
     log = tmp_path / "codex.log"
     turns = [{"type": "turn.completed", "usage": {"input_tokens": n}} for n in (12, 9)]
     log.write_text('{"usage": cut\n' + "".join(f"{json.dumps(t)}\n" for t in turns))
-    assert conduct["first_turn"](log) == 12
+    assert workerlog.first_turn(log) == 12
     log.write_text(json.dumps({"type": "assistant", "usage": {}, "message": {}}))
-    assert conduct["first_turn"](log) is None
+    assert workerlog.first_turn(log) is None
 
 
 @pytest.mark.slow
@@ -16500,7 +16498,7 @@ def test_a_probe_halts_on_a_write_out(
     planted = tmp_path / "init.log"
     cut = '{"mcp_servers": [cut\n{"type": "assistant"}\n'
     planted.write_text(cut + f"{json.dumps(other)}\n{json.dumps(none)}\n")
-    assert conduct["mcp_started"]("claude", planted) is None
+    assert workerlog.mcp_started("claude", planted) is None
 
     # Twin: a sandbox refuses the write, the shell runs native, and the run ships.
     calls.unlink()
@@ -16841,7 +16839,7 @@ def test_a_usage_limit_at_the_probe_is_no_refusal(
 
     with monkeypatch.context() as patched:
         patched.setattr(time, "time", lambda: clock[0])
-        patched.setitem(run.codex_ready.__globals__, "_headroom", headroom)
+        patched.setattr(workerlog, "headroom", headroom)
         assert run.codex_ready("0002-check", time.monotonic() + 600)
 
     # A joining version goes through `probe_for` the same way.
@@ -17462,12 +17460,12 @@ def test_a_worker_carries_the_allowlist_and_a_denial_is_named(
     ]
     worker_log = tmp_path / "read.log"
     worker_log.write_text(json.dumps({"message": {"content": blocks}}) + "\n")
-    assert conduct["denials"](worker_log) == ["Read(~/.ssh/key)"]
+    assert workerlog.denials(worker_log) == ["Read(~/.ssh/key)"]
     # A tool result's text may come as a list of text blocks.
     listed = {**result, "content": [{"type": "text", "text": said}, "x"]}
     content = {"message": {"content": [blocks[0], listed]}}
     worker_log.write_text(json.dumps(content) + "\n")
-    assert conduct["denials"](worker_log) == ["Read(~/.ssh/key)"]
+    assert workerlog.denials(worker_log) == ["Read(~/.ssh/key)"]
 
     def refused(command: str) -> bool:
         # Claude Code reads a trailing `:*` as ` *`, which also matches the bare prefix.
