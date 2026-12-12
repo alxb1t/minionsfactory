@@ -53,8 +53,9 @@ What a security review weighs MF's changes against. Read by the cut, build and c
   the conductor removes it before converge and the release, which judge against the default branch.
 - **The conductor runs outside the sandbox, and a worker can write the common directory**: its remote calls start from a
   scratch repo in the home folder and read no repo's config, and every local git call of the line runs through the
-  runner, `skills/mflib/git.py`, with no hook, no lazy fetch and no replace object, so a worker's hook or `refs/replace`
-  runs nothing and reads nothing it planted; its local git fetches no missing object,
+  runner, `skills/mflib/git.py`, with no hook of the directory's, no lazy fetch and no replace object, so a worker's
+  hook file or `refs/replace` runs nothing and reads nothing it planted, while a `hook.*` key in the config is held by the
+  conductor's `CONFIG_PLAIN` check alone; its local git fetches no missing object,
   save a run's start, which fetches `origin`'s default branch through that scratch repo into the primary's objects and
   fast-forwards the local branch, overwriting no ignored file and merging nothing. A run keeps `origin`'s URLs in the home folder before its first worker: while
   `origin` differs from them, no remote call of `conduct.py` runs, in that run or a later one, until a person repoints it
@@ -228,7 +229,7 @@ hooks reshape the whole run, is on it.
 - A malicious operator, and the host CLI's own security.
 - **A worker steering the conductor through what it may write.** A worker must write `.git`, its worktree and the run directory,
   and the unsandboxed conductor reads them: git config, worktree entries, the claim. A hostile worker may influence the conductor
-  this way; every local git call of the line runs through the runner with no hook, no lazy fetch and no replace object. The run directory's `models.toml` and `debt.record` are in it: the record names the commits of the scripts
+  this way; every local git call of the line runs through the runner with no hook of the directory's, no lazy fetch and no replace object. The run directory's `models.toml` and `debt.record` are in it: the record names the commits of the scripts
   ([D92](docs/decisions.md#d92--the-debt-is-committed-cards-under-factorydebt)), and stops a confused worker, not a hostile
   one. The person accepted this class on 2026-11-01, for confused and prompt-injected agents, with
   credentials denied on Claude; a Codex worker reads `~`, its network off. A route in this class is carded; only a new

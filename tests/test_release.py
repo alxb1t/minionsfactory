@@ -343,6 +343,21 @@ def test_the_git_helper_pins_a_missing_git_and_a_timeout(
         2,
         "release: cannot run — git fetch timed out",
     )
+    # under a run the options stand ahead of the command; the stop still names it
+    with pytest.raises(repo.ns.Stop) as under_run:
+        repo.ns.Git(repo.root, run=True).ok("tag")
+    assert str(under_run.value) == "release: cannot run — git tag timed out"
+
+    def refused(*_: object, **__: object) -> None:
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(subprocess, "run", refused)
+    with pytest.raises(repo.ns.Stop) as denied:
+        repo.ns.Git(repo.root).result("status")
+    assert (denied.value.code, str(denied.value)) == (
+        2,
+        "release: cannot run — git status could not run: Permission denied",
+    )
 
 
 def test_pre_halts_on_an_old_layout(repo: Repo) -> None:

@@ -1162,6 +1162,35 @@ def test_pin_run_git_a_missing_git_and_a_timeout_are_os_errors(
         run._git(tmp_path, "log")
 
 
+def test_pin_conformance_and_debt_run_git_through_the_runner(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen = _recorded(
+        monkeypatch,
+        subprocess.CompletedProcess([], 0, "a\nb\n", ""),
+        subprocess.CompletedProcess([], 0, f"{tmp_path}/.git\n", ""),
+        subprocess.CompletedProcess([], 128, "", "fatal: boom\n"),
+    )
+    assert _load("conformance")._git(tmp_path, "ls-files") == "a\nb\n"
+    assert seen[0] == ([*_HOOKED, "ls-files"], _kwargs(tmp_path))
+    _load("debt").cards(tmp_path)
+    assert seen[1][0][:5] == _HOOKED
+    assert seen[1][1]["env"] == _kwargs(tmp_path)["env"]
+    with pytest.raises(subprocess.CalledProcessError):
+        _load("conformance")._git(tmp_path, "log")
+
+
+def test_pin_conformance_a_missing_git_is_an_os_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def missing(*args: object, **kwargs: object) -> None:
+        raise FileNotFoundError(2, "No such file or directory")
+
+    monkeypatch.setattr(subprocess, "run", missing)
+    with pytest.raises(OSError, match=r"^git is missing$"):
+        _load("conformance")._git(tmp_path, "log")
+
+
 def _version(run: ModuleType, root: Path, monkeypatch: pytest.MonkeyPatch) -> Any:  # noqa: ANN401
     version = run.Version.__new__(run.Version)
     version.root, version.change = root, "0001-x"

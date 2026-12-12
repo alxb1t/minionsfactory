@@ -551,7 +551,10 @@ def _plan() -> dict[str, Any]:
 
 
 def _git(*argv: str) -> tuple[int, list[str]]:
-    """Return a git command's exit code and output lines; an exit above 1 stops."""
+    """Return a git command's exit code and output lines; an exit above 1 stops.
+
+    The lines are stdout's, then stderr's: the runner keeps the streams apart.
+    """
     try:
         done = mflib.git.run(Path(), *argv, timeout=TIMEOUT_SECONDS)
     except mflib.git.Unavailable as error:

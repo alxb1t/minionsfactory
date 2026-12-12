@@ -244,7 +244,7 @@ def test_conductor_temp_folder_pin_a_missing_git_and_a_timeout_stop(
         conduct["_temp_folder"]("mf-pin-")
     assert (slow.value.code, str(slow.value)) == (
         2,
-        "conduct: cannot run — git -C timed out",
+        "conduct: cannot run — git rev-parse timed out",
     )
 
 
@@ -423,11 +423,13 @@ def test_converge_debt_git_pin_the_halt_texts(
         converge["_debt_git"](context, "ls-tree", "HEAD")
     assert str(missing.value) == f"{plain} git ls-tree could not run: git is missing"
 
-    # the run options stand ahead of the command, so the runner names `-c`
+    # the run options stand ahead of the command; the runner still names the command
     _raising(monkeypatch, subprocess.TimeoutExpired(["git", "ls-tree"], 600))
     with pytest.raises(converge["Halt"]) as slow:
         converge["_debt_git"](context, "ls-tree", "HEAD")
-    assert str(slow.value) == f"{plain} git ls-tree could not run: git -c timed out"
+    assert (
+        str(slow.value) == f"{plain} git ls-tree could not run: git ls-tree timed out"
+    )
 
     _raising(monkeypatch, PermissionError("denied"))
     with pytest.raises(converge["Halt"]) as denied:
@@ -539,6 +541,23 @@ def test_git_run_a_missing_git_and_a_timeout_are_unavailable(
     with pytest.raises(git.Unavailable) as slow:
         git.run(tmp_path, "status", "-s")
     assert str(slow.value) == "git status timed out"
+
+    # an option and its value ahead of the command are no command
+    with pytest.raises(git.Unavailable) as optioned:
+        git.run(tmp_path, "-c", "tag.gpgsign=false", "-C", "x", "tag")
+    assert str(optioned.value) == "git tag timed out"
+
+
+def test_git_run_a_missing_folder_is_no_missing_git(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    absent = tmp_path / "gone"
+    error = FileNotFoundError(errno.ENOENT, "No such file or directory", str(absent))
+    _raising(monkeypatch, error)
+    with pytest.raises(git.Unavailable) as gone:
+        git.run(absent, "status")
+    assert str(gone.value) == f"git status: {error}"
+    assert "git is missing" not in str(gone.value)
 
 
 def test_git_run_another_os_error_escapes(

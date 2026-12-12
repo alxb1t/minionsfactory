@@ -105,9 +105,7 @@ GIT_SITES: frozenset[tuple[str, str]] = frozenset(
     {
         # the operator scripts, which run at the operator's rights
         ("cloud_setup.py", "clone_tag"),
-        ("conformance.py", "_git"),
         ("corpus.py", "_git"),
-        ("debt.py", "cards"),
         ("docstrings.py", "main"),
         ("release_tags.py", "run"),
         # an argv built for another runner

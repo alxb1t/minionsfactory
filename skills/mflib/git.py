@@ -22,7 +22,7 @@ RUN_OPTIONS = (
 
 
 class Unavailable(Exception):
-    """Git could not run: it is missing or timed out; the message says which."""
+    """Git could not run: it or `cwd` is missing, or it timed out; the text says."""
 
 
 def run(
@@ -52,7 +52,23 @@ def run(
             input=input,
             timeout=timeout,
         )
-    except FileNotFoundError:
+    except FileNotFoundError as error:
+        if not cwd.is_dir():
+            raise Unavailable(f"git {_command(args)}: {error}") from None
         raise Unavailable("git is missing") from None
     except subprocess.TimeoutExpired:
-        raise Unavailable(f"git {args[0]} timed out") from None
+        raise Unavailable(f"git {_command(args)} timed out") from None
+
+
+def _command(args: tuple[str, ...]) -> str:
+    """Return the git command of `args`: the first word that is no `-c` or `-C` option.
+
+    e.g. ("-c", "tag.gpgsign=false", "tag") → "tag"
+    """
+    words = iter(args)
+    for word in words:
+        if word in ("-c", "-C"):
+            next(words, None)
+        else:
+            return word
+    return ""

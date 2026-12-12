@@ -23,8 +23,8 @@ name `integrate.py`, `"run integrate.py"` names nothing. The `names` cell lists 
 | `scripts/corpus.py` | gate | layout.py |
 | `scripts/docstrings.py` | gate | — |
 | `scripts/metrics/codebase.py` | reader | layout.py |
-| `scripts/metrics/conformance.py` | reader | commits.py |
-| `scripts/metrics/debt.py` | reader | debtfile.py, layout.py |
+| `scripts/metrics/conformance.py` | reader | commits.py, git.py |
+| `scripts/metrics/debt.py` | reader | debtfile.py, git.py, layout.py |
 | `scripts/metrics/prose.py` | reader | — |
 | `scripts/metrics/reading_set.py` | reader | — |
 | `scripts/metrics/references.py` | reader | — |

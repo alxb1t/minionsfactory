@@ -1598,7 +1598,7 @@ def test_a_git_call_past_its_timeout_ends_as_a_refusal(
     status, printed, refusal = run(capsys, small_repo, "calc.py:2", "--all")
 
     assert (status, printed) == (2, [])
-    assert refusal == "mutate: refused: git -C timed out\n"
+    assert refusal == "mutate: refused: git rev-parse timed out\n"
 
 
 def test_the_replay_refuses_the_flags_of_the_lines_form(

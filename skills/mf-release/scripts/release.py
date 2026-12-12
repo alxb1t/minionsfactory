@@ -127,6 +127,8 @@ class Git:
             return mflib.git.run(self.cwd, *options, *args, timeout=TIMEOUT_SECONDS)
         except mflib.git.Unavailable as error:
             raise cannot(str(error)) from None
+        except OSError as error:
+            raise cannot(f"git {args[0]} could not run: {error.strerror}") from None
 
     def out(self, *args: str) -> str:
         """Return a git call's stdout; a failure stops with exit 2."""

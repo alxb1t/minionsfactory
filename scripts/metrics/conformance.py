@@ -8,26 +8,24 @@ Why: 0030-change-impact design D7.
 """
 
 import os
-import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "skills"))
 import mflib.commits
+import mflib.git
 
 TIMEOUT_SECONDS = 600
 
 
 def _git(root: Path, *args: str) -> str:
     """Return a git command's stdout; a failure raises."""
-    return subprocess.run(
-        ["git", *args],
-        cwd=root,
-        capture_output=True,
-        text=True,
-        check=True,
-        timeout=TIMEOUT_SECONDS,
-    ).stdout
+    try:
+        done = mflib.git.run(root, *args, timeout=TIMEOUT_SECONDS)
+    except mflib.git.Unavailable as error:
+        raise OSError(str(error)) from None
+    done.check_returncode()
+    return done.stdout
 
 
 def count(root: Path, kind: str, change: str, base: str, head: str) -> int:

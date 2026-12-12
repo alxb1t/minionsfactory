@@ -1649,6 +1649,7 @@ def _stub_git(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, body: str) -> Non
 def test_pin_git_returns_the_exit_and_the_lines_of_both_streams(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # the streams stay apart: stdout's lines, then stderr's, not as git printed them
     _stub_git(tmp_path, monkeypatch, "echo out; echo warn >&2; exit 1")
     assert cut_check._git("log") == (1, ["out", "warn"])
     _stub_git(

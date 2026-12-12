@@ -46,6 +46,8 @@ The texts are the callers'. Phase 1 pins each; a phase after it edits a pin only
 
 A bad byte in git's output no longer raises in a caller that read in the locale's encoding, and no caller reads bytes: it is U+FFFD. `-z` output holds a name that is no UTF-8 as U+FFFD too.
 
+Fix note (2026-12-12, S4): `cut_check._git` reads the runner's two streams apart, so its lines are stdout's, then stderr's, and its stop text joins them in that order.
+
 ### D4
 
 Q432 holds, as [D11](#d11) reads it.
@@ -69,6 +71,8 @@ P1–P6 live in `tests/test_pin.py`, the literal pins of the other wrappers in t
 ### D9
 
 A wrapper no other code reads leaves nothing behind; a helper such as `_spawn` of `cut_check.py` or `_run` of `gate_check.py`, which also runs a program that is no git, stays for those.
+
+Fix note (2026-12-12, R2): a timeout names the first argument that is no `-c` or `-C` option and its value, so `_temp_folder`'s and mutate's timeouts read `git rev-parse timed out`, not `git -C timed out`; a `cwd` that does not exist reads `git <command>: <the error>`, not `git is missing`; and a release's `Git.result` catches `OSError` beside `Unavailable`.
 
 ### D10
 
