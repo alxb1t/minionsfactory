@@ -4,24 +4,24 @@ Pin the conductor's and integrate's bodies, move them into `skills/mflib/git.py`
 
 ## Progress
 
-- [ ] 1 — pins · moderate
+- [x] 1 — pins · moderate
 - [ ] 2 — the runner · hard
 - [ ] 3 — the record · moderate
 
 ## 1 — pins
 
-- [ ] 1.1 **HALT CHECK** Hold the premise: each copy of `NO_HOOKS` and `RUN_OPTIONS` stands once in its script, and the home holds none; add no test.
+- [x] 1.1 **HALT CHECK** Hold the premise: each copy of `NO_HOOKS` and `RUN_OPTIONS` stands once in its script, and the home holds none; add no test.
   Verify: `git grep -n -E '^(NO_HOOKS|RUN_OPTIONS) = ' -- skills/` exits `0`, printing a line of each of `conduct.py`, `pin.py`, `integrate.py`, `converge.py` and `release.py`.
-- [ ] 1.2 Create `tests/test_git.py` with the pins of the conductor's `_run`, `_git` and `_maybe`, loaded through `tests/conduct_load.py`, per [D12](design.md#d12): texts, argv, environment and timeout as literals.
+- [x] 1.2 Create `tests/test_git.py` with the pins of the conductor's `_run`, `_git` and `_maybe`, loaded through `tests/conduct_load.py`, per [D12](design.md#d12): texts, argv, environment and timeout as literals.
   Name them `test_conductor_git_pin_a_missing_git_and_a_timeout`, `test_conductor_git_pin_a_failure_names_its_first_line` and `test_conductor_git_pin_the_argv_and_environment`.
   Verify: `uv run pytest tests/test_git.py -k conductor_git_pin -q` exits `0`.
-- [ ] 1.3 Add to `tests/test_git.py` the argv pins of `_git_input` in `skills/mf-ship/scripts/conduct.py`, `_debt_git` in `skills/mf-converge/scripts/converge.py` and `_git` in `skills/mf-ship/scripts/pin.py`, each as a literal list, per [D12](design.md#d12).
+- [x] 1.3 Add to `tests/test_git.py` the argv pins of `_git_input` in `skills/mf-ship/scripts/conduct.py`, `_debt_git` in `skills/mf-converge/scripts/converge.py` and `_git` in `skills/mf-ship/scripts/pin.py`, each as a literal list, per [D12](design.md#d12).
   Name them `test_other_git_pin_the_conductors_input_call`, `test_other_git_pin_converges_debt_call` and `test_other_git_pin_the_pins_call`.
   Verify: `uv run pytest tests/test_git.py -k other_git_pin -q` exits `0`.
-- [ ] 1.4 Add to `tests/test_integrate.py` the cases G1 to G6 of [D6](design.md#d6) for `_run`, `_git` and `_maybe` of `skills/mf-integrate/scripts/integrate.py`, reached through `runpy`, a patched `subprocess.run` and, for G4, a stub `git` first on `PATH`, as [D12](design.md#d12) says.
+- [x] 1.4 Add to `tests/test_integrate.py` the cases G1 to G6 of [D6](design.md#d6) for `_run`, `_git` and `_maybe` of `skills/mf-integrate/scripts/integrate.py`, reached through `runpy`, a patched `subprocess.run` and, for G4, a stub `git` first on `PATH`, as [D12](design.md#d12) says.
   Name each `test_integrate_git_pin_<case>`; one more holds the failure of `_git` and the `None` of `_maybe` on a non-zero exit.
   Verify: `uv run pytest tests/test_integrate.py -k integrate_git_pin -q` exits `0`.
-- [ ] 1.5 In `test_the_git_helper_adds_the_run_options` of `tests/test_release.py` change the line `options = repo.ns.RUN_OPTIONS` to the literal tuple of the release's options, so the test no longer reads the name from the script.
+- [x] 1.5 In `test_the_git_helper_adds_the_run_options` of `tests/test_release.py` change the line `options = repo.ns.RUN_OPTIONS` to the literal tuple of the release's options, so the test no longer reads the name from the script.
   Verify: `uv run pytest tests/test_release.py -k git_helper_adds -q` exits `0`.
 
 ## 2 — the runner

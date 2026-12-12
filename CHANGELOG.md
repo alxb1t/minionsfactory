@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- `tests/test_git.py`, `tests/test_integrate.py` and `tests/test_release.py` pin the git calls of the conductor, integrate, converge's debt commit, the pin and the release by literal — texts, argv, environment and timeout — before the runner moves into the home (0185-git-runner, phase 1).
+
 ## [0.149.0] - 2026-12-12
 
 Gate: local 10m4s · CI not read under mf-ship · 0.148.0: local 10m32s · CI not read under mf-ship

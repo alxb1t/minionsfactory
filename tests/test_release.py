@@ -204,7 +204,10 @@ def test_the_git_helper_adds_the_run_options(repo: Repo) -> None:
     git, stop = repo.ns.Git, repo.ns.Stop
     assert git(repo.root).argv("status") == ["git", "status"]
     run = git(repo.root, True).argv("status")
-    options = repo.ns.RUN_OPTIONS
+    options = (
+        *("-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"),
+        *("-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"),
+    )
     assert run == ["git", *options, "status"]
     assert "commit.gpgsign=false" in run
     assert "tag.gpgsign=false" in run

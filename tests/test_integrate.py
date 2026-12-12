@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 from old_layout import ENTRIES, LOG, ROLES, plant
@@ -1015,3 +1016,145 @@ def test_s5_holds_reads_a_release_tip_by_its_tag(
     _commit(root, {"CHANGELOG.md": "x\n"}, subject)
 
     assert holds(root, "0001-todo") is held
+
+
+class _Run:
+    """A stand-in for `subprocess.run` that records its calls and returns `done`."""
+
+    def __init__(self, done: subprocess.CompletedProcess[str]) -> None:
+        self.done = done
+        self.calls: list[tuple[list[str], dict[str, Any]]] = []
+
+    def __call__(
+        self,
+        argv: list[str],
+        **kwargs: Any,  # noqa: ANN401
+    ) -> subprocess.CompletedProcess[str]:
+        self.calls.append((argv, kwargs))
+        return self.done
+
+
+def _finished(
+    code: int = 0, out: str = "", err: str = ""
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.CompletedProcess([], code, out, err)
+
+
+def _fails(monkeypatch: pytest.MonkeyPatch, error: BaseException) -> None:
+    def fail(*args: object, **kwargs: object) -> None:
+        raise error
+
+    monkeypatch.setattr(subprocess, "run", fail)
+
+
+def test_integrate_git_pin_g1_a_missing_git_stops(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    integrate = runpy.run_path(str(_SCRIPT))
+    _fails(monkeypatch, FileNotFoundError("git"))
+    with pytest.raises(integrate["Stop"]) as stopped:
+        integrate["_run"](tmp_path, "status")
+    assert (stopped.value.code, str(stopped.value)) == (
+        2,
+        "integrate: cannot run — git is missing",
+    )
+
+
+def test_integrate_git_pin_g2_a_timeout_stops(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    integrate = runpy.run_path(str(_SCRIPT))
+    _fails(monkeypatch, subprocess.TimeoutExpired(["git"], 60))
+    with pytest.raises(integrate["Stop"]) as stopped:
+        integrate["_run"](tmp_path, "status", "-s")
+    assert (stopped.value.code, str(stopped.value)) == (
+        2,
+        "integrate: cannot run — git status timed out",
+    )
+
+
+def test_integrate_git_pin_g3_another_error_is_not_caught(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    integrate = runpy.run_path(str(_SCRIPT))
+    _fails(monkeypatch, PermissionError("denied"))
+    with pytest.raises(PermissionError):
+        integrate["_run"](tmp_path, "status")
+    _fails(monkeypatch, subprocess.SubprocessError("odd"))
+    with pytest.raises(subprocess.SubprocessError):
+        integrate["_run"](tmp_path, "status")
+
+
+def test_integrate_git_pin_g4_a_bad_byte_reads_as_a_replacement(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    integrate = runpy.run_path(str(_SCRIPT))
+    folder = tmp_path / "git-bin"
+    folder.mkdir()
+    (folder / "git").write_text("#!/bin/sh\nprintf '\\377'\nprintf '\\377' >&2\n")
+    (folder / "git").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{folder}{os.pathsep}{os.environ['PATH']}")
+    done = integrate["_run"](tmp_path, "status")
+    assert (done.stdout, done.stderr) == ("\ufffd", "\ufffd")
+
+
+def test_integrate_git_pin_g5_a_failure_names_the_first_non_blank_line(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    integrate = runpy.run_path(str(_SCRIPT))
+    monkeypatch.setattr(
+        subprocess, "run", _Run(_finished(1, "", "  \n\nfatal: boom\nlater\n"))
+    )
+    with pytest.raises(integrate["Stop"]) as failed:
+        integrate["_git"](tmp_path, "status")
+    assert (failed.value.code, str(failed.value)) == (
+        2,
+        "integrate: cannot run — git status failed: fatal: boom",
+    )
+    monkeypatch.setattr(subprocess, "run", _Run(_finished(3, "", " \n\n")))
+    with pytest.raises(integrate["Stop"]) as silent:
+        integrate["_git"](tmp_path, "status")
+    assert str(silent.value) == "integrate: cannot run — git status failed: exit 3"
+
+
+def test_integrate_git_pin_g6_the_argv_and_environment(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    integrate = runpy.run_path(str(_SCRIPT))
+    monkeypatch.setenv("MF_PIN_KEPT", "yes")
+    monkeypatch.setenv("GIT_NO_LAZY_FETCH", "0")
+    run = _Run(_finished(0, "out\n"))
+    monkeypatch.setattr(subprocess, "run", run)
+    assert integrate["_run"](tmp_path, "status", "-s").stdout == "out\n"
+    assert run.calls == [
+        (
+            ["git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"]
+            + ["status", "-s"],
+            {
+                "cwd": tmp_path,
+                "capture_output": True,
+                "encoding": "utf-8",
+                "env": {**os.environ, "GIT_NO_LAZY_FETCH": "1"},
+                "errors": "replace",
+                "timeout": 60,
+            },
+        )
+    ]
+    assert run.calls[0][1]["env"]["MF_PIN_KEPT"] == "yes"
+
+
+def test_integrate_git_pin_a_non_zero_exit_fails_git_and_gives_maybe_none(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    integrate = runpy.run_path(str(_SCRIPT))
+    monkeypatch.setattr(subprocess, "run", _Run(_finished(0, "out\n", "noise\n")))
+    assert integrate["_git"](tmp_path, "status") == "out\n"
+    assert integrate["_maybe"](tmp_path, "status") == "out\n"
+    monkeypatch.setattr(subprocess, "run", _Run(_finished(1, "out\n", "boom\n")))
+    assert integrate["_maybe"](tmp_path, "status") is None
+    with pytest.raises(integrate["Stop"]) as failed:
+        integrate["_git"](tmp_path, "status")
+    assert (failed.value.code, str(failed.value)) == (
+        2,
+        "integrate: cannot run — git status failed: boom",
+    )
