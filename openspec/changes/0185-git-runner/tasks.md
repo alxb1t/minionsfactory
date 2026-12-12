@@ -5,7 +5,7 @@ Pin the conductor's and integrate's bodies, move them into `skills/mflib/git.py`
 ## Progress
 
 - [x] 1 — pins · moderate
-- [ ] 2 — the runner · hard
+- [x] 2 — the runner · hard
 - [ ] 3 — the record · moderate
 
 ## 1 — pins
@@ -26,23 +26,23 @@ Pin the conductor's and integrate's bodies, move them into `skills/mflib/git.py`
 
 ## 2 — the runner
 
-- [ ] 2.1 Create `skills/mflib/git.py` with the surface of [D11](design.md#d11) and the errors of [D4](design.md#d4): `NO_HOOKS` and `RUN_OPTIONS` as the tuples they are today, `Unavailable`, and `run`.
+- [x] 2.1 Create `skills/mflib/git.py` with the surface of [D11](design.md#d11) and the errors of [D4](design.md#d4): `NO_HOOKS` and `RUN_OPTIONS` as the tuples they are today, `Unavailable`, and `run`.
   Add to `tests/test_git.py` the cases `test_git_run_*`: argv, environment, a given `env`, the timeout, a missing git, a timeout, an `OSError` that escapes, a bad byte through a stub `git` on `PATH`, a planted `post-commit` hook that does not run, `NO_HOOKS` and `RUN_OPTIONS` as literals.
   Verify: `uv run pytest tests/test_git.py -k git_run -q` exits `0`.
-- [ ] 2.2 In `skills/mf-integrate/scripts/integrate.py` make `_run` call `mflib.git.run` and raise `Stop(2, f"integrate: cannot run — {error}")` on `Unavailable`; add `import mflib.git` after `import mflib.findings`.
+- [x] 2.2 In `skills/mf-integrate/scripts/integrate.py` make `_run` call `mflib.git.run` and raise `Stop(2, f"integrate: cannot run — {error}")` on `Unavailable`; add `import mflib.git` after `import mflib.findings`.
   Remove `NO_HOOKS`, `TIMEOUT_SECONDS` and the imports they leave unused.
   Verify: `git grep -n -F 'mflib.git.run' -- skills/mf-integrate/scripts/integrate.py` prints the call.
-- [ ] 2.3 In `skills/mf-ship/scripts/conduct.py` make `_run` call `mflib.git.run` with its `env` and `timeout` and raise `Stop(2, f"conduct: cannot run — {error}")` on `Unavailable`; add `import mflib.git` after `import mflib.findings`.
+- [x] 2.3 In `skills/mf-ship/scripts/conduct.py` make `_run` call `mflib.git.run` with its `env` and `timeout` and raise `Stop(2, f"conduct: cannot run — {error}")` on `Unavailable`; add `import mflib.git` after `import mflib.findings`.
   Keep `_run`'s name and keywords, which `tests/test_conduct.py` and `tests/test_upgrade.py` patch.
   Verify: `git grep -n -F 'mflib.git.run' -- skills/mf-ship/scripts/conduct.py` prints the call.
-- [ ] 2.4 Make `_git_input` of `skills/mf-ship/scripts/conduct.py` and `_git` of `skills/mf-ship/scripts/pin.py` read `mflib.git.NO_HOOKS`, and `_debt_git` of `skills/mf-converge/scripts/converge.py` and `Git.argv` of `skills/mf-release/scripts/release.py` read `mflib.git.RUN_OPTIONS`; add `import mflib.git` to the last three, in order.
+- [x] 2.4 Make `_git_input` of `skills/mf-ship/scripts/conduct.py` and `_git` of `skills/mf-ship/scripts/pin.py` read `mflib.git.NO_HOOKS`, and `_debt_git` of `skills/mf-converge/scripts/converge.py` and `Git.argv` of `skills/mf-release/scripts/release.py` read `mflib.git.RUN_OPTIONS`; add `import mflib.git` to the last three, in order.
   Remove the copies of `NO_HOOKS` and `RUN_OPTIONS` in `conduct.py`, `pin.py`, `converge.py` and `release.py`; the comment in `conduct.py` that says `under NO_HOOKS` then names the home's.
   Verify: `git grep -l -E '^(NO_HOOKS|RUN_OPTIONS) = ' -- skills/` prints `skills/mflib/git.py`.
-- [ ] 2.5 Add `skills/mflib/git.py` to `docs/modules.md` as a `home` row naming `line.py`, and `git.py` to the `names` cell of `conduct.py`, `pin.py`, `integrate.py`, `converge.py` and `release.py`, in order.
+- [x] 2.5 Add `skills/mflib/git.py` to `docs/modules.md` as a `home` row naming `line.py`, and `git.py` to the `names` cell of `conduct.py`, `pin.py`, `integrate.py`, `converge.py` and `release.py`, in order.
   Verify: `uv run pytest tests/test_structure.py -q` exits `0`.
-- [ ] 2.6 Edit the docstring of `GIT_TIMEOUT` in `skills/mflib/line.py` to `The seconds a git call may run unless its caller passes more.`
+- [x] 2.6 Edit the docstring of `GIT_TIMEOUT` in `skills/mflib/line.py` to `The seconds a git call may run unless its caller passes more.`
   Verify: `git grep -n -F 'caller passes' -- skills/mflib/line.py` prints that line.
-- [ ] 2.7 Run the tests that load the edited scripts and the home.
+- [x] 2.7 Run the tests that load the edited scripts and the home.
   Verify: `uv run pytest tests/test_git.py tests/test_integrate.py tests/test_pin.py tests/test_release.py tests/test_structure.py tests/test_line.py -n auto -q` exits `0`.
 
 ## 3 — the record

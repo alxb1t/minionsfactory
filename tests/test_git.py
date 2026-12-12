@@ -1,4 +1,4 @@
-"""The git calls of the conductor, converge and the pin, held as literals.
+"""The home's git runner, and the git calls of the conductor, converge and the pin.
 
 Each pin reaches the code by what it runs, a patched `subprocess.run`: a test that names
 a constant dies with the move that removes it. Why: 0185-git-runner design D12.
@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 from conduct_load import conduct as _conduct
+from mflib import git
 
 _REPO = Path(__file__).resolve().parent.parent
 _CONVERGE = _REPO / "skills" / "mf-converge" / "scripts" / "converge.py"
@@ -212,3 +213,129 @@ def test_other_git_pin_the_pins_call(
             "-s",
         ]
     ]
+
+
+def test_git_run_the_argv_environment_and_timeout(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("MF_PIN_KEPT", "yes")
+    monkeypatch.setenv("GIT_NO_LAZY_FETCH", "0")
+    calls = _patch(monkeypatch, _done(1, "out\n", "boom\n"))
+    done = git.run(tmp_path, "status", "-s")
+    assert (done.returncode, done.stdout, done.stderr) == (1, "out\n", "boom\n")
+    assert calls.argv == [
+        [
+            "git",
+            "-c",
+            "core.fsmonitor=false",
+            "-c",
+            "core.hooksPath=/dev/null",
+            "status",
+            "-s",
+        ]
+    ]
+    assert calls.kwargs == [
+        {
+            "cwd": tmp_path,
+            "capture_output": True,
+            "encoding": "utf-8",
+            "env": {**os.environ, "GIT_NO_LAZY_FETCH": "1"},
+            "errors": "replace",
+            "timeout": 60,
+        }
+    ]
+    assert calls.kwargs[0]["env"]["MF_PIN_KEPT"] == "yes"
+
+
+def test_git_run_a_given_env_is_taken_whole_and_a_timeout_kept(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    calls = _patch(monkeypatch, _done(0, "out\n"))
+    git.run(tmp_path, "log", env={"ONLY": "this", "GIT_NO_LAZY_FETCH": "0"}, timeout=7)
+    assert calls.kwargs[0]["env"] == {"ONLY": "this", "GIT_NO_LAZY_FETCH": "1"}
+    assert calls.kwargs[0]["timeout"] == 7
+
+
+def test_git_run_a_missing_git_and_a_timeout_are_unavailable(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _raising(monkeypatch, FileNotFoundError("git"))
+    with pytest.raises(git.Unavailable) as missing:
+        git.run(tmp_path, "status")
+    assert str(missing.value) == "git is missing"
+
+    _raising(monkeypatch, subprocess.TimeoutExpired(["git"], 60))
+    with pytest.raises(git.Unavailable) as slow:
+        git.run(tmp_path, "status", "-s")
+    assert str(slow.value) == "git status timed out"
+
+
+def test_git_run_another_os_error_escapes(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _raising(monkeypatch, PermissionError("denied"))
+    with pytest.raises(PermissionError):
+        git.run(tmp_path, "status")
+
+
+def test_git_run_a_bad_byte_reads_as_a_replacement(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    folder = tmp_path / "git-bin"
+    folder.mkdir()
+    (folder / "git").write_text("#!/bin/sh\nprintf '\\377'\nprintf '\\377' >&2\n")
+    (folder / "git").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{folder}{os.pathsep}{os.environ['PATH']}")
+    done = git.run(tmp_path, "status")
+    assert (done.stdout, done.stderr) == ("\ufffd", "\ufffd")
+
+
+def test_git_run_a_planted_post_commit_hook_does_not_run(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    # a worker's environment turns hooks off through `GIT_CONFIG_*`: drop all of git's
+    env = {
+        key: value for key, value in os.environ.items() if not key.startswith("GIT_")
+    }
+    env |= {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+    identity = ("-c", "user.name=t", "-c", "user.email=t@example.invalid")
+    identity += ("-c", "commit.gpgsign=false")
+    assert git.run(repo, "init", "-q", env=env).returncode == 0
+    marker = tmp_path / "hook-ran"
+    hook = repo / ".git" / "hooks" / "post-commit"
+    hook.write_text(f"#!/bin/sh\ntouch '{marker}'\n")
+    hook.chmod(0o755)
+    message = ("commit", "-q", "--allow-empty", "-m")
+    done = git.run(repo, *identity, *message, "one", env=env)
+    assert done.returncode == 0, done.stderr
+    assert not marker.exists()
+
+    # the twin: the same commit without the runner's options runs the hook
+    subprocess.run(
+        ["git", *identity, *message, "two"],
+        cwd=repo,
+        env=env,
+        check=True,
+        capture_output=True,
+        timeout=60,
+    )
+    assert marker.exists()
+
+
+def test_git_run_the_constants_as_literals() -> None:
+    assert git.NO_HOOKS == (
+        "-c",
+        "core.fsmonitor=false",
+        "-c",
+        "core.hooksPath=/dev/null",
+    )
+    assert git.RUN_OPTIONS == (
+        "-c",
+        "commit.gpgsign=false",
+        "-c",
+        "tag.gpgsign=false",
+        "-c",
+        "core.hooksPath=/dev/null",
+        "-c",
+        "core.fsmonitor=false",
+    )

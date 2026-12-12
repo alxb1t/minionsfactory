@@ -9,7 +9,6 @@ Why: 0037-serial-integration design D2; 0064-lighter-catch-up design D3.
 
 import argparse
 import difflib
-import os
 import re
 import shutil
 import subprocess
@@ -19,13 +18,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import mflib.commits
 import mflib.findings
+import mflib.git
 import mflib.layout
 import mflib.line
 import mflib.marks
 import mflib.progress
 import mflib.proposal
 
-TIMEOUT_SECONDS = 60
 CHANGE_ID = mflib.line.CHANGE_ID
 RELEASE = mflib.commits.RELEASE
 UNRELEASED = re.compile(r"^## \[Unreleased\]\n", re.MULTILINE)
@@ -39,7 +38,6 @@ PLANNED = re.compile(r"\bD(\d+) · ([^*`'\"|\n]+)")
 CITATION = re.compile(r"(\bD|#d)(\d+)\b")
 EDITED = ("## MODIFIED Requirements", "## REMOVED Requirements")
 TOKEN = re.compile(r"\w+|\s+|[^\w\s]")
-NO_HOOKS = ("-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null")
 # Why: 0123-linux-ci-green design D1 — the replay needs no identity from the machine.
 SCRATCH_IDENTITY = (
     *("-c", "user.name=mf-integrate", "-c", "user.email=mf-integrate@example.invalid"),
@@ -64,19 +62,9 @@ def _run(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
     Why: 0064-lighter-catch-up design D3.
     """
     try:
-        return subprocess.run(
-            ["git", *NO_HOOKS, *args],
-            cwd=cwd,
-            capture_output=True,
-            encoding="utf-8",
-            env={**os.environ, "GIT_NO_LAZY_FETCH": "1"},
-            errors="replace",
-            timeout=TIMEOUT_SECONDS,
-        )
-    except FileNotFoundError:
-        raise Stop(2, "integrate: cannot run — git is missing") from None
-    except subprocess.TimeoutExpired:
-        raise Stop(2, f"integrate: cannot run — git {args[0]} timed out") from None
+        return mflib.git.run(cwd, *args)
+    except mflib.git.Unavailable as error:
+        raise Stop(2, f"integrate: cannot run — {error}") from None
 
 
 def _git(cwd: Path, *args: str) -> str:

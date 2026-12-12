@@ -73,7 +73,7 @@ CHANGE_ID = re.compile(rf"(\d+)-({SLUG.pattern})")
 """The pattern of a change id: a number, a dash and a slug."""
 
 GIT_TIMEOUT = 60
-"""The seconds a remote git call may run."""
+"""The seconds a git call may run unless its caller passes more."""
 
 SSH_COMMAND = "ssh -o ConnectTimeout=15 -o BatchMode=yes"
 """The ssh command a remote git call runs by default."""

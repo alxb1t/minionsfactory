@@ -63,7 +63,7 @@ The Steps its functions name: 1 preconditions · 2 freeze · 3 dispatch · 5 ver
 `../../mflib/findings.py` for its reads and writes of a findings file, `../../mflib/debtfile.py` for its reads and
 writes of the debt cards, `../../mflib/judged.py` for the judged-head rule and the foreign-commit check,
 `../../mflib/commits.py` for the amend and debt subjects and the trailers,
-`../../mflib/halts.py` for the debt step's halt leads, and
+`../../mflib/halts.py` for the debt step's halt leads, `../../mflib/git.py` for the debt commit's git options, and
 `../../mflib/statefile.py` for its reads that follow no link; it runs
 `gate_run.py`, `gate_check.py`, `plan_check.py`, `make -n gate`, each `Verify:` a catch-up's range adds and each card's
 **Still true?** command under the host's sandbox. The events, each halt and each worker's inputs are in `converge.py`'s

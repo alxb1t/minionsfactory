@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import mflib.commits
 import mflib.debtfile
 import mflib.findings
+import mflib.git
 import mflib.halts
 import mflib.judged
 import mflib.layout
@@ -52,12 +53,6 @@ PREVIOUS = re.compile(r"^## \[([^\]]+)\][^\n]*\n(.*?)(?=^## |\Z)", re.M | re.S)
 PRIOR_GATE = re.compile(r"^Gate: (.*?)(?: · \d[\w.-]*: .*)?$", re.M)
 PROJECT = re.compile(r"^\[project\][ \t]*\n(.*?)(?=^\[|\Z)", re.M | re.S)
 PROJECT_VERSION = re.compile(r'^version\s*=\s*"[^"]*"', re.M)
-# The git options of a run: the conductor's sandbox reaches no signer, and no hook runs.
-# Why: 0152-release-script design D7.
-RUN_OPTIONS = (
-    *("-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"),
-    *("-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"),
-)
 ROLES = mflib.line.ROLES
 SETTLED = ("verified", "accepted")
 PATCH = "diff.patch"
@@ -127,7 +122,7 @@ class Git:
 
         e.g. under a run, "status" → git -c commit.gpgsign=false … status
         """
-        return ["git", *(RUN_OPTIONS if self.run else ()), *args]
+        return ["git", *(mflib.git.RUN_OPTIONS if self.run else ()), *args]
 
     def result(self, *args: str) -> subprocess.CompletedProcess[str]:
         """Return a finished git call, whatever its exit."""

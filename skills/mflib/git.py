@@ -1,0 +1,51 @@
+"""Run a local git command through one runner: no hook, no fsmonitor, no lazy fetch.
+
+Why: 0185-git-runner design D1, D4, D11.
+"""
+
+import os
+import subprocess
+from pathlib import Path
+
+from . import line
+
+# A worker can write the common directory, and the conductor runs outside its sandbox.
+# These stop a directory's hooks only; the conductor's `CONFIG_PLAIN` stops a `hook.*`
+# key's.
+NO_HOOKS = ("-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null")
+# The git options of a run: the conductor's sandbox reaches no signer, and no hook runs.
+# Why: 0152-release-script design D7; 0167-factory-folder design D11.
+RUN_OPTIONS = (
+    *("-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"),
+    *("-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"),
+)
+
+
+class Unavailable(Exception):
+    """Git could not run: it is missing or timed out; the message says which."""
+
+
+def run(
+    cwd: Path,
+    *args: str,
+    env: dict[str, str] | None = None,
+    timeout: int = line.GIT_TIMEOUT,
+) -> subprocess.CompletedProcess[str]:
+    """Return a finished git command run in `cwd`, whatever its exit.
+
+    A given `env` is taken whole, else `os.environ`; `GIT_NO_LAZY_FETCH` is set over it.
+    """
+    try:
+        return subprocess.run(
+            ["git", *NO_HOOKS, *args],
+            cwd=cwd,
+            capture_output=True,
+            encoding="utf-8",
+            env={**(os.environ if env is None else env), "GIT_NO_LAZY_FETCH": "1"},
+            errors="replace",
+            timeout=timeout,
+        )
+    except FileNotFoundError:
+        raise Unavailable("git is missing") from None
+    except subprocess.TimeoutExpired:
+        raise Unavailable(f"git {args[0]} timed out") from None
