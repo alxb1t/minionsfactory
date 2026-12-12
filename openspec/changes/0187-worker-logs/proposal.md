@@ -15,7 +15,7 @@ The plan's target is a conductor that is the run loop, with the executor and the
 ## What Changes
 
 - **Pins first.** `tests/test_workerlog.py` holds each reader on a literal log of each format, and the constants as literals, while the readers still stand in the conductor.
-- **The move.** `skills/mflib/workerlog.py` holds the readers of the conductor's `_text` … `mcp_started` run and `HEADROOM`, `WINDOWS`, `MISSING` and `DENIALS`. `_thread_id`, `_rollout`, `_windows`, `_reset_at` and `_headroom` become `thread_id`, `rollout`, `windows`, `reset_at` and `headroom`.
+- **The move.** `skills/mflib/workerlog.py` holds the readers of the conductor's `_text` … `mcp_started` run and `HEADROOM`, `WINDOWS`, `MISSING` and `DENIALS`. `_thread_id`, `_rollout`, `_windows`, `_reset_at` and `_headroom` are renamed `thread_id`, `rollout`, `windows`, `reset_at` and `headroom`.
 - **The conductor** calls `mflib.workerlog.<name>` and keeps no moved name. `_stamp`, `_quota` and `_until` stay.
 - **The tests** reach a moved name through the home module; the one patch of `_headroom` patches `headroom` there. No assert changes.
 - **The record.** A decision, D112; the module map's rows and prose; the executor recipe.

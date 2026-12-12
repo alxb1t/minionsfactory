@@ -43,7 +43,7 @@ The version is the first of row 9. This change leaves `argv`, `worker_settings`,
 
 ### D2
 
-The module holds `HEADROOM`, `WINDOWS`, `MISSING`, `DENIALS`, `Window` and, in the conductor's order, `_text`, `_call`, `_item`, `_codex_denied`, `denials`, `_blocks`, `lacked`, `first_turn`, `_count`, `_codex_limit`, `usage_limit`, `_thread_id`, `_rollout`, `_number`, `_windows`, `_next_clock`, `_reset_at`, `_headroom`, `tokens_of`, `cost_of` and `mcp_started`. A body moves as it is: only the names the run calls lose their underscore, and the calls to them inside the module. The module imports `from . import halts, layout, platform`, as the home does, and its `mflib.halts.holds` reads `halts.holds`.
+The module holds `HEADROOM`, `WINDOWS`, `MISSING`, `DENIALS`, `Window` and, in the conductor's order, `_text`, `_call`, `_item`, `_codex_denied`, `denials`, `_blocks`, `lacked`, `first_turn`, `_count`, `_codex_limit`, `usage_limit`, `_thread_id`, `_rollout`, `_number`, `_windows`, `_next_clock`, `_reset_at`, `_headroom`, `tokens_of`, `cost_of` and `mcp_started`. A body moves as it is: only the names the run calls are renamed, each losing its underscore, and the calls to them inside the module. The module imports `from . import halts, layout, platform`, as the home does, and its `mflib.halts.holds` reads `halts.holds`.
 
 ### D3
 
