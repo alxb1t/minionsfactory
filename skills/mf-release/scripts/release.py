@@ -117,16 +117,18 @@ class Git:
         self.cwd = cwd
         self.run = run
 
-    def argv(self, *args: str) -> list[str]:
-        """Return the command line of a git call.
+    def result(self, *args: str) -> subprocess.CompletedProcess[str]:
+        """Return a finished git call, whatever its exit.
 
         e.g. under a run, "status" → git -c commit.gpgsign=false … status
         """
-        return ["git", *(mflib.git.RUN_OPTIONS if self.run else ()), *args]
-
-    def result(self, *args: str) -> subprocess.CompletedProcess[str]:
-        """Return a finished git call, whatever its exit."""
-        return _exec(self.argv(*args), self.cwd, f"git {args[0]}")
+        options = mflib.git.RUN_OPTIONS if self.run else ()
+        try:
+            return mflib.git.run(self.cwd, *options, *args, timeout=TIMEOUT_SECONDS)
+        except mflib.git.Unavailable as error:
+            raise cannot(str(error)) from None
+        except OSError as error:
+            raise cannot(f"git {args[0]} could not run: {error.strerror}") from None
 
     def out(self, *args: str) -> str:
         """Return a git call's stdout; a failure stops with exit 2."""

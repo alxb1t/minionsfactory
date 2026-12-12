@@ -101,6 +101,18 @@ LIST_SITES: frozenset[tuple[str, tuple[str, ...]]] = frozenset(
         ("conduct.py", ("rescue", "supervise")),
     }
 )
+GIT_SITES: frozenset[tuple[str, str]] = frozenset(
+    {
+        # the operator scripts, which run at the operator's rights
+        ("cloud_setup.py", "clone_tag"),
+        ("corpus.py", "_git"),
+        ("docstrings.py", "main"),
+        ("release_tags.py", "run"),
+        # an argv built for another runner
+        ("converge.py", "_evidence"),
+        ("verify_check.py", "search"),
+    }
+)
 _TABLES = [value for value in vars(_line).values() if isinstance(value, tuple)]
 _OS_WORDS = re.compile(r"\b(sandbox-exec|bwrap|caffeinate|sysctl|ps)\b")
 _PORT = "skills/mflib/platform.py"
@@ -111,6 +123,7 @@ _FACTORY = ".factory"
 _KEPT = ".mf-ship-origin"
 _XDG = ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME")
 _HOME = "skills/mflib/"
+_RUNNER = "skills/mflib/git.py"
 _LOG = "status_log.md"
 _RUN = "## Run"
 _CARD = "- **"
@@ -602,6 +615,48 @@ def check_lists(
     return _against(
         found, shown, "a literal list of one table of line.py", "LIST_SITES"
     )
+
+
+def _git_owners(tree: ast.Module) -> set[str]:
+    """Return the function of each list literal in `tree` whose first item is `git`.
+
+    A list on either side of a comparison is no argv. e.g. `["git", *args]` in
+    `def run` → `{"run"}`, `words[:2] == ["git", "grep"]` → `set()`
+    """
+    found: set[str] = set()
+
+    def visit(node: ast.AST, owner: str, compared: bool) -> None:
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+            owner = node.name
+        if (
+            isinstance(node, ast.List)
+            and not compared
+            and node.elts
+            and isinstance(node.elts[0], ast.Constant)
+            and node.elts[0].value == "git"
+        ):
+            found.add(owner)
+        for child in ast.iter_child_nodes(node):
+            visit(child, owner, isinstance(node, ast.Compare))
+
+    visit(tree, "<module>", False)
+    return found
+
+
+def check_git(root: Path, listed: frozenset[tuple[str, str]] = GIT_SITES) -> list[str]:
+    """Return a breach line for each raw git argv list outside the runner.
+
+    e.g. `["x.py runs git in f: a git argv outside skills/mflib/git.py, …"]`
+    Why: 0186-git-hardened design D4 and D11.
+    """
+    found = {
+        f"{path.rpartition('/')[2]} runs git in {owner}"
+        for path, tree in _parse(root).items()
+        if path != _RUNNER
+        for owner in _git_owners(tree)
+    }
+    shown = {f"{file} runs git in {owner}" for file, owner in listed}
+    return _against(found, shown, "a git argv outside skills/mflib/git.py", "GIT_SITES")
 
 
 def _loads_home(node: ast.stmt) -> bool:
@@ -1491,6 +1546,82 @@ def test_check_lists_passes_a_mixed_tuple_and_the_home(tmp_path: Path) -> None:
         {"scripts/x.py": _MIXED, "skills/mflib/y.py": 'Z = ("claude", "codex")\n'},
     )
     assert check_lists(root, listed=frozenset()) == []
+
+
+_GIT_NOTE = "a git argv outside skills/mflib/git.py, not listed in GIT_SITES"
+
+
+def test_check_git_holds_on_the_tree() -> None:
+    assert check_git(_REPO) == []
+
+
+@pytest.mark.parametrize(
+    ("source", "owner"),
+    [
+        ('def f() -> None:\n    run(["git", "status"])\n', "f"),
+        ('def f(args: list[str]) -> None:\n    argv = ["git", *args]\n', "f"),
+        ('async def g() -> None:\n    run(["git", "log"])\n', "g"),
+        ('def f() -> None:\n    def g() -> None:\n        run(["git"])\n', "g"),
+        ('RUN = ["git", "status"]\n', "<module>"),
+    ],
+    ids=["call", "head", "async", "nested", "module"],
+)
+def test_check_git_fails_on_a_planted_raw_call(
+    tmp_path: Path, source: str, owner: str
+) -> None:
+    root = _plant(tmp_path, {"scripts/x.py": source})
+    assert check_git(root, listed=frozenset()) == [
+        f"x.py runs git in {owner}: {_GIT_NOTE}"
+    ]
+
+
+def test_check_git_fails_on_a_raw_call_in_a_station(tmp_path: Path) -> None:
+    root = _plant(
+        tmp_path,
+        {"skills/mf-a/scripts/x.py": 'def f() -> None:\n    run(["git", "show"])\n'},
+    )
+    assert check_git(root, listed=frozenset()) == [f"x.py runs git in f: {_GIT_NOTE}"]
+
+
+def test_check_git_fails_on_a_listed_site_that_is_gone(tmp_path: Path) -> None:
+    root = _plant(tmp_path, {"scripts/x.py": 'def f() -> None:\n    run(["ls"])\n'})
+    stale = frozenset({("x.py", "f")})
+    assert check_git(root, listed=stale) == [
+        "x.py runs git in f: listed in GIT_SITES, not found"
+    ]
+
+
+def test_check_git_passes_a_listed_site(tmp_path: Path) -> None:
+    root = _plant(
+        tmp_path, {"scripts/x.py": 'def f() -> None:\n    run(["git", "status"])\n'}
+    )
+    assert check_git(root, listed=frozenset({("x.py", "f")})) == []
+
+
+def test_check_git_passes_the_runner(tmp_path: Path) -> None:
+    root = _plant(
+        tmp_path,
+        {"skills/mflib/git.py": 'def run() -> None:\n    go(["git", *HEAD])\n'},
+    )
+    assert check_git(root, listed=frozenset()) == []
+
+
+_NO_ARGV = """\
+\"\"\"A docstring: ["git", "diff"].\"\"\"
+TOOLS = ("git", "uv")
+A = ["grep", "git"]
+B = []
+C = [1, "git"]
+D = {"git": "grep"}
+E = "git" in ["git", "grep"]
+F = words[:2] == ["git", "grep"]
+G = words[:2] != ["git", "grep"]
+"""
+
+
+def test_check_git_passes_what_is_no_argv(tmp_path: Path) -> None:
+    root = _plant(tmp_path, {"scripts/x.py": _NO_ARGV})
+    assert check_git(root, listed=frozenset()) == []
 
 
 _SEEDED = f"import sys\nfrom pathlib import Path\n\n{SEED}\nimport mflib.platform\n"

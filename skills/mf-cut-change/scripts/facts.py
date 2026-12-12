@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import mflib.git
 import mflib.statefile
 
 # The runner is a constant so a test swaps it for the interpreter.
@@ -68,7 +69,10 @@ def _git(*args: str) -> subprocess.CompletedProcess[str]:
 
     A missing program or a timeout stops with exit 2, as `_run` does.
     """
-    done = _run(["git", *args], "git")
+    try:
+        done = mflib.git.run(Path(), *args, timeout=TIMEOUT_SECONDS)
+    except (OSError, mflib.git.Unavailable) as error:
+        raise Stop(2, f"facts: cannot place — git: {error}") from None
     if done.returncode > 1:
         first = done.stderr.strip().partition("\n")[0]
         raise Stop(2, f"facts: cannot place — git {args[0]} failed: {first}")

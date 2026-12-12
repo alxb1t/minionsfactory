@@ -16,7 +16,7 @@ from pathlib import Path
 from types import ModuleType
 
 import pytest
-from mflib import platform
+from mflib import layout, platform
 
 _REPO = Path(__file__).resolve().parent.parent
 _SCRIPT = _REPO / "skills" / "mf-cut-change" / "scripts" / "awake.py"
@@ -327,3 +327,101 @@ def test_stop_kills_only_a_recorded_caffeinate(
         f"awake: cannot run — git rev-parse failed: {arch};"
         f" run it as uv run --script {_SCRIPT}\n"
     )
+
+
+def _answer(
+    monkeypatch: pytest.MonkeyPatch, done: subprocess.CompletedProcess[str]
+) -> list[tuple[list[str], dict[str, object]]]:
+    seen: list[tuple[list[str], dict[str, object]]] = []
+
+    def run(argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        seen.append((argv, kwargs))
+        return done
+
+    monkeypatch.setattr(subprocess, "run", run)
+    return seen
+
+
+def test_pin_record_asks_git_for_the_common_dir_and_names_the_run_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    done = subprocess.CompletedProcess([], 0, f"{tmp_path}/main/.git\n", "")
+    seen = _answer(monkeypatch, done)
+    assert awake._record("0001-a") == (
+        layout.run_dir(tmp_path / "main") / "awake" / "0001-a"
+    )
+    assert seen == [
+        (
+            ["git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"]
+            + ["rev-parse", "--path-format=absolute", "--git-common-dir"],
+            {
+                "cwd": Path(),
+                "capture_output": True,
+                "encoding": "utf-8",
+                "env": {
+                    **os.environ,
+                    "LC_ALL": "C",
+                    "GIT_NO_LAZY_FETCH": "1",
+                    "GIT_NO_REPLACE_OBJECTS": "1",
+                },
+                "errors": "replace",
+                "input": None,
+                "timeout": 600,
+            },
+        )
+    ]
+
+
+def test_pin_record_a_change_id_that_is_none_runs_no_git(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen = _answer(monkeypatch, subprocess.CompletedProcess([], 0, "", ""))
+    with pytest.raises(awake.Stop) as stopped:
+        awake._record("nope")
+    assert str(stopped.value) == "awake: cannot run — not a change id: nope"
+    assert seen == []
+
+
+def test_pin_record_names_the_english_line_or_the_first_stderr_line(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    english = "fatal: not a git repository (or any of the parent directories): .git\n"
+    _answer(monkeypatch, subprocess.CompletedProcess([], 128, "", english))
+    with pytest.raises(awake.Stop) as outside:
+        awake._record("0001-a")
+    assert str(outside.value) == "awake: cannot run — not in a git repository"
+
+    _answer(monkeypatch, subprocess.CompletedProcess([], 1, "", "\n boom: one\ntwo\n"))
+    with pytest.raises(awake.Stop) as failed:
+        awake._record("0001-a")
+    assert str(failed.value) == (
+        "awake: cannot run — git rev-parse failed:  boom: one;"
+        f" run it as uv run --script {_SCRIPT}"
+    )
+    _answer(monkeypatch, subprocess.CompletedProcess([], 3, "", " \n"))
+    with pytest.raises(awake.Stop) as silent:
+        awake._record("0001-a")
+    assert str(silent.value) == (
+        "awake: cannot run — git rev-parse failed: exit 3;"
+        f" run it as uv run --script {_SCRIPT}"
+    )
+
+
+def test_pin_record_a_missing_git_and_a_timeout_stop_with_the_runners_words(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def missing(*args: object, **kwargs: object) -> None:
+        raise FileNotFoundError(2, "No such file or directory")
+
+    monkeypatch.setattr(subprocess, "run", missing)
+    with pytest.raises(awake.Stop) as absent:
+        awake._record("0001-a")
+    assert str(absent.value) == "awake: cannot run — git is missing"
+
+    def slow(*args: object, **kwargs: object) -> None:
+        raise subprocess.TimeoutExpired(["git"], 600)
+
+    monkeypatch.setattr(subprocess, "run", slow)
+    with pytest.raises(awake.Stop) as late:
+        awake._record("0001-a")
+    assert str(late.value) == "awake: cannot run — git rev-parse timed out"

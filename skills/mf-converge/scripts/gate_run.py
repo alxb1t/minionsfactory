@@ -21,6 +21,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import mflib.git
 import mflib.layout
 import mflib.statefile
 
@@ -60,9 +61,17 @@ def _dry_env() -> dict[str, str]:
     return {k: v for k, v in _make_env().items() if k not in CLEARED}
 
 
+def _git_run(*args: str) -> subprocess.CompletedProcess[str]:
+    """Return a finished git command run here; one that cannot run stops with exit 2."""
+    try:
+        return mflib.git.run(Path(), *args, timeout=TIMEOUT_SECONDS)
+    except mflib.git.Unavailable as error:
+        raise Stop(2, f"gate: cannot run — {error}") from None
+
+
 def _git(*args: str) -> str:
     """Return a git command's stdout; a failure stops the run with exit 2."""
-    done = _run(["git", *args])
+    done = _git_run(*args)
     if done.returncode != 0:
         lines = [line for line in done.stderr.splitlines() if line.strip()]
         first = lines[0] if lines else f"exit {done.returncode}"
@@ -78,7 +87,7 @@ def records() -> Path:
 
 def settled_tree() -> str | None:
     """Return the index's tree when the worktree is settled, else None."""
-    if _run(["git", "diff", "--quiet"]).returncode != 0:
+    if _git_run("diff", "--quiet").returncode != 0:
         return None
     if _git("ls-files", "--others", "--exclude-standard").strip():
         return None

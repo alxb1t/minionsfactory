@@ -5,6 +5,7 @@ Each brief written under `tmp_path`. Why: 0083-plan-queues design D1.
 
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 import tomllib
@@ -471,8 +472,79 @@ def test_write_stops_with_2_when_git_finds_no_repository(
     # A git that cannot start is a failed git too.
     monkeypatch.setenv("PATH", str(tmp_path / "nowhere"))
     assert brief_check.main(argv) == 2
-    assert capsys.readouterr().out.startswith("brief: cannot write — [Errno 2] ")
+    assert capsys.readouterr().out == "brief: cannot write — git is missing\n"
     assert not (outside / ".minions").exists()
+
+
+def test_pin_write_asks_git_for_the_common_dir_under_the_runner(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[tuple[list[str], dict[str, object]]] = []
+
+    def run(argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        seen.append((argv, kwargs))
+        return subprocess.CompletedProcess(argv, 0, f" {tmp_path}/main/.git \n", "")
+
+    monkeypatch.setattr(subprocess, "run", run)
+    monkeypatch.chdir(tmp_path)
+    assert brief_check.write("0001-a", "x = 1\n") == 0
+    assert seen == [
+        (
+            ["git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"]
+            + ["rev-parse", "--path-format=absolute", "--git-common-dir"],
+            {
+                "cwd": Path(),
+                "capture_output": True,
+                "encoding": "utf-8",
+                "env": {
+                    **os.environ,
+                    "GIT_NO_LAZY_FETCH": "1",
+                    "GIT_NO_REPLACE_OBJECTS": "1",
+                },
+                "errors": "replace",
+                "input": None,
+                "timeout": 60,
+            },
+        )
+    ]
+    shown = ".minions/changes/0001-a/models.toml"
+    assert capsys.readouterr().out == f"brief: wrote {shown}\n"
+    written = tmp_path / "main" / ".minions" / "changes" / "0001-a" / "models.toml"
+    assert written.read_text() == "x = 1\n"
+
+
+def test_pin_write_names_the_first_stderr_line_the_exit_a_missing_git_and_a_timeout(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+
+    def failing(stderr: str) -> None:
+        def run(argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+            return subprocess.CompletedProcess(argv, 128, "", stderr)
+
+        monkeypatch.setattr(subprocess, "run", run)
+
+    failing("fatal: boom\nmore\n")
+    assert brief_check.write("0001-a", "x\n") == 2
+    assert capsys.readouterr().out == "brief: cannot write — fatal: boom\n"
+    failing("")
+    assert brief_check.write("0001-a", "x\n") == 2
+    assert capsys.readouterr().out == "brief: cannot write — git exit 128\n"
+
+    def missing(*args: object, **kwargs: object) -> None:
+        raise FileNotFoundError(2, "No such file or directory")
+
+    monkeypatch.setattr(subprocess, "run", missing)
+    assert brief_check.write("0001-a", "x\n") == 2
+    assert capsys.readouterr().out == "brief: cannot write — git is missing\n"
+
+    def slow(*args: object, **kwargs: object) -> None:
+        raise subprocess.TimeoutExpired(["git"], 60)
+
+    monkeypatch.setattr(subprocess, "run", slow)
+    assert brief_check.write("0001-a", "x\n") == 2
+    assert capsys.readouterr().out == "brief: cannot write — git rev-parse timed out\n"
+    assert not (tmp_path / ".minions").exists()
 
 
 def test_write_refuses_a_change_id_with_trailing_text(

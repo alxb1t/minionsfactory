@@ -34,6 +34,7 @@ from types import FrameType
 from typing import Any, NoReturn, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import mflib.git
 import mflib.layout
 import mflib.statefile
 
@@ -208,11 +209,14 @@ def parse_operators(text: str | None) -> tuple[str, ...]:
     return names
 
 
-def git(*args: str) -> subprocess.CompletedProcess[bytes]:
+def git(*args: str) -> subprocess.CompletedProcess[str]:
     """Return the finished `git` call of `args`, raising on a non-zero exit."""
-    return subprocess.run(
-        ["git", *args], capture_output=True, check=True, timeout=CALL_SECONDS
-    )
+    try:
+        done = mflib.git.run(Path(), *args, timeout=CALL_SECONDS)
+    except mflib.git.Unavailable as failure:
+        raise Refused(str(failure)) from None
+    done.check_returncode()
+    return done
 
 
 def repo_root(given: str | None) -> Path:
@@ -222,7 +226,7 @@ def repo_root(given: str | None) -> Path:
         top = git("-C", where, "rev-parse", "--show-toplevel").stdout
     except subprocess.CalledProcessError as failure:
         raise Refused(f"{where} is in no git repository") from failure
-    return Path(os.fsdecode(top.strip()))
+    return Path(top.strip())
 
 
 def resolve_commit(root: Path, ref: str | None) -> str | None:
@@ -236,7 +240,7 @@ def resolve_commit(root: Path, ref: str | None) -> str | None:
         )
     except subprocess.CalledProcessError as failure:
         raise Refused(f"--commit {ref} names no commit in {root}") from failure
-    return found.stdout.decode().strip()
+    return found.stdout.strip()
 
 
 def interpreter(root: Path, given: str | None) -> str:
@@ -369,7 +373,7 @@ def apply_settings(args: argparse.Namespace, row: dict[str, Any]) -> None:
 def tracked_files(root: Path) -> list[str]:
     """Return the paths `git ls-files` lists under the repository top `root`."""
     listed = git("-C", str(root), "ls-files", "-z")
-    return [os.fsdecode(path) for path in listed.stdout.split(b"\0") if path]
+    return [path for path in listed.stdout.split("\0") if path]
 
 
 EDIT_KEYS = ("finding", "path", "find", "replace", "tests")
@@ -1226,7 +1230,7 @@ def run_turns(root: Path, args: argparse.Namespace, python: str) -> int:
         try:
             git("-C", str(copy), "apply", "--", str(patch))
         except subprocess.CalledProcessError as failure:
-            reason = failure.stderr.decode().strip()
+            reason = failure.stderr.strip()
             raise Refused(f"{patch} does not apply: {reason}") from failure
         code, output = run_tests(copy, [*command, "--tb=line", "-rfE"], limit)
         turned = turns_of(output, copy)

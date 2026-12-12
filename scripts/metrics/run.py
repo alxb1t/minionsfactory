@@ -28,6 +28,7 @@ import mflib.commits
 import mflib.debtfile
 import mflib.eras
 import mflib.findings
+import mflib.git
 import mflib.layout
 import mflib.line
 import mflib.marks
@@ -117,16 +118,19 @@ def _checker(station: str) -> bool:
     return station in CHECKERS or WORKER.fullmatch(station) is not None
 
 
+def _run(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    """Return a finished git command in `root`; git unavailable is an `OSError`."""
+    try:
+        return mflib.git.run(root, *args, timeout=TIMEOUT_SECONDS)
+    except mflib.git.Unavailable as error:
+        raise OSError(str(error)) from None
+
+
 def _git(root: Path, *args: str) -> str:
     """Return a git command's stripped stdout; a failure raises."""
-    return subprocess.run(
-        ["git", *args],
-        cwd=root,
-        capture_output=True,
-        text=True,
-        check=True,
-        timeout=TIMEOUT_SECONDS,
-    ).stdout.strip()
+    done = _run(root, *args)
+    done.check_returncode()
+    return done.stdout.strip()
 
 
 def _blocking(event: mflib.statuslog.Event) -> int | None:
@@ -454,10 +458,7 @@ class Version:
         built = mflib.marks.done_head(self.primary, self.change)
         if built is None:
             raise Gap(f"no head in {name}")
-        ancestor = ["git", "merge-base", "--is-ancestor", built, self.head]
-        checked = subprocess.run(
-            ancestor, cwd=self.root, capture_output=True, timeout=TIMEOUT_SECONDS
-        )
+        checked = _run(self.root, "merge-base", "--is-ancestor", built, self.head)
         if checked.returncode:
             raise Gap(f"{name}'s head is not in the version's history")
         span = f"{built}..{self.head}" if fixes else f"{self.base}..{built}"

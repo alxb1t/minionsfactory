@@ -1295,14 +1295,11 @@ def test_upgrade_commit_a_git_input_that_fails_stops_with_2(
     def refused(*args: object, **kwargs: object) -> None:
         raise OSError(errno.ENOENT, "No such file or directory")
 
-    fake = types.SimpleNamespace(run=refused, TimeoutExpired=subprocess.TimeoutExpired)
-    monkeypatch.setitem(conduct["run"].__globals__, "subprocess", fake)
+    monkeypatch.setattr(subprocess, "run", refused)
 
     with pytest.raises(conduct["Stop"]) as stopped:
         conduct["_git_input"](root, "x\n", "hash-object", "--stdin")
-    assert str(stopped.value) == (
-        "conduct: cannot run — git hash-object: [Errno 2] No such file or directory"
-    )
+    assert str(stopped.value) == "conduct: cannot run — git is missing"
 
 
 def test_upgrade_step_a_set_with_no_path_moves_nothing(

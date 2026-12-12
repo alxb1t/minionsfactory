@@ -276,15 +276,17 @@ class Context:
         return mflib.layout.status_log(Path(self.host.primary), self.change)
 
 
+def _git_run(tree: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    """Return a finished git command in `tree`; a git that cannot run halts."""
+    try:
+        return mflib.git.run(tree, *args, timeout=TIMEOUT_SECONDS)
+    except mflib.git.Unavailable as error:
+        raise Halt(str(error)) from None
+
+
 def git(tree: Path, *args: str) -> str:
     """Return git's output for `args` in `tree`, or halt naming the command."""
-    done = subprocess.run(
-        ["git", *args],
-        cwd=tree,
-        capture_output=True,
-        text=True,
-        timeout=TIMEOUT_SECONDS,
-    )
+    done = _git_run(tree, *args)
     if done.returncode != 0:
         raise Halt(f"git {args[0]} failed: {done.stderr.strip()}")
     return done.stdout
@@ -444,13 +446,7 @@ def _runner(context: Context) -> mflib.judged.Git:
     """Return the judged module's git: a call in the worktree, to exit and output."""
 
     def run(args: list[str]) -> tuple[int, str]:
-        done = subprocess.run(
-            ["git", *args],
-            cwd=context.tree,
-            capture_output=True,
-            text=True,
-            timeout=TIMEOUT_SECONDS,
-        )
+        done = _git_run(context.tree, *args)
         return done.returncode, done.stdout
 
     return run
@@ -1134,13 +1130,7 @@ def _design(text: str) -> Design:
 
 def _shown(context: Context, rev: str, path: str) -> str:
     """Return `path` at `rev`, or "" where it is missing."""
-    shown = subprocess.run(
-        ["git", "show", f"{rev}:{path}"],
-        cwd=context.tree,
-        capture_output=True,
-        text=True,
-        timeout=TIMEOUT_SECONDS,
-    )
+    shown = _git_run(context.tree, "show", f"{rev}:{path}")
     return shown.stdout if shown.returncode == 0 else ""
 
 
@@ -1420,14 +1410,10 @@ def _debt_git(context: Context, *args: str) -> str:
     A git that fails or cannot start halts with the plain lead. Why: 0167 design D11.
     """
     try:
-        done = subprocess.run(
-            ["git", *mflib.git.RUN_OPTIONS, *args],
-            cwd=context.tree,
-            capture_output=True,
-            text=True,
-            timeout=TIMEOUT_SECONDS,
+        done = mflib.git.run(
+            context.tree, *mflib.git.RUN_OPTIONS, *args, timeout=TIMEOUT_SECONDS
         )
-    except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+    except (OSError, ValueError, mflib.git.Unavailable) as error:
         raise Halt(f"{PLAIN} git {args[0]} could not run: {error}") from error
     if done.returncode != 0:
         raise Halt(f"{PLAIN} git {args[0]} failed: {' '.join(done.stderr.split())}")
@@ -1867,12 +1853,7 @@ def grant(context: Context) -> int:
 
 def ancestor(context: Context, older: str, newer: str) -> bool:
     """Return whether `older` is an ancestor of `newer`."""
-    done = subprocess.run(
-        ["git", "merge-base", "--is-ancestor", older, newer],
-        cwd=context.tree,
-        capture_output=True,
-        timeout=TIMEOUT_SECONDS,
-    )
+    done = _git_run(context.tree, "merge-base", "--is-ancestor", older, newer)
     return done.returncode == 0
 
 
@@ -1924,13 +1905,7 @@ def added(context: Context, judged: str) -> None:
     0114-faster-plan-check design D8.
     """
     path = f"openspec/changes/{context.change}/tasks.md"
-    shown = subprocess.run(
-        ["git", "show", f"{judged}:{path}"],
-        cwd=context.tree,
-        capture_output=True,
-        text=True,
-        timeout=TIMEOUT_SECONDS,
-    )
+    shown = _git_run(context.tree, "show", f"{judged}:{path}")
     tasks = PLAN_CHECK["subtasks"]
     was = {
         task.name: PLAN_CHECK["verify_of"](task.text) for task in tasks(shown.stdout)

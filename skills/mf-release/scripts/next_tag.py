@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import mflib.git
 import mflib.line
 
 TAG = re.compile(r"v(\d+)\.(\d+)\.(\d+)")
@@ -42,11 +43,9 @@ def default_branch() -> str:
 
     e.g. "origin/trunk" → "trunk"
     """
-    named = subprocess.run(
-        ["git", "symbolic-ref", "--short", "refs/remotes/origin/HEAD"],
-        capture_output=True,
-        text=True,
-        check=False,
+    named = mflib.git.run(
+        Path(),
+        *("symbolic-ref", "--short", "refs/remotes/origin/HEAD"),
         timeout=TIMEOUT_SECONDS,
     )
     return named.stdout.strip().removeprefix("origin/") or "main"
@@ -58,14 +57,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("bump", choices=mflib.line.BUMPS)
     args = parser.parse_args(argv)
     try:
-        listing = subprocess.run(
-            ["git", "tag", "--list", "v*", "--merged", default_branch()],
-            capture_output=True,
-            text=True,
-            check=True,
+        listing = mflib.git.run(
+            Path(),
+            *("tag", "--list", "v*", "--merged", default_branch()),
             timeout=TIMEOUT_SECONDS,
         )
-    except (OSError, subprocess.SubprocessError) as error:
+        listing.check_returncode()
+    except (OSError, subprocess.CalledProcessError, mflib.git.Unavailable) as error:
         print(f"next_tag: cannot run — {error}", file=sys.stderr)
         return 2
     print(next_tag(listing.stdout.split(), args.bump))

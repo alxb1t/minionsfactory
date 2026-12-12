@@ -4,6 +4,7 @@ Why: 0106-cut-scripts design D4.
 """
 
 import importlib.util
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -592,3 +593,85 @@ def test_the_script_runs_as_a_program(tmp_path: Path) -> None:
     assert done.stdout.splitlines()[0].startswith(
         "readers of line 2 — line 2 · src/"
     ), (done.returncode, done.stdout, done.stderr)
+
+
+def test_pin_git_returns_the_finished_call_under_its_options(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: list[tuple[list[str], dict[str, object]]] = []
+    done = subprocess.CompletedProcess([], 1, "out\n", "")
+
+    def run(argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        seen.append((argv, kwargs))
+        return done
+
+    monkeypatch.setattr(subprocess, "run", run)
+    assert facts._git("diff", "--quiet") is done
+    assert seen == [
+        (
+            ["git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"]
+            + ["diff", "--quiet"],
+            {
+                "cwd": Path(),
+                "capture_output": True,
+                "encoding": "utf-8",
+                "env": {
+                    **os.environ,
+                    "GIT_NO_LAZY_FETCH": "1",
+                    "GIT_NO_REPLACE_OBJECTS": "1",
+                },
+                "errors": "replace",
+                "input": None,
+                "timeout": 60,
+            },
+        )
+    ]
+
+
+def test_pin_git_stops_with_2_above_exit_1_naming_the_first_line(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    failed = subprocess.CompletedProcess([], 128, "", "  fatal: boom\nmore\n")
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: failed)
+    with pytest.raises(facts.Stop) as stopped:
+        facts._git("log")
+    assert (stopped.value.code, str(stopped.value)) == (
+        2,
+        "facts: cannot place — git log failed: fatal: boom",
+    )
+
+
+def test_pin_git_a_missing_git_and_a_timeout_stop_with_2(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def missing(*args: object, **kwargs: object) -> None:
+        raise FileNotFoundError(2, "No such file or directory")
+
+    monkeypatch.setattr(subprocess, "run", missing)
+    with pytest.raises(facts.Stop) as absent:
+        facts._git("log")
+    assert (absent.value.code, str(absent.value)) == (
+        2,
+        "facts: cannot place — git: git is missing",
+    )
+
+    def slow(*args: object, **kwargs: object) -> None:
+        raise subprocess.TimeoutExpired(["git"], 60)
+
+    monkeypatch.setattr(subprocess, "run", slow)
+    with pytest.raises(facts.Stop) as late:
+        facts._git("log")
+    assert (late.value.code, str(late.value)) == (
+        2,
+        "facts: cannot place — git: git log timed out",
+    )
+
+    def denied(*args: object, **kwargs: object) -> None:
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(subprocess, "run", denied)
+    with pytest.raises(facts.Stop) as refused:
+        facts._git("log")
+    assert (
+        str(refused.value) == "facts: cannot place — git: [Errno 13] Permission denied"
+    )

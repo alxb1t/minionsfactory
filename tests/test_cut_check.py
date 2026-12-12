@@ -1635,3 +1635,86 @@ def test_the_spec_scan_reports_a_differing_id_and_a_gap(
         f"the spec's {kind} rows name {extra}, which the table lacks",
         f"the spec's {kind} rows lack {gap}, which the table holds",
     ]
+
+
+def _stub_git(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, body: str) -> None:
+    """Put a `git` that runs `body` first on PATH."""
+    folder = tmp_path / "git-bin"
+    folder.mkdir(parents=True)
+    (folder / "git").write_text(f"#!/bin/sh\n{body}\n")
+    (folder / "git").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{folder}{os.pathsep}{os.environ['PATH']}")
+
+
+def test_pin_git_returns_the_exit_and_the_lines_of_both_streams(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # the streams stay apart: stdout's lines, then stderr's, not as git printed them
+    _stub_git(tmp_path, monkeypatch, "echo out; echo warn >&2; exit 1")
+    assert cut_check._git("log") == (1, ["out", "warn"])
+    _stub_git(
+        tmp_path / "again", monkeypatch, "echo fatal: boom >&2; echo more; exit 2"
+    )
+    with pytest.raises(cut_check.Stop) as failed:
+        cut_check._git("log", "-1")
+    assert str(failed.value) == "git log failed: more fatal: boom"
+
+
+def test_pin_git_passes_its_arguments_and_the_runner_options(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: list[tuple[list[str], dict[str, object]]] = []
+
+    def run(argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        seen.append((argv, kwargs))
+        return subprocess.CompletedProcess(argv, 0, "a\nb\n", "")
+
+    monkeypatch.setattr(subprocess, "run", run)
+    assert cut_check._git("grep", "-n", "x") == (0, ["a", "b"])
+    assert seen == [
+        (
+            ["git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"]
+            + ["grep", "-n", "x"],
+            {
+                "cwd": Path(),
+                "capture_output": True,
+                "encoding": "utf-8",
+                "env": {
+                    **os.environ,
+                    "GIT_NO_LAZY_FETCH": "1",
+                    "GIT_NO_REPLACE_OBJECTS": "1",
+                },
+                "errors": "replace",
+                "input": None,
+                "timeout": 600,
+            },
+        )
+    ]
+
+
+def test_pin_git_a_missing_git_and_a_timeout_stop(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def missing(*args: object, **kwargs: object) -> None:
+        raise FileNotFoundError(2, "No such file or directory")
+
+    monkeypatch.setattr(subprocess, "run", missing)
+    with pytest.raises(cut_check.Stop) as absent:
+        cut_check._git("log")
+    assert str(absent.value) == "git is missing"
+
+    def slow(*args: object, **kwargs: object) -> None:
+        raise subprocess.TimeoutExpired(["git", "log"], 600)
+
+    monkeypatch.setattr(subprocess, "run", slow)
+    with pytest.raises(cut_check.Stop) as late:
+        cut_check._git("log")
+    assert str(late.value) == "git log timed out"
+
+    def denied(*args: object, **kwargs: object) -> None:
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(subprocess, "run", denied)
+    with pytest.raises(cut_check.Stop) as refused:
+        cut_check._git("log")
+    assert str(refused.value) == "git: [Errno 13] Permission denied"

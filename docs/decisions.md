@@ -12,7 +12,7 @@ An id in force is never reused or renumbered. A new decision takes the next numb
     └─ Planning ─┘       └─ The check loop and the release ─┘
      D5…D10, D38, D58, D59, D62, D81, D65, D69, D77, D80, D103, D104  D11…D17, D40, D43, D49, D50, D82, D63, D64, D66, D68, D71, D73, D74, D75, D78, D79, D92
 
-  The shape D1…D4, D52, D83, D96, D98, D100, D102, D108, D109 · The target repo D18, D46, D48 · Repo conventions D19…D23, D36, D37, D39, D41, D42, D44, D45, D47, D51, D53, D55, D56, D57, D94, D60, D61, D67, D70, D72, D76, D84, D85, D95, D86, D101, D105, D106, D107, D87, D88, D89, D91, D93
+  The shape D1…D4, D52, D83, D96, D98, D100, D102, D108, D109, D110, D111 · The target repo D18, D46, D48 · Repo conventions D19…D23, D36, D37, D39, D41, D42, D44, D45, D47, D51, D53, D55, D56, D57, D94, D60, D61, D67, D70, D72, D76, D84, D85, D95, D86, D101, D105, D106, D107, D87, D88, D89, D91, D93
 ```
 
 ## The shape
@@ -206,6 +206,26 @@ unchanged. `NO_HOOKS` and `RUN_OPTIONS` stand once there, and `conduct.py`, `pin
 - **Rejected:** `GIT_NO_REPLACE_OBJECTS` and an `input` parameter in this version · `env` merged over `os.environ`,
   which would change the conductor's `_outside` calls.
 - **Amends:** D83, closed with a Fix note.
+- **Fix note (D111):** the wrappers that ran git unhardened run through the runner, which sets `GIT_NO_REPLACE_OBJECTS`
+  beside `GIT_NO_LAZY_FETCH` and takes `input` for stdin.
+
+### D111 · Every local git call runs through the runner, and a structure rule holds it
+
+**Each wrapper of the plan, cut, build, converge, release and the conductor's own calls starts git through
+`skills/mflib/git.py`, which stops a hook, fsmonitor, a lazy fetch and a replace object, and takes `input`. A wrapper
+keeps its name, its timeout, and its error type and text. `tests/test_structure.py` fails a list literal whose first item
+is `git`, outside the runner's file; its `GIT_SITES` holds the `(file, function)` pairs that stay, and a pair that no
+longer matches fails.**
+
+- **Why:** a worker can write `.git`, and these scripts run at the conductor's rights, so each raw call was a way in: a
+  hook, a replace ref or a lazy fetch runs the worker's text. A rule keeps the next wrapper from coming back raw.
+- **Accepts:** the operator scripts, which run at the operator's rights and read no worker's repository · two argv
+  builders that another runner runs, `_evidence` of `converge.py` in the sandbox and `search` of `verify_check.py` · a
+  list that only shrinks · a call that builds its argv some other way than a list literal, which a reader of the diff
+  holds · a timeout that propagated raw reads as the caller's own failure text.
+- **Rejected:** a rule on a `subprocess` call, which misses the helper form most wrappers use · a list of file names,
+  which hides a new call in a listed file · one timeout for every wrapper.
+- **Amends:** D110, closed with a Fix note.
 
 ## Planning
 

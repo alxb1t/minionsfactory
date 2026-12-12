@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import mflib.git
 import mflib.layout
 import mflib.line
 import mflib.statefile
@@ -53,9 +54,10 @@ def _tool(
 
 def _git(*args: str, ok: tuple[int, ...] = (0,)) -> subprocess.CompletedProcess[str]:
     """Return a finished git command run here; a code outside `ok` stops."""
-    done = _tool(["git", *args])
-    if done is None:
-        raise Stop(f"git {args[0]} did not run")
+    try:
+        done = mflib.git.run(Path(), *args, timeout=TIMEOUT_SECONDS)
+    except (OSError, mflib.git.Unavailable):
+        raise Stop(f"git {args[0]} did not run") from None
     if done.returncode not in ok:
         first = done.stderr.strip().partition("\n")[0]
         raise Stop(f"git {args[0]} failed: {first}")

@@ -2260,7 +2260,7 @@ def test_a_directory_that_is_no_repository_is_a_called_process_error(
     assert (
         err.rstrip()
         .splitlines()[-1]
-        .startswith("subprocess.CalledProcessError: Command '['git', 'rev-parse'")
+        .startswith("subprocess.CalledProcessError: Command '['git', '-c', ")
     )
 
 

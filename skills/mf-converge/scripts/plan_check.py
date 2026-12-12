@@ -28,6 +28,7 @@ from types import FrameType
 from typing import Any, NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import mflib.git
 import mflib.progress
 import mflib.statefile
 
@@ -128,16 +129,9 @@ def _git(
 ) -> subprocess.CompletedProcess[str]:
     """Return a finished git command run in `root`; a code outside `ok` stops."""
     try:
-        done = subprocess.run(
-            ["git", *argv],
-            cwd=root,
-            capture_output=True,
-            text=True,
-            errors="replace",
-            timeout=TIMEOUT_SECONDS,
-        )
-    except FileNotFoundError:
-        raise Stop("git is missing") from None
+        done = mflib.git.run(root, *argv, timeout=TIMEOUT_SECONDS)
+    except mflib.git.Unavailable as error:
+        raise Stop(str(error)) from None
     if done.returncode not in ok:
         first = done.stderr.strip().partition("\n")[0]
         raise Stop(f"git {argv[0]} failed: {first}")

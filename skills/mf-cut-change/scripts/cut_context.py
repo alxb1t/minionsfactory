@@ -21,6 +21,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import mflib.brief
 import mflib.debtfile
+import mflib.git
 import mflib.layout
 import mflib.line
 import mflib.progress
@@ -161,6 +162,14 @@ def _run(argv: list[str], what: str) -> subprocess.CompletedProcess[str]:
         raise Stop(2, f"cut_context: cannot write — {what}: {error}") from None
 
 
+def _git(what: str, *args: str) -> subprocess.CompletedProcess[str]:
+    """Return a finished git command; one that cannot run stops with exit 2."""
+    try:
+        return mflib.git.run(Path(), *args, timeout=TIMEOUT_SECONDS)
+    except (OSError, mflib.git.Unavailable) as error:
+        raise Stop(2, f"cut_context: cannot write — {what}: {error}") from None
+
+
 def _named(done: subprocess.CompletedProcess[str]) -> str:
     """Return a failed child's error: its first stdout line, else one stderr line.
 
@@ -240,7 +249,7 @@ def cite_lines(cite: tuple[str, int, int]) -> list[str]:
     e.g. ("a.py", 2, 3) → ["2: def f():", "3:     return 1"]
     """
     path, start, end = cite
-    done = _run(["git", "show", f"HEAD:{path}"], "git show")
+    done = _git("git show", "show", f"HEAD:{path}")
     if done.returncode:
         return [f"{path} — missing at HEAD"]
     text = done.stdout.splitlines()
@@ -340,9 +349,7 @@ def requirements_sections(brief: Path) -> tuple[str, str]:
 
 def _primary() -> Path:
     """Return the primary checkout, from any worktree."""
-    done = _run(
-        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], "git"
-    )
+    done = _git("git", "rev-parse", "--path-format=absolute", "--git-common-dir")
     if done.returncode:
         first = done.stderr.strip().partition("\n")[0]
         raise Stop(2, f"cut_context: cannot write — git rev-parse failed: {first}")

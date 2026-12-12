@@ -2590,3 +2590,54 @@ def test_a_secret_in_a_transcript_is_never_written(
     for text in written:
         for planted in (secret, brief, "PLANTED", "vault"):
             assert planted not in text
+
+
+def test_pin_git_lines_are_the_stdout_lines_of_a_clean_exit_and_none_otherwise(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[tuple[list[str], dict[str, object]]] = []
+    done = subprocess.CompletedProcess([], 0, "a\nb\n", "")
+
+    def run(argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        seen.append((argv, kwargs))
+        return done
+
+    monkeypatch.setattr(subprocess, "run", run)
+    assert review_metrics._git_lines(tmp_path, "remote", "get-url", "origin") == [
+        "a",
+        "b",
+    ]
+    guards = {"GIT_NO_LAZY_FETCH": "1", "GIT_NO_REPLACE_OBJECTS": "1"}
+    assert seen == [
+        (
+            ["git", "-c", "core.fsmonitor=false"]
+            + ["-c", "core.hooksPath=/dev/null", "remote", "get-url", "origin"],
+            {
+                "cwd": tmp_path,
+                "capture_output": True,
+                "encoding": "utf-8",
+                "env": {**os.environ, **guards},
+                "errors": "replace",
+                "input": None,
+                "timeout": 600,
+            },
+        )
+    ]
+    done = subprocess.CompletedProcess([], 2, "a\n", "fatal\n")
+    assert review_metrics._git_lines(tmp_path, "remote") == []
+
+
+def test_pin_git_lines_a_missing_git_and_a_timeout_are_none(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def missing(*args: object, **kwargs: object) -> None:
+        raise FileNotFoundError(2, "No such file or directory")
+
+    monkeypatch.setattr(subprocess, "run", missing)
+    assert review_metrics._git_lines(tmp_path, "remote") == []
+
+    def slow(*args: object, **kwargs: object) -> None:
+        raise subprocess.TimeoutExpired(["git"], 600)
+
+    monkeypatch.setattr(subprocess, "run", slow)
+    assert review_metrics._git_lines(tmp_path, "remote") == []

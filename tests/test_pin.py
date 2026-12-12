@@ -301,7 +301,140 @@ def test_a_remote_call_takes_the_git_timeout(
 
     pin["_remote"](tmp_path, "ls-remote")
 
-    assert seen == [None, 60]
+    assert seen == [60, 60]
+
+
+class _Calls:
+    """A stand-in for `subprocess.run`: records each call, answers from `done`."""
+
+    def __init__(self, *done: subprocess.CompletedProcess[str]) -> None:
+        self.done = list(done)
+        self.argv: list[list[str]] = []
+        self.kwargs: list[dict[str, Any]] = []
+
+    def __call__(
+        self,
+        argv: list[str],
+        **kwargs: Any,  # noqa: ANN401
+    ) -> subprocess.CompletedProcess[str]:
+        self.argv.append(argv)
+        self.kwargs.append(kwargs)
+        return self.done[min(len(self.argv), len(self.done)) - 1]
+
+
+def _done(
+    code: int = 0, out: str = "", err: str = ""
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.CompletedProcess([], code, out, err)
+
+
+def test_pin_a_failure_names_the_last_non_blank_stderr_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pin = _pin()
+    monkeypatch.setattr(
+        subprocess, "run", _Calls(_done(1, "", "first\n  last one  \n \n"))
+    )
+    with pytest.raises(pin["Refused"]) as failed:
+        pin["_out"](tmp_path, "status")
+    assert str(failed.value) == "git status failed: last one"
+
+    monkeypatch.setattr(subprocess, "run", _Calls(_done(3, "", " \n\n")))
+    with pytest.raises(pin["Refused"]) as silent:
+        pin["_out"](tmp_path, "status")
+    assert str(silent.value) == "git status failed: exit 3"
+    assert pin["_why"](_done(1, "", "a\nb\n")) == "b"
+
+
+def test_pin_the_local_call_holds_the_quiet_environment_and_the_line_timeout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pin = _pin()
+    monkeypatch.setenv("MF_PIN_KEPT", "yes")
+    monkeypatch.setenv("GIT_NO_REPLACE_OBJECTS", "0")
+    calls = _Calls(_done(0, "out\n"))
+    monkeypatch.setattr(subprocess, "run", calls)
+    pin["_git"](tmp_path, "status", "-s")
+    assert calls.argv[0][0] == "git"
+    assert calls.argv[0][-2:] == ["status", "-s"]
+    assert calls.kwargs[0]["env"] == {
+        **os.environ,
+        "GIT_NO_REPLACE_OBJECTS": "1",
+        "GIT_NO_LAZY_FETCH": "1",
+    }
+    assert calls.kwargs[0]["env"]["MF_PIN_KEPT"] == "yes"
+    assert calls.kwargs[0]["timeout"] == 60
+
+    pin["_git"](tmp_path, "log", env={"ONLY": "this", "GIT_NO_LAZY_FETCH": "0"})
+    assert calls.kwargs[1]["env"] == {
+        "ONLY": "this",
+        "GIT_NO_REPLACE_OBJECTS": "1",
+        "GIT_NO_LAZY_FETCH": "1",
+    }
+
+
+def test_pin_a_missing_git_and_a_timeout_are_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pin = _pin()
+
+    def missing(*args: object, **kwargs: object) -> None:
+        raise FileNotFoundError("git")
+
+    monkeypatch.setattr(subprocess, "run", missing)
+    with pytest.raises(pin["Refused"]) as gone:
+        pin["_git"](tmp_path, "status")
+    assert str(gone.value) == "git is missing"
+
+    def slow(*args: object, **kwargs: object) -> None:
+        raise subprocess.TimeoutExpired(["git"], 60)
+
+    monkeypatch.setattr(subprocess, "run", slow)
+    with pytest.raises(pin["Refused"]) as late:
+        pin["_out"](tmp_path, "status")
+    assert str(late.value) == "git status timed out"
+
+
+def test_pin_a_bad_byte_reads_as_a_replacement(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pin = _pin()
+    folder = tmp_path / "git-bin"
+    folder.mkdir()
+    (folder / "git").write_text("#!/bin/sh\nprintf '\\377'\nprintf '\\377' >&2\n")
+    (folder / "git").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{folder}{os.pathsep}{os.environ['PATH']}")
+    done = pin["_git"](tmp_path, "status")
+    assert (done.stdout, done.stderr) == ("\ufffd", "\ufffd")
+
+
+def test_pin_out_strips_both_ends(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pin = _pin()
+    monkeypatch.setattr(subprocess, "run", _Calls(_done(0, "  out \n")))
+    assert pin["_out"](tmp_path, "status") == "out"
+
+
+def test_pin_a_blank_ssh_command_from_the_config_is_none(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pin = _pin()
+    monkeypatch.delenv("GIT_SSH", raising=False)
+    monkeypatch.delenv("GIT_SSH_COMMAND", raising=False)
+    calls = _Calls(_done(0, " \n"), _done(0, "out\n"))
+    monkeypatch.setattr(subprocess, "run", calls)
+    pin["_remote"](tmp_path, "ls-remote")
+    assert calls.argv[0][-3:] == ["config", "--get", "core.sshCommand"]
+    assert calls.kwargs[0]["env"]["GIT_DIR"] == str(tmp_path)
+    assert calls.kwargs[1]["env"]["GIT_SSH_COMMAND"] == _SSH
+    assert calls.kwargs[0]["timeout"] == 60
+    assert calls.kwargs[1]["timeout"] == 60
+
+    calls = _Calls(_done(0, " ssh -o mine \n"), _done(0, "out\n"))
+    monkeypatch.setattr(subprocess, "run", calls)
+    pin["_remote"](tmp_path, "ls-remote")
+    assert "GIT_SSH_COMMAND" not in calls.kwargs[1]["env"]
 
 
 def test_a_non_link_is_refused_and_left_untouched(

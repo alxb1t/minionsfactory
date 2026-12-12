@@ -4,8 +4,12 @@ Real git and grep in a scratch repository. Why: 0066-plan-halts design D1.
 """
 
 import importlib.util
+import io
+import os
 import subprocess
 import sys
+import tarfile
+from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
 
@@ -524,3 +528,227 @@ def test_what_cannot_run_exits_2(
     monkeypatch.setattr(verify_check.subprocess, "run", slow)
     code, out = _run(root, search, capsys, monkeypatch)
     assert (code, out) == (2, "verify: cannot check — git archive timed out\n")
+
+
+_GIT = ["git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"]
+_GUARDED = {"GIT_NO_LAZY_FETCH": "1", "GIT_NO_REPLACE_OBJECTS": "1"}
+
+
+def _kwargs(env: dict[str, str] | None = None) -> dict[str, object]:
+    """Return the keywords the runner gives `subprocess.run` for a call run here."""
+    return {
+        "cwd": Path.cwd(),
+        "capture_output": True,
+        "encoding": "utf-8",
+        "env": {**(os.environ if env is None else env), **_GUARDED},
+        "errors": "replace",
+        "input": None,
+        "timeout": 60,
+    }
+
+
+def _answering(
+    monkeypatch: pytest.MonkeyPatch,
+    answer: Callable[[list[str]], subprocess.CompletedProcess[str]],
+) -> list[tuple[list[str], dict[str, object]]]:
+    seen: list[tuple[list[str], dict[str, object]]] = []
+
+    def run(argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        seen.append((argv, kwargs))
+        return answer(argv)
+
+    monkeypatch.setattr(subprocess, "run", run)
+    return seen
+
+
+def _done(
+    code: int = 0, out: str = "", err: str = ""
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.CompletedProcess([], code, out, err)
+
+
+def _tar(**members: bytes) -> bytes:
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w") as tar:
+        for name, data in members.items():
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            tar.addfile(info, io.BytesIO(data))
+    return buffer.getvalue()
+
+
+def test_pin_git_returns_stdout_and_runs_here_with_the_given_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen = _answering(monkeypatch, lambda argv: _done(0, "out\n"))
+    assert verify_check._git(["log", "-1"], "git log") == "out\n"
+    assert verify_check._git(["log"], "git log", {"ONLY": "this"}) == "out\n"
+    assert seen == [
+        (_GIT + ["log", "-1"], _kwargs()),
+        (_GIT + ["log"], _kwargs({"ONLY": "this"})),
+    ]
+
+
+def test_pin_git_stops_with_2_naming_what_failed_a_missing_git_and_a_timeout(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    boom = "�\n fatal: boom\nmore\n"
+    _answering(monkeypatch, lambda argv: _done(128, "", boom))
+    with pytest.raises(verify_check.Stop) as failed:
+        verify_check._git(["archive"], "git archive")
+    assert (failed.value.code, str(failed.value)) == (
+        2,
+        "verify: cannot check — git archive failed: �",
+    )
+    _answering(monkeypatch, lambda argv: _done(1, "", "\n fatal: boom\n"))
+    with pytest.raises(verify_check.Stop) as plain:
+        verify_check._git(["archive"], "git archive")
+    assert str(plain.value) == "verify: cannot check — git archive failed: fatal: boom"
+
+    def missing(*args: object, **kwargs: object) -> None:
+        raise FileNotFoundError(2, "No such file or directory")
+
+    monkeypatch.setattr(subprocess, "run", missing)
+    with pytest.raises(verify_check.Stop) as absent:
+        verify_check._git(["archive"], "git archive")
+    assert (absent.value.code, str(absent.value)) == (
+        2,
+        "verify: cannot check — git is missing",
+    )
+
+    def slow(*args: object, **kwargs: object) -> None:
+        raise subprocess.TimeoutExpired(["git"], 60)
+
+    monkeypatch.setattr(subprocess, "run", slow)
+    with pytest.raises(verify_check.Stop) as late:
+        verify_check._git(["read-tree", "HEAD"], "git read-tree")
+    assert str(late.value) == "verify: cannot check — git read-tree timed out"
+
+
+def test_pin_head_resolves_a_word_by_rev_parse(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen = _answering(monkeypatch, lambda argv: _done(0))
+    head = verify_check.Head(tmp_path)
+    assert head.resolves("main") is True
+    assert seen[0] == (_GIT + ["rev-parse", "--verify", "--quiet", "main"], _kwargs())
+    _answering(monkeypatch, lambda argv: _done(1))
+    assert head.resolves("nope") is False
+
+
+def _writes_the_tar(
+    data: bytes,
+) -> Callable[[list[str]], subprocess.CompletedProcess[str]]:
+    """Return an answer that writes `data` where `git archive -o` is told to."""
+
+    def answer(argv: list[str]) -> subprocess.CompletedProcess[str]:
+        Path(argv[argv.index("-o") + 1]).write_bytes(data)
+        return _done(0)
+
+    return answer
+
+
+def test_pin_head_exports_the_tar_git_archive_writes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen = _answering(monkeypatch, _writes_the_tar(_tar(**{"a.txt": b"a\n"})))
+    head = verify_check.Head(tmp_path)
+    tree = head.export()
+    assert tree == tmp_path / "tree"
+    assert (tree / "a.txt").read_text() == "a\n"
+    assert head.export() == tree
+    assert [argv for argv, _ in seen] == [
+        _GIT + ["archive", "--format=tar", "-o", str(tmp_path / "tree.tar"), "HEAD"]
+    ]
+
+
+def test_pin_head_a_link_out_of_the_tree_is_unparsed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w") as tar:
+        link = tarfile.TarInfo("out")
+        link.type = tarfile.SYMTYPE
+        link.linkname = "/etc/passwd"
+        tar.addfile(link)
+    _answering(monkeypatch, _writes_the_tar(buffer.getvalue()))
+    with pytest.raises(verify_check.Unparsed) as unparsed:
+        verify_check.Head(tmp_path).export()
+    assert str(unparsed.value).startswith("HEAD's tree holds a link out of it: ")
+
+
+def test_pin_head_indexes_head_in_a_scratch_index(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("MF_PIN_KEPT", "yes")
+    seen = _answering(monkeypatch, lambda argv: _done(0))
+    head = verify_check.Head(tmp_path)
+    env = head.index()
+    assert env["GIT_INDEX_FILE"] == str(tmp_path / "index")
+    assert env["MF_PIN_KEPT"] == "yes"
+    assert head.index() is env
+    assert [argv for argv, _ in seen] == [_GIT + ["read-tree", "HEAD"]]
+    assert seen[0][1]["env"] == {**env, **_GUARDED}
+
+
+def test_pin_head_runs_a_git_grep_of_a_revision_or_of_the_index(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    argv = ["git", "grep", "--no-color", "-n", "x"]
+    names = verify_check.Search(argv, [], [], "main", ["x"], "git grep")
+
+    def answer(called: list[str]) -> subprocess.CompletedProcess[str]:
+        if "rev-parse" in called:
+            return _done(0)
+        return _done(0, "a.py:1:x\n", "warn\n")
+
+    seen = _answering(monkeypatch, answer)
+    assert verify_check.Head(tmp_path).run(names) == ["a.py:1:x", "warn"]
+    assert [call for call, _ in seen] == [
+        _GIT + ["rev-parse", "--verify", "--quiet", "main"],
+        _GIT + argv[1:],
+    ]
+    assert seen[1][1] == _kwargs()
+
+    # a revision git cannot read is searched in the index of HEAD, `--cached`
+    def unread(called: list[str]) -> subprocess.CompletedProcess[str]:
+        if "rev-parse" in called:
+            return _done(1)
+        return _done(0, "a.py:1:x\n")
+
+    seen = _answering(monkeypatch, unread)
+    assert verify_check.Head(tmp_path).run(names) == ["a.py:1:x"]
+    assert [call for call, _ in seen][1:] == [
+        _GIT + ["read-tree", "HEAD"],
+        _GIT + ["grep", "--cached", "--no-color", "-n", "x"],
+    ]
+    assert seen[2][1]["env"] == {
+        **os.environ,
+        "GIT_INDEX_FILE": str(tmp_path / "index"),
+        **_GUARDED,
+    }
+
+
+def test_pin_head_a_git_grep_above_exit_1_is_unparsed_with_its_first_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    names = verify_check.Search(["git", "grep", "-n", "x"], [], [], None, ["x"], "")
+
+    def grep_exits(
+        code: int, err: str
+    ) -> Callable[[list[str]], subprocess.CompletedProcess[str]]:
+        def answer(called: list[str]) -> subprocess.CompletedProcess[str]:
+            return _done(0) if "read-tree" in called else _done(code, "", err)
+
+        return answer
+
+    _answering(monkeypatch, grep_exits(128, "fatal: bad\nmore\n"))
+    with pytest.raises(verify_check.Unparsed) as bad:
+        verify_check.Head(tmp_path).run(names)
+    assert str(bad.value) == "git grep failed: fatal: bad"
+    _answering(monkeypatch, grep_exits(2, ""))
+    with pytest.raises(verify_check.Unparsed) as silent:
+        verify_check.Head(tmp_path).run(names)
+    assert str(silent.value) == "git grep failed: no message"
+    _answering(monkeypatch, grep_exits(1, "nothing\n"))
+    assert verify_check.Head(tmp_path).run(names) == ["nothing"]

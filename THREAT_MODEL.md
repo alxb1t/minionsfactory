@@ -52,7 +52,10 @@ What a security review weighs MF's changes against. Read by the cut, build and c
   `stacked-on`, which narrows the build's gate check and diff coverage: the gate reads it through `git rev-parse` alone, and
   the conductor removes it before converge and the release, which judge against the default branch.
 - **The conductor runs outside the sandbox, and a worker can write the common directory**: its remote calls start from a
-  scratch repo in the home folder and read no repo's config, and its local git fetches no missing object,
+  scratch repo in the home folder and read no repo's config, and every local git call of the line runs through the
+  runner, `skills/mflib/git.py`, with no hook of the directory's, no lazy fetch and no replace object, so a worker's
+  hook file or `refs/replace` runs nothing and reads nothing it planted, while a `hook.*` key in the config is held by the
+  conductor's `CONFIG_PLAIN` check alone; its local git fetches no missing object,
   save a run's start, which fetches `origin`'s default branch through that scratch repo into the primary's objects and
   fast-forwards the local branch, overwriting no ignored file and merging nothing. A run keeps `origin`'s URLs in the home folder before its first worker: while
   `origin` differs from them, no remote call of `conduct.py` runs, in that run or a later one, until a person repoints it
@@ -180,7 +183,7 @@ round. A test module stays off it: conformance judges every test edit under *Gat
 hooks reshape the whole run, is on it.
 
 - `skills/*/scripts/*` — the bundled scripts, the conductor's among them, run on the operator's machine.
-- `skills/mflib/*` — the shared home: the port to the OS, the layout of the run directory and of the home folder, and the formats of the state files — the staged write, the status log, the findings files, `findings.py`, the debt cards under `.factory/debt/`, `debtfile.py`, the run log, `runlog.py`, the claim, `claim.py`, the models file, `modelsfile.py`, the marks of a change's folder, `marks.py`, the kept files, kept.py, the pin's files and the read of `ship.toml` among them, the price table, `prices.py`, and the home queue, `queue.py`, each following no link, the git runner, `git.py`, which runs the conductor's and integrate's git, the remote door's calls from the scratch repo among them, with no hook and no lazy fetch and the `env` it is given taken whole, and the old forms of a run, `eras.py`, which reads and writes nothing, reads `layout.py`'s old names and no disk, and which no station loads — loaded by the scripts that run on the operator's machine.
+- `skills/mflib/*` — the shared home: the port to the OS, the layout of the run directory and of the home folder, and the formats of the state files — the staged write, the status log, the findings files, `findings.py`, the debt cards under `.factory/debt/`, `debtfile.py`, the run log, `runlog.py`, the claim, `claim.py`, the models file, `modelsfile.py`, the marks of a change's folder, `marks.py`, the kept files, kept.py, the pin's files and the read of `ship.toml` among them, the price table, `prices.py`, and the home queue, `queue.py`, each following no link, the git runner, `git.py`, which runs every local git call of the line, the remote door's calls from the scratch repo among them, with no hook, no lazy fetch and no replace object and the `env` it is given taken whole, a structure rule holding every other wrapper out, and the old forms of a run, `eras.py`, which reads and writes nothing, reads `layout.py`'s old names and no disk, and which no station loads — loaded by the scripts that run on the operator's machine.
 - `scripts/*` — the metric scripts the gate and the collector run, the setup script a cloud environment runs as root, and
   `scripts/release_tags.py`, which CI's `tag` job runs with the workflow's one write token.
 - `skills/mf-bootstrap/assets/*` — what a new repo's gate, ignore list and threat model start from.
@@ -226,7 +229,7 @@ hooks reshape the whole run, is on it.
 - A malicious operator, and the host CLI's own security.
 - **A worker steering the conductor through what it may write.** A worker must write `.git`, its worktree and the run directory,
   and the unsandboxed conductor reads them: git config, worktree entries, the claim. A hostile worker may influence the conductor
-  this way. The run directory's `models.toml` and `debt.record` are in it: the record names the commits of the scripts
+  this way; every local git call of the line runs through the runner with no hook of the directory's, no lazy fetch and no replace object. The run directory's `models.toml` and `debt.record` are in it: the record names the commits of the scripts
   ([D92](docs/decisions.md#d92--the-debt-is-committed-cards-under-factorydebt)), and stops a confused worker, not a hostile
   one. The person accepted this class on 2026-11-01, for confused and prompt-injected agents, with
   credentials denied on Claude; a Codex worker reads `~`, its network off. A route in this class is carded; only a new
@@ -293,7 +296,7 @@ Carded in `.factory/debt/`, and in `.minions/debt.md` while it stands, accepted 
 - The config race, what is left: a run's remote calls are out of the race, and `merge_in`
   compares the config again right before its commit; its local `status`, `merge` and `commit` still read the repo's config
   after the refusal. `integrate.py`'s `delta`, `changelog`, `decisions` and `replay` start their
-  own git there, with no hook and no lazy fetch, so a filter or merge driver set in that race can still run.
+  own git there, through the runner with no hook, no lazy fetch and no replace object, so a filter or merge driver set in that race can still run.
 - A cutter is given the run directory alone, `.factory/local`, whose parent `.factory` holds tracked files; in a
   repository not yet moved it is `.minions`, and the primary, its parent, is every other worker's. `_run_dir` refuses a
   link or no folder at any part as it builds the cutter's command

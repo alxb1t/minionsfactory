@@ -3472,12 +3472,12 @@ def _temp_folder(prefix: str) -> Path:
     Why: 0111-sandbox-tmp design D2.
     """
     parent = Path(os.environ.get("TMPDIR") or "/tmp")  # noqa: S108
-    inside = subprocess.run(
-        ["git", "-C", str(parent), "rev-parse", "--git-dir"],
-        stdin=subprocess.DEVNULL,
-        capture_output=True,
-        timeout=GIT_TIMEOUT,
-    )
+    try:
+        inside = mflib.git.run(
+            Path(), "-C", str(parent), "rev-parse", "--git-dir", timeout=GIT_TIMEOUT
+        )
+    except mflib.git.Unavailable as error:
+        raise Stop(2, f"conduct: cannot run — {error}") from None
     if inside.returncode == 0:
         raise Stop(
             2, f"conduct: cannot run — TMPDIR {parent} lies inside a git repository"
@@ -7882,16 +7882,10 @@ def _tip_skip(primary: Path, tip: str) -> str | None:
 def _git_input(cwd: Path, text: str, *args: str) -> str:
     """Return a git command's stdout, `text` its stdin; a failure stops with exit 2."""
     try:
-        done = subprocess.run(
-            ["git", *mflib.git.NO_HOOKS, *args],
-            cwd=cwd,
-            input=text,
-            capture_output=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=GIT_TIMEOUT,
-        )
-    except (OSError, subprocess.TimeoutExpired) as error:
+        done = mflib.git.run(cwd, *args, input=text, timeout=GIT_TIMEOUT)
+    except mflib.git.Unavailable as error:
+        raise Stop(2, f"conduct: cannot run — {error}") from None
+    except OSError as error:
         raise Stop(2, f"conduct: cannot run — git {args[0]}: {error}") from None
     if done.returncode != 0:
         raise Stop(2, f"conduct: cannot run — git {args[0]} failed: {_why(done)}")

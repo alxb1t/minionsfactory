@@ -12,6 +12,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import pytest
 from old_layout import ENTRIES, LOG, ROLES, plant
@@ -1088,3 +1089,161 @@ def test_the_backlog_is_read_from_the_primary_run_directory(tmp_path: Path) -> N
     _write(primary, {".factory/debt/0025-C1.md": "- **0025·C1 — z**\n"})
     _write(worktree, {".factory/debt/0026-D1.md": "- **0026·D1 — w**\n"})
     assert _load("debt").cards(worktree) == 3
+
+
+def _recorded(
+    monkeypatch: pytest.MonkeyPatch, *done: subprocess.CompletedProcess[str]
+) -> list[tuple[list[str], dict[str, object]]]:
+    seen: list[tuple[list[str], dict[str, object]]] = []
+
+    def run(argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        seen.append((argv, kwargs))
+        result = done[len(seen) - 1]
+        if kwargs.get("check") and result.returncode:
+            raise subprocess.CalledProcessError(
+                result.returncode, argv, result.stdout, result.stderr
+            )
+        return result
+
+    monkeypatch.setattr(subprocess, "run", run)
+    return seen
+
+
+_HOOKED = ["git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"]
+
+
+def _kwargs(cwd: Path) -> dict[str, object]:
+    """Return the keywords the runner gives `subprocess.run` for `run.py`'s calls."""
+    guards = {"GIT_NO_LAZY_FETCH": "1", "GIT_NO_REPLACE_OBJECTS": "1"}
+    return {
+        "cwd": cwd,
+        "capture_output": True,
+        "encoding": "utf-8",
+        "env": {**os.environ, **guards},
+        "errors": "replace",
+        "input": None,
+        "timeout": 600,
+    }
+
+
+def test_pin_run_git_returns_the_stripped_stdout_and_raises_on_a_failed_exit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run = _load("run")
+    seen = _recorded(
+        monkeypatch,
+        subprocess.CompletedProcess([], 0, " out \n", ""),
+        subprocess.CompletedProcess([], 128, "", "fatal: boom\n"),
+    )
+    assert run._git(tmp_path, "log", "-1") == "out"
+    assert seen == [([*_HOOKED, "log", "-1"], _kwargs(tmp_path))]
+    with pytest.raises(subprocess.CalledProcessError) as failed:
+        run._git(tmp_path, "log")
+    assert (failed.value.returncode, failed.value.stderr) == (128, "fatal: boom\n")
+
+
+def test_pin_run_git_a_missing_git_and_a_timeout_are_os_errors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run = _load("run")
+
+    def missing(*args: object, **kwargs: object) -> None:
+        raise FileNotFoundError(2, "No such file or directory")
+
+    monkeypatch.setattr(subprocess, "run", missing)
+    with pytest.raises(OSError, match=r"^git is missing$"):
+        run._git(tmp_path, "log")
+
+    def slow(*args: object, **kwargs: object) -> None:
+        raise subprocess.TimeoutExpired(["git"], 600)
+
+    monkeypatch.setattr(subprocess, "run", slow)
+    with pytest.raises(OSError, match=r"^git log timed out$"):
+        run._git(tmp_path, "log")
+
+
+def test_pin_conformance_and_debt_run_git_through_the_runner(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen = _recorded(
+        monkeypatch,
+        subprocess.CompletedProcess([], 0, "a\nb\n", ""),
+        subprocess.CompletedProcess([], 0, f"{tmp_path}/.git\n", ""),
+        subprocess.CompletedProcess([], 128, "", "fatal: boom\n"),
+    )
+    assert _load("conformance")._git(tmp_path, "ls-files") == "a\nb\n"
+    assert seen[0] == ([*_HOOKED, "ls-files"], _kwargs(tmp_path))
+    _load("debt").cards(tmp_path)
+    assert seen[1][0][:5] == _HOOKED
+    assert seen[1][1]["env"] == _kwargs(tmp_path)["env"]
+    with pytest.raises(subprocess.CalledProcessError):
+        _load("conformance")._git(tmp_path, "log")
+
+
+def test_pin_conformance_a_missing_git_is_an_os_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def missing(*args: object, **kwargs: object) -> None:
+        raise FileNotFoundError(2, "No such file or directory")
+
+    monkeypatch.setattr(subprocess, "run", missing)
+    with pytest.raises(OSError, match=r"^git is missing$"):
+        _load("conformance")._git(tmp_path, "log")
+
+
+def test_pin_debt_a_missing_git_is_an_os_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def missing(*args: object, **kwargs: object) -> None:
+        raise FileNotFoundError(2, "No such file or directory")
+
+    monkeypatch.setattr(subprocess, "run", missing)
+    with pytest.raises(OSError, match=r"^git is missing$"):
+        _load("debt").cards(tmp_path)
+
+
+def _version(run: ModuleType, root: Path, monkeypatch: pytest.MonkeyPatch) -> Any:  # noqa: ANN401
+    version = run.Version.__new__(run.Version)
+    version.root, version.change = root, "0001-x"
+    version.base, version.head = "base", "head"
+    version.primary = root
+    monkeypatch.setattr(run.mflib.marks, "done_head", lambda primary, change: "built")
+    return version
+
+
+def test_pin_run_commits_ask_merge_base_then_count_the_first_parent_span(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run = _load("run")
+    version = _version(run, tmp_path, monkeypatch)
+    seen = _recorded(
+        monkeypatch,
+        subprocess.CompletedProcess([], 0, "", ""),
+        subprocess.CompletedProcess([], 0, "3\n", ""),
+        subprocess.CompletedProcess([], 0, "", ""),
+        subprocess.CompletedProcess([], 0, "1\n", ""),
+    )
+    assert version.commits(False) == 3
+    assert seen[0] == (
+        [*_HOOKED, "merge-base", "--is-ancestor", "built", "head"],
+        _kwargs(tmp_path),
+    )
+    assert seen[1][0] == [
+        *(*_HOOKED, "rev-list", "--first-parent", "--no-merges", "--count"),
+        "base..built",
+    ]
+    assert version.commits(True) == 1
+    assert seen[3][0][-1] == "built..head"
+
+
+def test_pin_run_commits_name_a_head_that_is_not_in_the_history(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run = _load("run")
+    version = _version(run, tmp_path, monkeypatch)
+    _recorded(monkeypatch, subprocess.CompletedProcess([], 1, "", ""))
+    with pytest.raises(run.Gap) as gap:
+        version.commits(True)
+    assert str(gap.value) == (
+        f"0001-x/{run.mflib.marks.BUILD_DONE}'s head is not in the version's history"
+    )

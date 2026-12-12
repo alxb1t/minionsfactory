@@ -5,6 +5,7 @@ Why: 0105-converge-switches design D3.
 """
 
 import importlib.util
+import os
 import subprocess
 import sys
 from datetime import date
@@ -283,3 +284,56 @@ def test_fix_ids_skip_stub_keeps_a_malformed_file(tmp_path: Path) -> None:
     stub.write_text(_PIN_CLEAN + _pin_status("verified"))
     skip_stub.write(stub, "stub\n")
     assert stub.read_text() == "stub\n"
+
+
+def test_pin_git_returns_stripped_output_and_stops_on_a_failed_exit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[tuple[list[str], dict[str, object]]] = []
+    done = subprocess.CompletedProcess([], 0, "  out\n", "")
+
+    def run(argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        seen.append((argv, kwargs))
+        return done
+
+    monkeypatch.setattr(subprocess, "run", run)
+    assert skip_stub._git("rev-parse", "HEAD", cwd=tmp_path) == "out"
+    assert skip_stub._git("status") == "out"
+    hooked = ["git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"]
+    kwargs = {
+        "capture_output": True,
+        "encoding": "utf-8",
+        "env": {**os.environ, "GIT_NO_LAZY_FETCH": "1", "GIT_NO_REPLACE_OBJECTS": "1"},
+        "errors": "replace",
+        "input": None,
+        "timeout": 600,
+    }
+    assert seen == [
+        ([*hooked, "rev-parse", "HEAD"], {"cwd": tmp_path, **kwargs}),
+        ([*hooked, "status"], {"cwd": Path(), **kwargs}),
+    ]
+
+    done = subprocess.CompletedProcess([], 128, "", "fatal: no\n")
+    with pytest.raises(skip_stub.Stop) as stopped:
+        skip_stub._git("status")
+    assert str(stopped.value) == "no repository with a commit here"
+
+
+def test_pin_git_a_missing_git_and_a_timeout_stop(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def missing(*args: object, **kwargs: object) -> None:
+        raise FileNotFoundError("git")
+
+    monkeypatch.setattr(subprocess, "run", missing)
+    with pytest.raises(skip_stub.Stop) as absent:
+        skip_stub._git("status")
+    assert str(absent.value) == "git is missing"
+
+    def slow(*args: object, **kwargs: object) -> None:
+        raise subprocess.TimeoutExpired(["git"], 600)
+
+    monkeypatch.setattr(subprocess, "run", slow)
+    with pytest.raises(skip_stub.Stop) as late:
+        skip_stub._git("status")
+    assert str(late.value) == "git status timed out"

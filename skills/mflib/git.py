@@ -22,7 +22,7 @@ RUN_OPTIONS = (
 
 
 class Unavailable(Exception):
-    """Git could not run: it is missing or timed out; the message says which."""
+    """Git could not run: it or `cwd` is missing, or it timed out; the text says."""
 
 
 def run(
@@ -30,10 +30,12 @@ def run(
     *args: str,
     env: dict[str, str] | None = None,
     timeout: int = line.GIT_TIMEOUT,
+    input: str | None = None,
 ) -> subprocess.CompletedProcess[str]:
     """Return a finished git command run in `cwd`, whatever its exit.
 
-    A given `env` is taken whole, else `os.environ`; `GIT_NO_LAZY_FETCH` is set over it.
+    A given `env` is taken whole, else `os.environ`; `GIT_NO_LAZY_FETCH` and
+    `GIT_NO_REPLACE_OBJECTS` are set over it. `input` is the command's stdin.
     """
     try:
         return subprocess.run(
@@ -41,11 +43,32 @@ def run(
             cwd=cwd,
             capture_output=True,
             encoding="utf-8",
-            env={**(os.environ if env is None else env), "GIT_NO_LAZY_FETCH": "1"},
+            env={
+                **(os.environ if env is None else env),
+                "GIT_NO_LAZY_FETCH": "1",
+                "GIT_NO_REPLACE_OBJECTS": "1",
+            },
             errors="replace",
+            input=input,
             timeout=timeout,
         )
-    except FileNotFoundError:
+    except FileNotFoundError as error:
+        if not cwd.is_dir():
+            raise Unavailable(f"git {_command(args)}: {error}") from None
         raise Unavailable("git is missing") from None
     except subprocess.TimeoutExpired:
-        raise Unavailable(f"git {args[0]} timed out") from None
+        raise Unavailable(f"git {_command(args)} timed out") from None
+
+
+def _command(args: tuple[str, ...]) -> str:
+    """Return the git command of `args`: the first word that is no `-c` or `-C` option.
+
+    e.g. ("-c", "tag.gpgsign=false", "tag") → "tag"
+    """
+    words = iter(args)
+    for word in words:
+        if word in ("-c", "-C"):
+            next(words, None)
+        else:
+            return word
+    return ""

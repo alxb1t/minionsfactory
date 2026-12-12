@@ -4,6 +4,7 @@ Each repository made under `tmp_path`. Why: 0181-autonomous-plan design D25 and 
 """
 
 import importlib.util
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -198,3 +199,71 @@ def test_the_tracked_plan_files_name_nothing_outside(
     for path in files:
         assert brief_check.main(["--outside", str(path)]) == 0, path
         assert capsys.readouterr().out == "", path
+
+
+def test_pin_git_returns_stdout_under_its_options(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: list[tuple[list[str], dict[str, object]]] = []
+
+    def run(argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        seen.append((argv, kwargs))
+        return subprocess.CompletedProcess(argv, 0, "out\n", "")
+
+    monkeypatch.setattr(subprocess, "run", run)
+    assert roadmap.git("show", "HEAD:a") == "out\n"
+    assert seen == [
+        (
+            ["git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"]
+            + ["show", "HEAD:a"],
+            {
+                "cwd": Path(),
+                "capture_output": True,
+                "encoding": "utf-8",
+                "env": {
+                    **os.environ,
+                    "GIT_NO_LAZY_FETCH": "1",
+                    "GIT_NO_REPLACE_OBJECTS": "1",
+                },
+                "errors": "replace",
+                "input": None,
+                "timeout": 60,
+            },
+        )
+    ]
+
+
+def test_pin_git_refuses_with_the_stripped_stderr_or_the_cannot_run_line(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def failed(argv: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(argv, 128, "", "  fatal: boom\n")
+
+    monkeypatch.setattr(subprocess, "run", failed)
+    with pytest.raises(roadmap.Refused) as refused:
+        roadmap.git("show", "HEAD:a")
+    assert str(refused.value) == "fatal: boom"
+
+    def missing(*args: object, **kwargs: object) -> None:
+        raise FileNotFoundError(2, "No such file or directory")
+
+    monkeypatch.setattr(subprocess, "run", missing)
+    with pytest.raises(roadmap.Refused) as absent:
+        roadmap.git("show", "HEAD:a")
+    assert str(absent.value) == "cannot run git: git is missing"
+
+    def slow(*args: object, **kwargs: object) -> None:
+        raise subprocess.TimeoutExpired(["git", "show"], 60)
+
+    monkeypatch.setattr(subprocess, "run", slow)
+    with pytest.raises(roadmap.Refused) as late:
+        roadmap.git("show", "HEAD:a")
+    assert str(late.value) == "cannot run git: git show timed out"
+
+    def denied(*args: object, **kwargs: object) -> None:
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(subprocess, "run", denied)
+    with pytest.raises(roadmap.Refused) as refused_start:
+        roadmap.git("show", "HEAD:a")
+    assert str(refused_start.value) == "cannot run git: [Errno 13] Permission denied"

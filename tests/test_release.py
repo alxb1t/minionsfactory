@@ -7,6 +7,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import os
 import subprocess
 import sys
 from collections.abc import Callable
@@ -200,19 +201,26 @@ def test_the_script_runs_as_a_command(repo: Repo) -> None:
     )
 
 
-def test_the_git_helper_adds_the_run_options(repo: Repo) -> None:
+def test_the_git_helper_adds_the_run_options(
+    repo: Repo, monkeypatch: pytest.MonkeyPatch
+) -> None:
     git, stop = repo.ns.Git, repo.ns.Stop
-    assert git(repo.root).argv("status") == ["git", "status"]
-    run = git(repo.root, True).argv("status")
+    real = subprocess.run
+    calls = _Calls(subprocess.CompletedProcess([], 0, "", ""))
+    monkeypatch.setattr(subprocess, "run", calls)
+    git(repo.root).result("status")
+    git(repo.root, True).result("status")
+    plain, run = calls.argv
+    assert plain[-1] == "status"
+    assert "commit.gpgsign=false" not in plain
     options = (
         *("-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"),
         *("-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"),
     )
-    assert run == ["git", *options, "status"]
-    assert "commit.gpgsign=false" in run
-    assert "tag.gpgsign=false" in run
-    assert "core.hooksPath=/dev/null" in run
-    assert "core.fsmonitor=false" in run
+    assert run[-1] == "status"
+    assert all(option in run for option in options)
+    assert run[run.index("status") - len(options) : run.index("status")] == [*options]
+    monkeypatch.setattr(subprocess, "run", real)
     assert git(repo.root, True).out("rev-parse", "HEAD").strip() == repo.head
     assert git(repo.root).ok("rev-parse", "HEAD")
     assert not git(repo.root).ok("rev-parse", "no-such-rev")
@@ -237,6 +245,119 @@ def test_a_command_that_cannot_start_or_runs_long_cannot_run(
             repo.ns._exec(["git"], repo.root, "git x")
         assert failed.value.code == 2
         assert said in str(failed.value)
+
+
+class _Calls:
+    """A stand-in for `subprocess.run`: records each call, returns `done`."""
+
+    def __init__(self, done: subprocess.CompletedProcess[str]) -> None:
+        self.done = done
+        self.argv: list[list[str]] = []
+        self.kwargs: list[dict[str, object]] = []
+
+    def __call__(
+        self,
+        argv: list[str],
+        **kwargs: object,
+    ) -> subprocess.CompletedProcess[str]:
+        self.argv.append(argv)
+        self.kwargs.append(kwargs)
+        return self.done
+
+
+def test_the_git_helper_pins_its_call_and_its_results(
+    repo: Repo, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    git, stop = repo.ns.Git, repo.ns.Stop
+    calls = _Calls(subprocess.CompletedProcess([], 0, "out\n", ""))
+    monkeypatch.setattr(subprocess, "run", calls)
+    assert git(repo.root).result("status", "-s").stdout == "out\n"
+    assert git(repo.root).out("log") == "out\n"
+    assert git(repo.root).ok("log")
+    assert calls.kwargs[0] == {
+        "cwd": repo.root,
+        "capture_output": True,
+        "encoding": "utf-8",
+        "env": {
+            **os.environ,
+            "GIT_NO_LAZY_FETCH": "1",
+            "GIT_NO_REPLACE_OBJECTS": "1",
+        },
+        "errors": "replace",
+        "input": None,
+        "timeout": 60,
+    }
+    assert calls.argv[0][0] == "git"
+    assert calls.argv[0][-2:] == ["status", "-s"]
+    assert "commit.gpgsign=false" not in calls.argv[0]
+
+    # the run options stand ahead of the arguments under `--run` and not otherwise
+    git(repo.root, True).result("status")
+    options = calls.argv[3][1:-1]
+    assert options[4:8] == ["-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"]
+    assert "core.hooksPath=/dev/null" in options
+    assert "core.fsmonitor=false" in options
+    assert calls.argv[3][-1] == "status"
+
+    # a failed exit reads the last line of stdout and stderr, else its exit
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        _Calls(subprocess.CompletedProcess([], 1, "first\n", "boom\n \n")),
+    )
+    assert not git(repo.root).ok("log")
+    with pytest.raises(stop) as failed:
+        git(repo.root).out("log", "-1")
+    assert (failed.value.code, str(failed.value)) == (
+        2,
+        "release: cannot run — git log failed: boom",
+    )
+    monkeypatch.setattr(
+        subprocess, "run", _Calls(subprocess.CompletedProcess([], 4, "", " \n"))
+    )
+    with pytest.raises(stop) as silent:
+        git(repo.root).out("log")
+    assert str(silent.value) == "release: cannot run — git log failed: exit 4"
+
+
+def test_the_git_helper_pins_a_missing_git_and_a_timeout(
+    repo: Repo, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def start(*_: object, **__: object) -> None:
+        raise FileNotFoundError(2, "No such file or directory")
+
+    def long(*_: object, **__: object) -> None:
+        raise subprocess.TimeoutExpired("git", 1)
+
+    monkeypatch.setattr(subprocess, "run", start)
+    with pytest.raises(repo.ns.Stop) as missing:
+        repo.ns.Git(repo.root).result("status")
+    assert (missing.value.code, str(missing.value)) == (
+        2,
+        "release: cannot run — git is missing",
+    )
+    monkeypatch.setattr(subprocess, "run", long)
+    with pytest.raises(repo.ns.Stop) as slow:
+        repo.ns.Git(repo.root).ok("fetch")
+    assert (slow.value.code, str(slow.value)) == (
+        2,
+        "release: cannot run — git fetch timed out",
+    )
+    # under a run the options stand ahead of the command; the stop still names it
+    with pytest.raises(repo.ns.Stop) as under_run:
+        repo.ns.Git(repo.root, run=True).ok("tag")
+    assert str(under_run.value) == "release: cannot run — git tag timed out"
+
+    def refused(*_: object, **__: object) -> None:
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(subprocess, "run", refused)
+    with pytest.raises(repo.ns.Stop) as denied:
+        repo.ns.Git(repo.root).result("status")
+    assert (denied.value.code, str(denied.value)) == (
+        2,
+        "release: cannot run — git status could not run: Permission denied",
+    )
 
 
 def test_pre_halts_on_an_old_layout(repo: Repo) -> None:
@@ -1239,12 +1360,15 @@ def _host_config_off(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.mark.slow
-def test_finish_halts_on_a_tree_dirty_after_the_commit(
-    repo: Repo, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _host_config_off(monkeypatch)
+def test_finish_halts_on_a_tree_dirty_after_the_commit(repo: Repo) -> None:
     repo.ready()
-    _hook(repo, "post-commit", "echo x > stray.txt\n")
+    sealed = repo.ns._sealed
+
+    def stray(*args: object) -> None:
+        sealed(*args)
+        (repo.root / "stray.txt").write_text("x\n")
+
+    repo.swap("_sealed", stray)
     code, lines = repo.finish()
     assert (code, lines[-1]) == (
         1,
@@ -1305,8 +1429,8 @@ def _signing(repo: Repo, key: str) -> None:
     repo.git("config", "gpg.program", str(repo.fakes / "no-such-gpg"))
 
 
-_GUARDS: dict[str, tuple[Callable[[Repo], None], str]] = {
-    "hook": (lambda r: _hook(r, "pre-commit", "exit 1\n"), "git commit"),
+_GUARDS: dict[str, tuple[Callable[[Repo], None], str | None]] = {
+    "hook": (lambda r: _hook(r, "pre-commit", "exit 1\n"), None),
     "commit-sign": (lambda r: _signing(r, "commit.gpgsign"), "git commit"),
     "tag-sign": (lambda r: _signing(r, "tag.gpgsign"), "git tag"),
 }
@@ -1323,7 +1447,7 @@ def test_finish_under_run_signs_nothing_and_runs_no_hook(
     setup, failing = _GUARDS[guard]
     setup(repo)
     code, lines = repo.finish(*(["--run"] if run else []))
-    if run:
+    if run or failing is None:
         assert (code, lines[-1]) == (0, DONE)
         assert "BEGIN PGP" not in repo.git("cat-file", "-p", "v0.2.0")
     else:
