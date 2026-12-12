@@ -9,7 +9,7 @@ Every local git call runs through the home's runner: pin each wrapper, move them
 - [x] 3 — converge · hard
 - [x] 4 — the rest · moderate
 - [x] 5 — the record · moderate
-- [ ] 6 — debt's missing git · moderate
+- [x] 6 — debt's missing git · moderate
 
 ## 1 — pins
 
@@ -102,5 +102,5 @@ A rule holds it, and the record says it, per [D4](design.md#d4), [D11](design.md
 
 Round 1's S1 moved `scripts/metrics/conformance.py` and `scripts/metrics/debt.py` onto the runner and out of `GIT_SITES`; `debt.cards`' arm that turns `Unavailable` into `OSError` is reached by no test, and the gate's changed-line coverage fails on it. The test's pass shows the arm reached, as `Unavailable` is no `OSError` and only that arm raises one with this text; `make check` holds the rest of the test file, and `make gate`, longer than the plan check's limit, runs at the close.
 
-- [ ] 6.1 In `tests/test_metric_scripts.py`, beside `test_pin_conformance_a_missing_git_is_an_os_error`, add `test_pin_debt_a_missing_git_is_an_os_error`: with `subprocess.run` raising `FileNotFoundError`, `debt.cards` raises `OSError` matching `^git is missing$`.
+- [x] 6.1 In `tests/test_metric_scripts.py`, beside `test_pin_conformance_a_missing_git_is_an_os_error`, add `test_pin_debt_a_missing_git_is_an_os_error`: with `subprocess.run` raising `FileNotFoundError`, `debt.cards` raises `OSError` matching `^git is missing$`.
   Verify: `uv run pytest tests/test_metric_scripts.py -q -k debt_a_missing_git` exits `0` with `1 passed`; `make check` exits `0`.

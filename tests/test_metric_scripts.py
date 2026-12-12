@@ -1191,6 +1191,17 @@ def test_pin_conformance_a_missing_git_is_an_os_error(
         _load("conformance")._git(tmp_path, "log")
 
 
+def test_pin_debt_a_missing_git_is_an_os_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def missing(*args: object, **kwargs: object) -> None:
+        raise FileNotFoundError(2, "No such file or directory")
+
+    monkeypatch.setattr(subprocess, "run", missing)
+    with pytest.raises(OSError, match=r"^git is missing$"):
+        _load("debt").cards(tmp_path)
+
+
 def _version(run: ModuleType, root: Path, monkeypatch: pytest.MonkeyPatch) -> Any:  # noqa: ANN401
     version = run.Version.__new__(run.Version)
     version.root, version.change = root, "0001-x"
