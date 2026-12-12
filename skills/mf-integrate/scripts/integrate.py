@@ -22,10 +22,11 @@ import mflib.findings
 import mflib.layout
 import mflib.line
 import mflib.marks
+import mflib.progress
+import mflib.proposal
 
 TIMEOUT_SECONDS = 60
 CHANGE_ID = mflib.line.CHANGE_ID
-PROGRESS = re.compile(r"^- \[([ x])\] (\d+) — ", re.MULTILINE)
 RELEASE = mflib.commits.RELEASE
 UNRELEASED = re.compile(r"^## \[Unreleased\]\n", re.MULTILINE)
 RELEASED = re.compile(r"^## \[", re.MULTILINE)
@@ -105,15 +106,6 @@ def default_branch(cwd: Path) -> str:
     return ref.strip().removeprefix("origin/") if ref else "main"
 
 
-def _after(text: str) -> list[str]:
-    r"""Return the change ids a proposal's `after:` names.
-
-    e.g. "---\nafter: [0047-x, 0048-y]\n---\n" → ["0047-x", "0048-y"]
-    """
-    found = re.search(r"^after:\s*\[(.*)\]", text.split("\n---", 1)[0], re.MULTILINE)
-    return re.findall(r"[^,\s]+", found[1]) if found else []
-
-
 def _shipped(cwd: Path, rev: str, change: str) -> bool:
     """Return whether `rev` holds the change's archive folder."""
     path = f"{rev}:openspec/changes/archive/{change}"
@@ -169,14 +161,13 @@ def unready(cwd: Path, change: str, tree: Path | None) -> str | None:
     if tree is None:
         return "no worktree"
     tasks = _show(cwd, change, f"openspec/changes/{change}/tasks.md") or ""
-    boxes = PROGRESS.findall(tasks)
-    if not boxes:
+    found = mflib.progress.phases(tasks)
+    if not found:
         return "tasks.md has no ## Progress list"
-    unticked = [number for mark, number in boxes if mark != "x"]
-    if unticked:
-        return f"phase {unticked[0]} unticked"
+    if unticked := mflib.progress.unticked(found):
+        return f"phase {unticked[0].number} unticked"
     proposal = _show(cwd, change, f"openspec/changes/{change}/proposal.md") or ""
-    for dependency in _after(proposal):
+    for dependency in mflib.proposal.named(proposal, "after"):
         if not _shipped(cwd, change, dependency):
             return f"after {dependency}"
     primary = _primary(cwd)

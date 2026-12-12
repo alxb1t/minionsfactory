@@ -45,8 +45,6 @@ PRIVATE_REACH: frozenset[tuple[str, str]] = frozenset(
         ("viewer.py", "_build_halt"),
         ("viewer.py", "_claim"),
         ("viewer.py", "_maybe"),
-        ("viewer.py", "_progress"),
-        ("viewer.py", "_rating"),
     }
 )
 OS_NAMES: frozenset[tuple[str, str]] = frozenset(

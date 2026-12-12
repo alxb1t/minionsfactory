@@ -25,6 +25,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import mflib.halts
 import mflib.layout
 import mflib.line
+import mflib.progress
+import mflib.proposal
 
 TIMEOUT_SECONDS = 600
 HERE = Path(__file__).resolve().parent
@@ -34,9 +36,6 @@ CONVERGE = HERE.parents[1] / "mf-converge" / "scripts"
 GATE_CHECK = CONVERGE / "gate_check.py"
 PLAN_CHECK = CONVERGE / "plan_check.py"
 CHANGE_ID = mflib.line.CHANGE_ID
-PROGRESS = re.compile(r"^- \[[ x]\] (\d+) — (.+)$")
-PHASE = re.compile(r"(\d+) — ")
-PERSON_PHASE = re.compile(r"\*\*HUMAN")
 SUBTASK = re.compile(r"- \[[ x]\] (\d+\.\d+\b.*)$")
 DEFINED = re.compile(r"^### ([A-Z]\d+)\b")
 SKIP_SPECS = re.compile(r"^skip_specs:\s*true\s*$", re.MULTILINE)
@@ -312,32 +311,23 @@ def headings(text: str) -> list[str]:
     return [line[3:].strip() for _, line in prose_lines(text) if line.startswith("## ")]
 
 
-def section(text: str, title: str) -> list[str] | None:
-    """Return the stripped, non-blank lines under `## <title>`, or None without it."""
+def _under(text: str, title: str) -> list[str] | None:
+    """Return the right-stripped lines under `## <title>`, or None without it."""
     found: list[str] | None = None
     for _, line in prose_lines(text):
         if line.startswith("## "):
             if found is not None:
                 break
             found = [] if line[3:].strip() == title else None
-        elif found is not None and line.strip():
-            found.append(line.strip())
+        elif found is not None:
+            found.append(line.rstrip())
     return found
 
 
-def frontmatter(text: str) -> dict[str, str]:
-    """Return the `key: value` pairs of a leading `---` block."""
-    lines = text.splitlines()
-    if lines[:1] != ["---"]:
-        return {}
-    pairs: dict[str, str] = {}
-    for line in lines[1:]:
-        if line.strip() == "---":
-            break
-        key, colon, value = line.partition(":")
-        if colon:
-            pairs[key.strip()] = value.strip()
-    return pairs
+def section(text: str, title: str) -> list[str] | None:
+    """Return the stripped, non-blank lines under `## <title>`, or None without it."""
+    found = _under(text, title)
+    return None if found is None else [line.strip() for line in found if line.strip()]
 
 
 def masked(line: str) -> str:
@@ -404,22 +394,21 @@ def row_i4(change: Change, plan: dict[str, Any]) -> str | None:
     ):
         problems.append("`## Progress` does not follow the title and its line")
     sections = {
-        int(m[1])
+        int(digits)
         for _, line in prose_lines(change.tasks)
-        if line.startswith("## ") and (m := PHASE.match(line[3:]))
+        if line.startswith("## ") and (digits := mflib.progress.heading(line[3:]))
     }
-    listed = section(change.tasks, "Progress") or []
-    phases = [m for line in listed if (m := PROGRESS.match(line))]
+    phases = mflib.progress.phases(change.tasks)
     if not phases:
         problems.append("`## Progress` lists no phase")
     for phase in phases:
-        if not phase[2].endswith(
-            tuple(f" · {rating}" for rating in mflib.line.RATINGS)
-        ):
-            problems.append(f"phase {phase[1]} lacks ` · moderate` or ` · hard`")
-        if int(phase[1]) not in sections:
-            problems.append(f"phase {phase[1]} has no `## {phase[1]} — …` section")
-    ids = [int(phase[1]) for phase in phases]
+        if phase.rating is None:
+            problems.append(f"phase {phase.number} lacks ` · moderate` or ` · hard`")
+        if int(phase.number) not in sections:
+            problems.append(
+                f"phase {phase.number} has no `## {phase.number} — …` section"
+            )
+    ids = [int(phase.number) for phase in phases]
     problems.extend(
         f"section {number} is not listed in `## Progress`"
         for number in sorted(sections - set(ids))
@@ -436,7 +425,8 @@ def row_i4(change: Change, plan: dict[str, Any]) -> str | None:
     current: int | None = None
     for _, line in prose_lines(change.tasks):
         if line.startswith("## "):
-            current = int(m[1]) if (m := PHASE.match(line[3:])) else None
+            named = mflib.progress.heading(line[3:])
+            current = None if named is None else int(named)
         elif (
             (m := SUBTASK.match(line))
             and (name := m[1].split()[0])
@@ -472,7 +462,7 @@ def row_i12(change: Change, plan: dict[str, Any]) -> str | None:
 
 def row_i13(change: Change, bump: str | None) -> str | None:
     """Return why the proposal's `bump:` is not `minor` or `patch`, or not the given."""
-    found = frontmatter(change.proposal).get("bump")
+    found = mflib.proposal.front(change.proposal).get("bump")
     if found not in mflib.line.BUMPS:
         return "proposal.md opens no frontmatter with `bump: minor` or `bump: patch`"
     if bump not in (None, found):
@@ -481,14 +471,11 @@ def row_i13(change: Change, bump: str | None) -> str | None:
 
 
 def row_i14(change: Change) -> str | None:
-    """Return each phase line of `tasks.md` marked for a person.
-
-    A line anywhere counts, as the conductor and the plan check read the whole file.
-    """
+    """Return each phase line of `## Progress` marked for a person."""
     marked = [
-        m[1]
-        for line in change.tasks.splitlines()
-        if (m := PROGRESS.match(line)) and PERSON_PHASE.search(m[2])
+        phase.number
+        for phase in mflib.progress.phases(change.tasks)
+        if mflib.progress.by_person(phase)
     ]
     return (
         f"phase {', '.join(marked)} is marked for a person: a person's step follows "
@@ -500,11 +487,10 @@ def row_i14(change: Change) -> str | None:
 
 def row_i17(change: Change, pre: dict[str, Any]) -> str | None:
     """Return why an `after:` id is not open or released, or not lower, or None."""
-    value = frontmatter(change.proposal).get("after", "")
-    ids = [named.strip() for named in value.strip("[]").split(",") if named.strip()]
+    ids = mflib.proposal.named(change.proposal, "after")
     if not ids:
         return None
-    return pre["after_problem"](change.id, ids, pre["default_branch"]())
+    return pre["after_problem"](change.id, list(ids), pre["default_branch"]())
 
 
 def row_a1(change: Change) -> str | None:
@@ -518,7 +504,9 @@ def row_a1(change: Change) -> str | None:
         )
         if (title := in_order(wanted, found))
     ]
-    if named[:1] != ["Progress"] or not all(PHASE.match(h) for h in named[1:]):
+    if named[:1] != ["Progress"] or any(
+        mflib.progress.heading(h) is None for h in named[1:]
+    ):
         lacking.append("tasks.md headings are not `## Progress`, then `## N — Title`")
     return " · ".join(lacking) or None
 

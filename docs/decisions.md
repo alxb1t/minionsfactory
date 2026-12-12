@@ -12,7 +12,7 @@ An id in force is never reused or renumbered. A new decision takes the next numb
     └─ Planning ─┘       └─ The check loop and the release ─┘
      D5…D10, D38, D58, D59, D62, D81, D65, D69, D77, D80, D103, D104  D11…D17, D40, D43, D49, D50, D82, D63, D64, D66, D68, D71, D73, D74, D75, D78, D79, D92
 
-  The shape D1…D4, D52, D83, D96, D98, D100, D102, D108 · The target repo D18, D46, D48 · Repo conventions D19…D23, D36, D37, D39, D41, D42, D44, D45, D47, D51, D53, D55, D56, D57, D94, D60, D61, D67, D70, D72, D76, D84, D85, D95, D86, D101, D105, D106, D107, D87, D88, D89, D91, D93
+  The shape D1…D4, D52, D83, D96, D98, D100, D102, D108, D109 · The target repo D18, D46, D48 · Repo conventions D19…D23, D36, D37, D39, D41, D42, D44, D45, D47, D51, D53, D55, D56, D57, D94, D60, D61, D67, D70, D72, D76, D84, D85, D95, D86, D101, D105, D106, D107, D87, D88, D89, D91, D93
 ```
 
 ## The shape
@@ -88,6 +88,7 @@ surface for each Python file under `skills/`, in `make gate` and `make check`.**
 - **Amends:** D2, D57 and D79, each edited where it lives; [D96](#d96--the-lines-own-words-live-once-in-skillsmflibline-py) adds the lists kind here.
 - **Fix note (D98):** the subjects kind. `check_subjects` of `tests/test_structure.py` fails a string constant outside `skills/mflib/` that holds a commit subject's head or `trailers:key=`; its `SUBJECT_SITES` list is empty.
 - **Fix note (D100):** the halts kind. `check_halts` of `tests/test_structure.py` fails a string constant, or the part of an f-string, outside `skills/mflib/` and outside a docstring that holds a halt kind's words; its `HALT_SITES` list is empty.
+- **Fix note (D109):** `PRIVATE_REACH` of `tests/test_structure.py` holds no `viewer.py` row for `_progress` or `_rating`: the viewer reads the list through the home, `skills/mflib/progress.py`, and reaches no private name of the conductor for it.
 - **Fix note (D108):** the cycle list is empty: `CYCLE_FILES` of `tests/test_structure.py` holds no file, and `brief_check.py` reads the `## Dependencies` table through the home, `skills/mflib/brief.py`, and loads no conductor.
 
 ### D96 · The line's own words live once, in `skills/mflib/line.py`
@@ -172,6 +173,22 @@ tokens. `brief_check.py` loads `verify_check.py` alone, and no conductor.**
 - **Rejected:** `--sections` read in process, which adds `markdown-it-py` to two script headers · a `Stop` in the home ·
   a phase required in every hard brief · a `_` name in the home.
 - **Amends:** D83 and D96, each closed with a Fix note.
+
+### D109 · The plan files' formats live once, in `skills/mflib/progress.py` and `skills/mflib/proposal.py`
+
+**`tasks.md`'s `## Progress` list stands once in the home, `skills/mflib/progress.py`, and the proposal's frontmatter
+once in `skills/mflib/proposal.py`; each imports no package. A script reads a format through its module, and the scaffold
+of `cut_context.py` and the release's `bump:` → `version:` rewrite write it through the same module. No script holds a
+pattern of either format.**
+
+- **Why:** each format had a writer and many readers, each reader with a pattern of its own, and the patterns
+  disagreed: a phase-shaped line in a fence counted to one reader and not another, and a bare `after:` value read three
+  ways. One module a format gives every reader one reading.
+- **Accepts:** the cut check still requires a rating on each phase line, a check and no read · `findings.py` keeps the
+  findings file's frontmatter reader · no tick writer, the build agent ticks by hand · the sub-task patterns of the
+  checks and the build's prose stay where they are.
+- **Rejected:** a tick writer no script calls · one module for both formats · a Markdown or YAML parser in the home.
+- **Amends:** D83, closed with a Fix note.
 
 ## Planning
 

@@ -32,6 +32,7 @@ import mflib.layout
 import mflib.line
 import mflib.marks
 import mflib.prices
+import mflib.proposal
 import mflib.runlog
 import mflib.statefile
 import mflib.statuslog
@@ -624,8 +625,7 @@ class Version:
         if not found:
             raise Gap(f"no proposal.md for {self.change}")
         text = (self.root / found[0] / "proposal.md").read_text(encoding="utf-8")
-        listed = re.search(r"^(?:debt|backlog):[ \t]*\[(.*)\]", text, re.MULTILINE)
-        return [card.strip() for card in listed[1].split(",")] if listed else []
+        return list(mflib.proposal.paid(mflib.proposal.front(text)))
 
     def escapes(self) -> int:
         """Return the cards repeating an earlier change's card it does not pay."""

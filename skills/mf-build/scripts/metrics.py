@@ -22,6 +22,8 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import mflib.layout
+import mflib.progress
+import mflib.proposal
 
 CATALOGUE = Path("metrics/catalogue.toml")
 CHANGES = Path("metrics/changes")
@@ -228,11 +230,12 @@ def _spec_dir(root: Path, change: str) -> Path:
 
 
 def change_version(root: Path, change: str) -> str:
-    """Return the `version:` of the change's `proposal.md`, or `UNRELEASED`."""
+    """Return the `version:` of the change's `proposal.md`, or `UNRELEASED`.
+
+    Why: 0184-plan-files design D3.
+    """
     text = (root / _spec_dir(root, change) / "proposal.md").read_text(encoding="utf-8")
-    front = re.match(r"---\n(.*?)\n---", text, re.DOTALL)
-    found = front and re.search(r"^version:\s*(\S+)", front.group(1), re.MULTILINE)
-    return found.group(1) if found else UNRELEASED
+    return mflib.proposal.front(text).get("version") or UNRELEASED
 
 
 def _derived(root: Path, change: str, base: str, head: str) -> dict[str, Value]:
@@ -246,9 +249,7 @@ def _derived(root: Path, change: str, base: str, head: str) -> dict[str, Value]:
     values = {"diff-lines": {"value": lines}, "diff-files": {"value": len(rows)}}
     if not tasks.is_file():
         return values | {"phases": _unavailable(f"no tasks.md for {change}")}
-    progress = tasks.read_text(encoding="utf-8").partition("## Progress")[2]
-    progress = progress.split("\n## ", 1)[0]
-    phases = re.findall(r"^- \[[ x]\] \d+ — ", progress, re.MULTILINE)
+    phases = mflib.progress.phases(tasks.read_text(encoding="utf-8"))
     return values | {"phases": {"value": len(phases)}}
 
 

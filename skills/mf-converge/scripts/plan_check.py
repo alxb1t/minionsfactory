@@ -28,6 +28,7 @@ from types import FrameType
 from typing import Any, NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import mflib.progress
 import mflib.statefile
 
 TIMEOUT_SECONDS = 600
@@ -49,7 +50,6 @@ SHOWN = 5
 CHANGE = re.compile(r"[a-z0-9-]+")
 ID = re.compile(r"\d+\.\d+")
 SUBTASK = re.compile(r"- \[([ x])\] (\d+\.\d+\b.*)$")
-PHASE = re.compile(r"- \[([ x])\] (\d+) — (.*)$", re.MULTILINE)
 SPAN = re.compile(r"(`+)(.+?)(?<!`)\1(?!`)")
 MATCH = re.compile(r"^(.+?):(\d+):(.*)$", re.MULTILINE)
 OUTPUT_VERBS = {
@@ -413,13 +413,9 @@ def passed(command: Command, code: int, stdout: str) -> bool:
 
 def phases(tasks: str) -> tuple[set[int], set[int]]:
     """Return the ticked phases of `## Progress`, and those a person does."""
-    ticked: set[int] = set()
-    human: set[int] = set()
-    for match in PHASE.finditer(tasks):
-        if match[1] == "x":
-            ticked.add(int(match[2]))
-        if "**HUMAN" in match[3]:
-            human.add(int(match[2]))
+    found = mflib.progress.phases(tasks)
+    ticked = {int(phase.number) for phase in found if phase.ticked}
+    human = {int(phase.number) for phase in found if mflib.progress.by_person(phase)}
     return ticked, human
 
 

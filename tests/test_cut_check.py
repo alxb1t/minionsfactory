@@ -499,7 +499,7 @@ def test_person_phase_is_refused(
     )
     _, lines = _run(root, monkeypatch, capsys)
     assert any("phase 1, 2 is marked for a person" in line for line in lines)
-    # A phase line outside `## Progress` is one the conductor reads too.
+    # A phase line outside `## Progress` is no phase line: 0184-plan-files design D2.
     _edit(
         root, "tasks.md", "- [ ] 1 — First **HUMAN** · hard", "- [ ] 1 — First · hard"
     )
@@ -511,7 +511,7 @@ def test_person_phase_is_refused(
         "## 2 — Second\n",
         "## 2 — Second\n\n- [ ] 3 — Last **HUMAN**\n",
     )
-    assert "I14" in _halted_rows(root, monkeypatch, capsys)
+    assert "I14" not in _halted_rows(root, monkeypatch, capsys)
 
 
 @pytest.mark.slow

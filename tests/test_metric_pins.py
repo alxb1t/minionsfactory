@@ -1283,19 +1283,20 @@ def _front(line: str) -> str:
 _PAID = {
     "comma-no-space": (_front("debt: [0023·R1,0023·R2]"), 2),
     "spaced-commas": (_front("debt: [0023·R1, 0023·R2]"), 2),
-    "empty-item": (_front("debt: [A,,B]"), 3),
+    "empty-item": (_front("debt: [A,,B]"), 2),
     "no-blank-after-colon": (_front("debt:[A]"), 1),
     "blanks-after-colon": (_front("debt:   [A]"), 1),
-    "empty-list": (_front("debt: []"), 1),
-    "blank-list": (_front("debt: [ ]"), 1),
+    "empty-list": (_front("debt: []"), 0),
+    "blank-list": (_front("debt: [ ]"), 0),
     "backlog": (_front("backlog: [A]"), 1),
     "both-keys": (_front("debt: [A]\nbacklog: [B, C]"), 1),
-    "indented": (_front("  debt: [A]"), 0),
-    "in-body": (_front("") + "\ndebt: [A]\n", 1),
-    "bare-list": (_front("debt: A"), 0),
-    "backlog-bare": (_front("backlog: A"), 0),
+    "empty-debt-first": (_front("debt: []\nbacklog: [B, C]"), 0),
+    "indented": (_front("  debt: [A]"), 1),
+    "in-body": (_front("") + "\ndebt: [A]\n", 0),
+    "bare-list": (_front("debt: A"), 1),
+    "backlog-bare": (_front("backlog: A"), 1),
     "empty-key": (_front("debt:"), 0),
-    "none": (_front("debt: none"), 0),
+    "none": (_front("debt: none"), 1),
     "no-line": (_front(""), 0),
     "crlf": (_front("debt: [A, B]").replace("\n", "\r\n"), 2),
     "two-lists": (_front("debt: [A], [B]"), 2),
@@ -1342,7 +1343,7 @@ def test_the_proposal_is_read_from_the_change_or_its_archive(tmp_path: Path) -> 
 def test_the_proposal_file_shapes(tmp_path: Path, kind: str, expected: object) -> None:
     root = _repo(tmp_path)
     good = _front("debt: [A, B]")
-    big = "x" * (_BOUND + 200) + "\n" + good
+    big = _front("note: " + "x" * (_BOUND + 200) + "\ndebt: [A, B]")
     path = "openspec/changes/0001-x/proposal.md"
     _shaped(root, path, kind, good, big)
 

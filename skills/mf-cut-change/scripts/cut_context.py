@@ -23,6 +23,8 @@ import mflib.brief
 import mflib.debtfile
 import mflib.layout
 import mflib.line
+import mflib.progress
+import mflib.proposal
 import mflib.statefile
 
 SCRIPTS = Path(__file__).resolve().parent
@@ -36,7 +38,6 @@ TIMEOUT_SECONDS = 60
 REQUIREMENT = "### Requirement: "
 FENCE = "~~~~"
 CHANGE_ID = mflib.line.CHANGE_ID
-FRONT_KEYS = ("after", "beside", "debt")
 DECISION_ID = re.compile(r"[QC]\d+")
 # The headings of each artifact in order, per the cut's rule A1.
 SKELETONS = {
@@ -487,11 +488,11 @@ def proposal_text(sections: dict[str, list[str]], slug: str) -> str:
     if item is None or len(item) < 2:
         raise Stop(2, f"cut_context: cannot write — no `## For the cut` item `{slug}`")
     flags = mflib.brief.item_flags(item)
-    front = [f"bump: {item[1].strip('` ')}"]
-    for key in FRONT_KEYS:
-        ids = [one for one in mflib.brief.id_list(flags.get(key, "")) if one != "none"]
-        if ids:
-            front.append(f"{key}: [{', '.join(ids)}]")
+    lists = {
+        key: [one for one in mflib.brief.id_list(flags.get(key, "")) if one != "none"]
+        for key in mflib.proposal.KEYS
+    }
+    front = mflib.proposal.lines(item[1].strip("` "), lists)
     under = next(
         (lines for head, lines in sections.items() if head.startswith("# ")), []
     )
@@ -499,7 +500,7 @@ def proposal_text(sections: dict[str, list[str]], slug: str) -> str:
     named = sections.get(mflib.brief.NOT_IN_THIS, [])
     out = [line.rstrip() for line in named if line.strip()]
     return "\n".join(
-        ["---", *front, "---", "", f"# {title_of(slug)}", "", one, ""]
+        [*front, "", f"# {title_of(slug)}", "", one, ""]
         + ["## Not in this change", "", *(out or ["None."])]
         + [""]
     )
@@ -565,7 +566,7 @@ def tasks_text(sections: dict[str, list[str]]) -> str:
         raise Stop(1, "cut_context: scaffold — the brief's ## Phases holds no phase")
     return "\n".join(
         ["## Progress", ""]
-        + [f"- [ ] {number} — {title} · {rating}" for number, title, rating in found]
+        + [mflib.progress.render(*phase) for phase in found]
         + [
             line
             for number, title, _ in found
