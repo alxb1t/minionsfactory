@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 from conduct_load import conduct as _conduct
+from mflib import workerlog
 from test_conduct import (
     _calls,
     _idle_machine,  # noqa: F401  (a fixture)
@@ -35,7 +36,7 @@ def _events(path: Path, *events: dict[str, object]) -> Path:
 
 
 def test_cost_of_reads_the_last_result_event(tmp_path: Path) -> None:
-    cost_of = _conduct()["cost_of"]
+    cost_of = workerlog.cost_of
     log = _events(
         tmp_path / "claude.log",
         {"type": "system", "subtype": "init"},
@@ -66,7 +67,7 @@ def test_a_codex_log_costs_nothing(tmp_path: Path) -> None:
         {"type": "turn.completed", "usage": {"input_tokens": 9, "output_tokens": 1}},
     )
 
-    assert _conduct()["cost_of"](log) == 0.0
+    assert workerlog.cost_of(log) == 0.0
 
 
 def test_cause_of_names_a_budget_halt() -> None:

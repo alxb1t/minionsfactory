@@ -12,7 +12,7 @@ An id in force is never reused or renumbered. A new decision takes the next numb
     └─ Planning ─┘       └─ The check loop and the release ─┘
      D5…D10, D38, D58, D59, D62, D81, D65, D69, D77, D80, D103, D104  D11…D17, D40, D43, D49, D50, D82, D63, D64, D66, D68, D71, D73, D74, D75, D78, D79, D92
 
-  The shape D1…D4, D52, D83, D96, D98, D100, D102, D108, D109, D110, D111 · The target repo D18, D46, D48 · Repo conventions D19…D23, D36, D37, D39, D41, D42, D44, D45, D47, D51, D53, D55, D56, D57, D94, D60, D61, D67, D70, D72, D76, D84, D85, D95, D86, D101, D105, D106, D107, D87, D88, D89, D91, D93
+  The shape D1…D4, D52, D83, D96, D98, D100, D102, D108, D109, D110, D111, D112 · The target repo D18, D46, D48 · Repo conventions D19…D23, D36, D37, D39, D41, D42, D44, D45, D47, D51, D53, D55, D56, D57, D94, D60, D61, D67, D70, D72, D76, D84, D85, D95, D86, D101, D105, D106, D107, D87, D88, D89, D91, D93
 ```
 
 ## The shape
@@ -91,6 +91,7 @@ surface for each Python file under `skills/`, in `make gate` and `make check`.**
 - **Fix note (D109):** `PRIVATE_REACH` of `tests/test_structure.py` holds no `viewer.py` row for `_progress` or `_rating`: the viewer reads the list through the home, `skills/mflib/progress.py`, and reaches no private name of the conductor for it.
 - **Fix note (D110):** the home holds the runner, `skills/mflib/git.py`, and the scripts run git through it where 0185 moved them: the conductor's and integrate's `_run`, and the one copy of `NO_HOOKS` and `RUN_OPTIONS`.
 - **Fix note (D108):** the cycle list is empty: `CYCLE_FILES` of `tests/test_structure.py` holds no file, and `brief_check.py` reads the `## Dependencies` table through the home, `skills/mflib/brief.py`, and loads no conductor.
+- **Fix note (D112):** the home holds the worker logs' readers, `skills/mflib/workerlog.py`, and the conductor calls them through it.
 
 ### D96 · The line's own words live once, in `skills/mflib/line.py`
 
@@ -226,6 +227,22 @@ longer matches fails.**
 - **Rejected:** a rule on a `subprocess` call, which misses the helper form most wrappers use · a list of file names,
   which hides a new call in a listed file · one timeout for every wrapper.
 - **Amends:** D110, closed with a Fix note.
+
+### D112 · The worker logs' readers live once, in `skills/mflib/workerlog.py`
+
+**The readers of a worker's log — denials, a missing tool, the first turn, a usage limit and its reset, a Codex
+rollout's windows, tokens, cost and a started MCP server — and `HEADROOM`, `WINDOWS`, `MISSING` and `DENIALS` stand once
+in the home, `skills/mflib/workerlog.py`. Each reads both log formats, as it did in the conductor. The conductor calls
+them as `workerlog.<name>` and keeps no copy; `_stamp`, `_quota` and `_until` stay in it.**
+
+- **Why:** no private name crosses a file, so the five readers the run calls are public in the home. The conductor keeps
+  its writes, so the threat model's words on who stamps and appends stay true.
+- **Accepts:** a move and no change of behaviour: a Codex log costs `0.0` to `cost_of`, and `tokens_of` takes a Codex
+  log's turns before a Claude `result` · the metrics readers keep their copies of the cost and token reads · the start
+  side, `argv`, `worker_settings`, `sandboxed`, `work` and `_executor_missing`, stays in the conductor.
+- **Rejected:** one interface for both executors in this version · making the copies that disagree agree before they
+  move · a private name read across files.
+- **Amends:** D83, closed with a Fix note.
 
 ## Planning
 

@@ -20,7 +20,7 @@ import test_conduct
 from fake_worker import _card as _plain_card
 from fake_worker import _cards as _capped
 from fake_worker import _done, _findings, _front_of, _git
-from mflib import layout
+from mflib import layout, workerlog
 from test_conduct import (
     _FAILING,
     _calls,
@@ -208,7 +208,7 @@ def test_limit_producers_hold_their_text(
     )
     log = tmp_path / "worker.log"
     log.write_text(_codex_event("You've hit your usage limit. Try again at 5:50 PM."))
-    assert conduct["usage_limit"](log) == " · stopped by a usage limit · resets 5:50 PM"
+    assert workerlog.usage_limit(log) == " · stopped by a usage limit · resets 5:50 PM"
     over = {
         "type": "result",
         "is_error": True,
@@ -216,7 +216,7 @@ def test_limit_producers_hold_their_text(
         "result": "Usage limit reached · resets 5:50pm",
     }
     log.write_text(json.dumps(over) + "\n")
-    assert conduct["usage_limit"](log) == " · stopped by a usage limit · resets 5:50pm"
+    assert workerlog.usage_limit(log) == " · stopped by a usage limit · resets 5:50pm"
 
     root = _primary(tmp_path)
     tree = _version(root, "0001-todo", "- [ ] 1 — Todo\n")
