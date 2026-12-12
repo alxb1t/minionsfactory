@@ -1249,7 +1249,7 @@ names for it, or the executor's default. A worker SHALL run in an OS sandbox, Cl
 each open worktree and nothing outside them, under `conduct.py`'s allowlist on Claude Code, extended by `AGENTS.md`'s `Ship
 tools:` line, its prompt carrying the shell rules, and SHALL never run with permission prompts bypassed. A denial SHALL
 not halt a version by itself: the station's check decides, and the report lists every denial. Starting `mf-ship` SHALL be the person's yes to every
-merge and push of the run. `conduct.py` SHALL run its own git with hooks and `core.fsmonitor` off, so a hook a worker
+merge and push of the run. `conduct.py` SHALL run its own git through the runner of the shared home, `skills/mflib/git.py`, with hooks and `core.fsmonitor` off, so a hook a worker
 plants does not run at the conductor's rights. At a run's start, a version whose branch holds nothing past its cut commit,
 and whose base the default branch has passed, SHALL get the default branch merged in, as a dependent does; a version with
 more, an unticked phase, no merge open and no `stacked-on`, whose base the default branch passed changing a gate makefile, `AGENTS.md`,
@@ -2619,7 +2619,7 @@ run, which deletes it at its start and takes every open version.
 a conflicted `CHANGELOG.md` with the `changelog` rule, run the `decisions` rule on every merge, conflicted or clean, run the
 `delta` rule, and exit 0 when `delta` names no requirement and the rebuilt tree equals the merge's tree, else 1. Its line SHALL
 name each path a rule settled: one git left unmerged, and `docs/decisions.md` when the `decisions` rule renumbered. Its git SHALL
-run no hook and fetch no missing object.
+run through the runner of the shared home, `skills/mflib/git.py`: no hook, and no missing object fetched.
 It SHALL exit 2, rebuilding nothing, for a commit without two parents or whose second parent the default branch does not hold.
 `skills/mf-converge/SKILL.md`'s catch-up round SHALL first run *Catch-up scope*'s ancestry and parent checks, halting when one
 fails, then run `replay` for each merge in its selection; when every merge replays and the selection holds nothing else, it SHALL
@@ -7580,7 +7580,7 @@ A card SHALL be one file, `.factory/debt/<digits>-<id>.md`, the middle dot of it
 
 ### Requirement: Converge commits the cards once
 
-In `finish`, after the last round, converge SHALL run its debt step in this order: delete the untracked card files whose ids it files or copies, left by an earlier try (its own qualified ids, its `·M` ids and the old file's ids outside the skip set); read the pool as a writer, any other untracked card being a bad entry; write its new cards and the copy, each once; delete a cleared card's file, a cleared id only the old file holds getting no file and being recorded as taken out; stamp the `debt` event; then commit the card paths alone, once, recorded by [the record](#requirement-the-scripts-record-their-debt-commits). It SHALL make no commit when nothing changed. The commit SHALL run git with the release's options — no hooks, no fsmonitor, no signer — take the repository's identity as the release commit does, and run `git commit --only -- <paths>`; an index holding any other path SHALL halt it. Immediately before its `git add`, converge SHALL call the guard its host gives: the conductor's host runs the git-config checks it runs before the release, and a converge by hand passes the same; a hand run's host with no guard SHALL be refused. A resume at the `debt` event SHALL run the write and the commit again, finding the cards `HEAD` holds and the record, so nothing is made twice. The **skip set** of the old file SHALL be the ids the branch's history ever added under the folder, the ids the default branch held and deleted, and the ids a record names as taken out by a commit that landed. The copy SHALL write the old file's cards whose ids are on no file of the tree and outside the skip set.
+In `finish`, after the last round, converge SHALL run its debt step in this order: delete the untracked card files whose ids it files or copies, left by an earlier try (its own qualified ids, its `·M` ids and the old file's ids outside the skip set); read the pool as a writer, any other untracked card being a bad entry; write its new cards and the copy, each once; delete a cleared card's file, a cleared id only the old file holds getting no file and being recorded as taken out; stamp the `debt` event; then commit the card paths alone, once, recorded by [the record](#requirement-the-scripts-record-their-debt-commits). It SHALL make no commit when nothing changed. The commit SHALL run git with `RUN_OPTIONS` of the shared home's `skills/mflib/git.py` — no hooks, no fsmonitor, no signer — take the repository's identity as the release commit does, and run `git commit --only -- <paths>`; an index holding any other path SHALL halt it. Immediately before its `git add`, converge SHALL call the guard its host gives: the conductor's host runs the git-config checks it runs before the release, and a converge by hand passes the same; a hand run's host with no guard SHALL be refused. A resume at the `debt` event SHALL run the write and the commit again, finding the cards `HEAD` holds and the record, so nothing is made twice. The **skip set** of the old file SHALL be the ids the branch's history ever added under the folder, the ids the default branch held and deleted, and the ids a record names as taken out by a commit that landed. The copy SHALL write the old file's cards whose ids are on no file of the tree and outside the skip set.
 
 #### Scenario: A catch-up round that files nothing
 - **WHEN** a catch-up round files no card, copies none and clears none
@@ -7640,7 +7640,7 @@ A script that commits cards — converge, the release — SHALL append to a mark
 
 ### Requirement: One rule judges a head
 
-`skills/mflib/judged.py` SHALL hold one judged-head rule, which runs no git: it gives the git arguments it needs and reads their output, which each site runs with its own git. A head SHALL be judged when it is the findings' `head:`, or when that head is its ancestor and every commit past it is no merge, is the scripts' by [the record](#requirement-the-scripts-record-their-debt-commits), and changes paths under `.factory/debt/` alone, compared case-exactly. A site SHALL resolve a short sha, a tag or a branch in `head:` to a full sha first, and two findings files at two heads SHALL stay unjudged. `release._converge`, `conduct._unjudged`, `conduct._answered`, `converge.unlocked`, `converge.answered` and `converge.behind` SHALL use it and no other compare of heads; `converge.frozen_of` and `release.pre`'s own head check SHALL not. `converge.select` SHALL pass over the scripts' card-only commits in a catch-up range and read the first-parent chain through them. At `_answered` and `answered`, which ask whether a commit answered a halt, the scripts' card-only commits past the halt's head SHALL neither answer it nor stop an answer.
+`skills/mflib/judged.py` SHALL hold one judged-head rule, which runs no git itself: it gives the git arguments it needs and reads their output, which each site runs, through the runner of `skills/mflib/git.py` or with its own git. A head SHALL be judged when it is the findings' `head:`, or when that head is its ancestor and every commit past it is no merge, is the scripts' by [the record](#requirement-the-scripts-record-their-debt-commits), and changes paths under `.factory/debt/` alone, compared case-exactly. A site SHALL resolve a short sha, a tag or a branch in `head:` to a full sha first, and two findings files at two heads SHALL stay unjudged. `release._converge`, `conduct._unjudged`, `conduct._answered`, `converge.unlocked`, `converge.answered` and `converge.behind` SHALL use it and no other compare of heads; `converge.frozen_of` and `release.pre`'s own head check SHALL not. `converge.select` SHALL pass over the scripts' card-only commits in a catch-up range and read the first-parent chain through them. At `_answered` and `answered`, which ask whether a commit answered a halt, the scripts' card-only commits past the halt's head SHALL neither answer it nor stop an answer.
 
 #### Scenario: Converge's card commit on top
 - **WHEN** the findings are at `a1`, converge's recorded card commit `b2` is on top, and the release runs at `b2`
@@ -7968,7 +7968,7 @@ The repository's `make gate` SHALL pass when it runs as root, as in a cloud Linu
 
 ### Requirement: The line's own words live once in the home
 
-`skills/mflib/line.py` SHALL hold, each once, the stations and the subsets of them its readers take, the converge roles and each role's card-id prefix, the executors, the bump kinds, the phase ratings, the halt stages and the halt stages that need the person, the slug and change-id patterns, the git timeout and the ssh options of a remote call. A script SHALL bind each of these to the home's table, and SHALL hold no copy of its words, save a site the structure test lists. `skills/mf-ship/scripts/pin.py` SHALL load no conductor, and the scratch folder of a remote call SHALL be made by `skills/mflib/layout.py`. `skills/mf-converge/scripts/gate_check.py --change` SHALL refuse a value that is not a change id of the home's pattern, with exit 2.
+`skills/mflib/line.py` SHALL hold, each once, the stations and the subsets of them its readers take, the converge roles and each role's card-id prefix, the executors, the bump kinds, the phase ratings, the halt stages and the halt stages that need the person, the slug and change-id patterns, the git timeout, which the runner of `skills/mflib/git.py` takes as its default, and the ssh options of a remote call. A script SHALL bind each of these to the home's table, and SHALL hold no copy of its words, save a site the structure test lists. `skills/mf-ship/scripts/pin.py` SHALL load no conductor, and the scratch folder of a remote call SHALL be made by `skills/mflib/layout.py`. `skills/mf-converge/scripts/gate_check.py --change` SHALL refuse a value that is not a change id of the home's pattern, with exit 2.
 
 #### Scenario: A reader's list is the home's subset
 - **WHEN** the conductor, `brief_check.py` or `run.py` is loaded
@@ -8372,3 +8372,29 @@ Where `ship.toml` holds `run_usd` under `[budget]`, a finite number over 0, `con
 #### Scenario: The module imports no package
 - **WHEN** `skills/mflib/proposal.py` is read
 - **THEN** it holds no import of `markdown_it` or `yaml`, and no script header gains a dependency
+
+### Requirement: One module holds the git runner
+
+`skills/mflib/git.py` SHALL hold `run`, `Unavailable`, `NO_HOOKS` and `RUN_OPTIONS`, and import the standard library and `skills/mflib/line.py` alone. `run(cwd, *args, env=None, timeout=...)` SHALL run `git` with `NO_HOOKS` before `args` in `cwd`, with `GIT_NO_LAZY_FETCH=1` over the environment it is given, else this process's, its output read as UTF-8 with a byte that is no UTF-8 replaced, and the timeout of `GIT_TIMEOUT` of `skills/mflib/line.py` unless a caller passes its own. It SHALL return the finished process whatever its exit, and SHALL raise `Unavailable` for a missing git, `git is missing`, and for a timeout, `git <command> timed out`, and no other error of the call. `NO_HOOKS` and `RUN_OPTIONS` SHALL stand once under `skills/`, in this module. The conductor's `_run` and integrate's `_run` SHALL call `run` and turn `Unavailable` into their own `Stop` with exit 2, each text as it was before.
+
+#### Scenario: A missing git
+- **WHEN** `run` is called and no `git` stands on the path
+- **THEN** it raises `Unavailable` with `git is missing`
+- **AND** the conductor's `_run` stops with exit 2 and `conduct: cannot run — git is missing`, and integrate's with `integrate: cannot run — git is missing`
+
+#### Scenario: A git that runs long
+- **WHEN** a call outlives its timeout
+- **THEN** `run` raises `Unavailable` with `git <command> timed out`, `<command>` the first argument
+- **AND** the conductor's `_run` stops with exit 2 and `conduct: cannot run — git <command> timed out`
+
+#### Scenario: A byte that is no UTF-8
+- **WHEN** git prints a byte that is no UTF-8
+- **THEN** the output holds U+FFFD in its place and no error is raised
+
+#### Scenario: A hook a worker plants
+- **WHEN** a `post-commit` hook stands in the repo and `run` makes a commit
+- **THEN** the hook does not run
+
+#### Scenario: One copy of each constant
+- **WHEN** the tree under `skills/` is searched for a line that sets `NO_HOOKS` or `RUN_OPTIONS`
+- **THEN** only `skills/mflib/git.py` holds one
